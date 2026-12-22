@@ -6,7 +6,9 @@ import WidgetKit
 // The run's and the rest's Live Activities (visual-design-system §10, "Run tracking
 // notification" and "Rest timer notification"): Android's Live Update card on the
 // lock screen, its status bar chip in the Dynamic Island. The views take plain
-// values, so the tests draw them without an activity.
+// values, so the tests draw them without an activity. Type and spacing are the
+// generated tokens; only the island's compact and minimal parts keep the system's
+// font, which the system sizes to fit them.
 
 /// The run on the lock screen: the title and chip, the moving time (counting on
 /// its own while recording), distance and current pace, or Android's fixed line,
@@ -21,25 +23,25 @@ struct RunLockScreen: View {
 
     var body: some View {
         let accent = Color(argb: scheme == .dark ? run.accentDark : run.accentLight)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: WidgetSpace.md) {
+            HStack(spacing: WidgetSpace.md) {
                 SurfaceIcon.mark.image.resizable().scaledToFit().frame(width: 18, height: 18).foregroundColor(accent)
-                Text(stale ? run.staleTitle : run.title).font(.headline).lineLimit(stale ? 2 : 1)
+                Text(stale ? run.staleTitle : run.title).font(WidgetType.bodyBold).lineLimit(stale ? 2 : 1)
                 Spacer(minLength: 0)
                 if !run.recording && !stale {
-                    Text(run.chip).font(.subheadline.weight(.semibold)).foregroundColor(accent).lineLimit(1)
+                    Text(run.chip).font(WidgetType.button).foregroundColor(accent).lineLimit(1)
                 }
             }
             if stale {
-                Text(run.staleText).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+                Text(run.staleText).font(WidgetType.caption).foregroundColor(.secondary).lineLimit(2)
             } else {
                 if let step = run.step {
-                    Text(step).font(.subheadline).lineLimit(2)
+                    Text(step).font(WidgetType.caption).lineLimit(2)
                 }
                 if let text = run.text {
-                    Text(text).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+                    Text(text).font(WidgetType.caption).foregroundColor(.secondary).lineLimit(2)
                 } else {
-                    HStack(alignment: .top, spacing: 20) {
+                    HStack(alignment: .top, spacing: WidgetSpace.screen) {
                         RunStat(label: run.movingLabel) { RunTime(run: run, anchor: anchor) }
                         if let distance = run.distance {
                             RunStat(label: run.distanceLabel) { Text(distance) }
@@ -52,7 +54,7 @@ struct RunLockScreen: View {
                 RunButtons(run: run, accent: accent)
             }
         }
-        .padding(16)
+        .padding(WidgetSpace.screen)
     }
 }
 
@@ -76,8 +78,8 @@ struct RunStat<Value: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundColor(.secondary).lineLimit(1)
-            value().font(.title3.weight(.bold)).lineLimit(1)
+            Text(label).font(WidgetType.caption).foregroundColor(.secondary).lineLimit(1)
+            value().font(WidgetType.title).lineLimit(1)
         }
     }
 }
@@ -90,7 +92,7 @@ struct RunButtons: View {
     let accent: Color
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: WidgetSpace.md) {
             if run.canPause {
                 if #available(iOS 17.0, *) {
                     Button(intent: SetRunPausedIntent(paused: !run.paused)) {
@@ -106,13 +108,13 @@ struct RunButtons: View {
     }
 
     private func pill(_ label: String, icon: SurfaceIcon) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: WidgetSpace.sm) {
             icon.image.resizable().scaledToFit().frame(width: 14, height: 14)
-            Text(label).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(label).font(WidgetType.button).lineLimit(1)
         }
         .foregroundColor(accent)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, WidgetSpace.screen)
+        .padding(.vertical, WidgetSpace.md)
         .background(Capsule().fill(accent.opacity(0.18)))
     }
 }
@@ -126,21 +128,21 @@ struct RestLockScreen: View {
 
     var body: some View {
         let accent = Color(argb: scheme == .dark ? rest.accentDark : rest.accentLight)
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: WidgetSpace.md) {
             SurfaceIcon.mark.image.resizable().scaledToFit().frame(width: 18, height: 18).foregroundColor(accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(stale ? rest.doneTitle : rest.title).font(.headline).lineLimit(2)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(stale ? rest.doneTitle : rest.title).font(WidgetType.bodyBold).lineLimit(2)
                 if let next = rest.next {
-                    Text(next).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+                    Text(next).font(WidgetType.caption).foregroundColor(.secondary).lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
             RestCountdown(rest: rest, stale: stale)
-                .font(.largeTitle.weight(.bold))
+                .font(WidgetType.display)
                 .foregroundColor(accent)
                 .frame(maxWidth: 120, alignment: .trailing)
         }
-        .padding(16)
+        .padding(WidgetSpace.screen)
     }
 }
 
@@ -218,9 +220,9 @@ struct ActivityExpanded {
     var leading: some View {
         if let run = state.run, !state.stale {
             RunStat(label: run.movingLabel) { RunTime(run: run, anchor: state.runAnchor) }
-                .padding(.leading, 4)
+                .padding(.leading, WidgetSpace.sm)
         } else {
-            SurfaceIcon.mark.image.resizable().scaledToFit().frame(width: 20, height: 20).padding(.leading, 4)
+            SurfaceIcon.mark.image.resizable().scaledToFit().frame(width: 20, height: 20).padding(.leading, WidgetSpace.sm)
         }
     }
 
@@ -230,47 +232,47 @@ struct ActivityExpanded {
             if state.stale {
                 EmptyView()
             } else if let distance = run.distance {
-                RunStat(label: run.distanceLabel) { Text(distance) }.padding(.trailing, 4)
+                RunStat(label: run.distanceLabel) { Text(distance) }.padding(.trailing, WidgetSpace.sm)
             } else {
-                Text(run.chip).font(.headline).lineLimit(1).padding(.trailing, 4)
+                Text(run.chip).font(WidgetType.bodyBold).lineLimit(1).padding(.trailing, WidgetSpace.sm)
             }
         } else if let rest = state.rest {
             RestCountdown(rest: rest, stale: state.stale)
-                .font(.title2.weight(.bold))
+                .font(WidgetType.displaySmall)
                 .frame(maxWidth: 100, alignment: .trailing)
-                .padding(.trailing, 4)
+                .padding(.trailing, WidgetSpace.sm)
         }
     }
 
     @ViewBuilder
     var center: some View {
         if let run = state.run {
-            Text(state.stale ? run.staleTitle : run.title).font(.headline).lineLimit(state.stale ? 2 : 1)
+            Text(state.stale ? run.staleTitle : run.title).font(WidgetType.bodyBold).lineLimit(state.stale ? 2 : 1)
         } else if let rest = state.rest {
-            Text(state.stale ? rest.doneTitle : rest.title).font(.headline).lineLimit(1)
+            Text(state.stale ? rest.doneTitle : rest.title).font(WidgetType.bodyBold).lineLimit(1)
         }
     }
 
     @ViewBuilder
     var bottom: some View {
         if let run = state.run, state.stale {
-            Text(run.staleText).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+            Text(run.staleText).font(WidgetType.caption).foregroundColor(.secondary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else if let run = state.run {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: WidgetSpace.sm) {
                 if let step = run.step {
-                    Text(step).font(.subheadline).lineLimit(1)
+                    Text(step).font(WidgetType.caption).lineLimit(1)
                 }
                 if let text = run.text {
-                    Text(text).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+                    Text(text).font(WidgetType.caption).foregroundColor(.secondary).lineLimit(2)
                 } else if let pace = run.pace {
-                    Text(verbatim: "\(run.paceLabel) \(pace)").font(.subheadline).lineLimit(1)
+                    Text(verbatim: "\(run.paceLabel) \(pace)").font(WidgetType.caption).lineLimit(1)
                 }
                 RunButtons(run: run, accent: Color(argb: run.accentDark))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if let rest = state.rest, let next = rest.next {
-            Text(next).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+            Text(next).font(WidgetType.caption).foregroundColor(.secondary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
