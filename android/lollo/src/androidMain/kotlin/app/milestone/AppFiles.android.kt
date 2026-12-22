@@ -36,6 +36,8 @@ internal actual object AppFiles {
 
     actual fun append(file: File, text: String) = file.appendText(text)
 
+    actual fun sync(file: File) = FileOutputStream(file, true).use { it.fd.sync() }
+
     actual fun writeText(file: File, text: String) = file.writeText(text)
 
     actual fun writeLinesSynced(file: File, lines: List<String>) {

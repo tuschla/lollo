@@ -37,6 +37,10 @@ internal expect object AppFiles {
      *  mid-append leaves a torn tail that [EventLog.load] heals. */
     fun append(file: AppPath, text: String)
 
+    /** Return once everything written to [file] so far is on the disk; throws when
+     *  the disk refuses. It can take hundreds of milliseconds, so not for every append. */
+    fun sync(file: AppPath)
+
     /** Replace [file]'s content with [text], creating it when missing. No fsync. */
     fun writeText(file: AppPath, text: String)
 

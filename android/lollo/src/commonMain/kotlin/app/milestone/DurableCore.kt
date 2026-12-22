@@ -383,16 +383,24 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
         lastSetToday?.let { bridge.update(it.toJson().toString().encodeToByteArray()) }
     }
 
-    override fun send(event: Event): SendResult = synchronized(this) {
-        val applied = apply(event)
-        val view = currentView()
-        SendResult(
-            view,
-            accepted = applied != Applied.Rejected,
-            persisted = applied != Applied.NotPersisted,
-            stale = viewStale || logDegraded,
-        )
+    /** Put the log on the disk once [events] logged a GPS run: the caller deletes the
+     *  run's recovery file ([ActiveRunStore]) as soon as the run is reported persisted,
+     *  and a power loss may keep that delete while it loses an unsynced append. Once
+     *  per turn, and for no other event: a sync can take hundreds of milliseconds.
+     *  False when the disk refused it. */
+    private fun syncRuns(events: List<Event>): Boolean {
+        val file = log ?: return true
+        if (events.none { it is Event.LogRunTrack }) return true
+        return try {
+            AppFiles.sync(file)
+            true
+        } catch (e: Exception) {
+            PlatformLog.w("Core", "event log not synced after a run", e)
+            false
+        }
     }
+
+    override fun send(event: Event): SendResult = sendAll(listOf(event))
 
     /** Apply a batch of events under ONE lock turn, then decode the view a
      *  SINGLE time (a multi-activity import builds several runs and would otherwise
@@ -408,6 +416,7 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
                 Applied.Saved -> {}
             }
         }
+        if (!syncRuns(events)) persisted = false
         val view = currentView()
         SendResult(view, accepted, persisted, stale = viewStale || logDegraded)
     }

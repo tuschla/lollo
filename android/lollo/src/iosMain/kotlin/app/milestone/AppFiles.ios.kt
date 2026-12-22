@@ -123,6 +123,12 @@ private fun writeFully(fd: Int, bytes: ByteArray, len: Int, path: String) {
     }
 }
 
+/** fsync hands the data to the drive, whose cache can still lose it on power loss;
+ *  F_FULLFSYNC flushes that cache too. fsync where the file system doesn't support it. */
+private fun syncFd(fd: Int, path: String) {
+    if (fcntl(fd, F_FULLFSYNC) == -1 && fsync(fd) != 0) fail("fsync", path)
+}
+
 internal actual object AppFiles {
     actual fun sibling(file: AppPath, suffix: String): AppPath = AppPath(file.path + suffix)
 
@@ -166,6 +172,15 @@ internal actual object AppFiles {
         }
     }
 
+    actual fun sync(file: AppPath) {
+        val fd = openFd(file.path, O_WRONLY)
+        try {
+            syncFd(fd, file.path)
+        } finally {
+            close(fd)
+        }
+    }
+
     actual fun writeText(file: AppPath, text: String) {
         val bytes = text.encodeToByteArray()
         val fd = openFd(file.path, O_WRONLY or O_CREAT or O_TRUNC)
@@ -199,10 +214,7 @@ internal actual object AppFiles {
                 put(newline)
             }
             writeFully(fd, buf, len, file.path)
-            // fsync hands the data to the drive, whose cache can still lose it on
-            // power loss; F_FULLFSYNC flushes that cache too. fsync where the file
-            // system doesn't support it.
-            if (fcntl(fd, F_FULLFSYNC) == -1 && fsync(fd) != 0) fail("fsync", file.path)
+            syncFd(fd, file.path)
         } finally {
             closeWritten(fd, file.path)
         }
