@@ -5609,11 +5609,17 @@ enum class ImportRefusal {
         }
 }
 
-/** The distance and moving time a `LogRunTrack` will be saved with. */
+/** The figures a `LogRunTrack` will be saved with. */
 @Serializable
 data class TrackFigures(
     val distance_km: Double = 0.0,
     val duration_min: Double = 0.0,
+    /**
+     * The splits per kilometer and per mile, as the saved run's
+     * [`RunResultView::splits`](crate::app::RunResultView::splits).
+     */
+    val splits_km: List<RunSplitView> = emptyList(),
+    val splits_mi: List<RunSplitView> = emptyList(),
 )
 
 /**

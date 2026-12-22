@@ -288,7 +288,7 @@ class RestoreRoundtripTest {
         val effort = ratingState("effort-scale")
 
         recreate()
-        rule.waitForNode(hasText(str(R.string.track_finish_title)))
+        rule.waitForNode(finishScreen)
         assertEquals("the effort answer is kept", effort, ratingState("effort-scale"))
         rule.onNodeWithText(str(R.string.run_type_interval)).performScrollTo().assertIsSelected()
         assertEquals("the captured track is untouched", 21, RunSession.points.value.size)
@@ -301,7 +301,7 @@ class RestoreRoundtripTest {
         val saved = journeyLog().single { it.variant == "LogRunTrack" }.payload
         assertEquals(7, saved["session_rpe"]!!.jsonPrimitive.int)
         assertEquals("Interval", saved["workout_type"]!!.jsonPrimitive.content)
-        assertEquals(0, rule.countOf(hasText(str(R.string.track_finish_title))))
+        assertEquals(0, rule.countOf(finishScreen))
 
         killProcess()
         rule.launchApp()

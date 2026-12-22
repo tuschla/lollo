@@ -5,14 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -45,7 +45,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import app.milestone.resources.Res
+import app.milestone.resources.import_view
+import app.milestone.resources.log_run_saved
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /** The app's root: decides the window's [WindowLayout] once and hands it down. */
 @Composable
@@ -268,6 +272,8 @@ private fun CoachScaffoldBody(session: CoachSession) {
         // live model and re-pins the SafetyBanner itself (chrome §5: the banner is
         // on EVERY screen, never scrollable or dismissable). onEvent keeps the
         // banner's undo/Add-details paths live during a run.
+        val runSavedText = stringResource(Res.string.log_run_saved)
+        val viewLabel = stringResource(Res.string.import_view)
         CompositionLocalProvider(LocalUnsavedInput provides trackerUnsaved) {
             RunTrackingScreen(
                 model = session.model,
@@ -276,6 +282,19 @@ private fun CoachScaffoldBody(session: CoachSession) {
                     // The run save routes through EventDispatcher.exclusive,
                     // so the consumer already published the saved model in queue order and
                     // the model collector re-seeds session.model. Nothing to publish here.
+                    session.showTracker = false
+                },
+                onSaved = { entryId, observedAt ->
+                    val open = { HistoryFocus.request(entryId, observedAt) }
+                    if (unsaved.present) {
+                        // The half-filled editor under the tracker comes back first.
+                        UiMessages.post(UiMessage(runSavedText, actionLabel = viewLabel, onAction = open))
+                    } else {
+                        // History looks the run up in the model it is shown with.
+                        EventDispatcher.model.value?.let { session.model = it }
+                        nav.selected = Dest.History
+                        open()
+                    }
                     session.showTracker = false
                 },
                 onLogRunManually = {

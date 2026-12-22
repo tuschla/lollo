@@ -330,8 +330,10 @@ fn finish_preview_equals_saved_card_on_random_tracks() {
     let mut rng = XorShift(0xF1F1_2222_3333_4444);
     for i in 0..500 {
         let (pts, starts) = random_track(&mut rng);
-        let preview = preview_track_figures(pts.clone(), &starts);
+        let figures = preview_track(pts.clone(), &starts);
+        let preview = (figures.distance_km, figures.duration_min);
         let card = saved_card(pts, starts);
+        assert_eq!(figures.splits_km, card.splits, "track {i}");
         assert_eq!(
             (preview.0.to_bits(), preview.1.to_bits()),
             (card.distance_km.to_bits(), card.duration_min.to_bits()),

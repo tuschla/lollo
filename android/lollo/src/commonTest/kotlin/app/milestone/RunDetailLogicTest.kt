@@ -41,7 +41,7 @@ class RunDetailLogicTest {
     @Test
     fun splitBars_tagsNeedDifferentFastestAndSlowestPaces() {
         val even = splitBars(listOf(split(1, 300, "5:00"), split(2, 300, "5:00"), split(3, 300, "5:00")))
-        assertTrue(even.all { it.tag == null })
+        assertTrue(even.all { it.tag == null && it.tone == SplitTone.Faint })
         assertEquals(listOf(0, 0, 0), even.map { it.deltaSec })
     }
 

@@ -5,6 +5,7 @@ import app.milestone.resources.plan_face_effort
 import app.milestone.resources.track_plan_targets_line
 import app.milestone.resources.track_target_hr
 import app.milestone.resources.track_target_pace
+import kotlin.math.floor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -100,6 +101,7 @@ internal data class FinishTransition(val step: FinishStep, val effect: FinishEff
  *    crash-recovery sidecar; the service never stopped).
  *  - Save is the only path to the of-record save (the existing stop → persist
  *    pipeline; a short run is flagged inline on the review, never a second prompt).
+ *    The review stays up while the run saves, and when the save fails.
  *  - Discard only ASKS; the run is deleted solely by ConfirmDiscard from the confirm
  *    step, and CancelDiscard returns to the review.
  * Any action that doesn't apply to the current step is a no-op (a stale tap after a
@@ -111,7 +113,7 @@ internal fun finishTransition(step: FinishStep, action: FinishAction): FinishTra
     step == FinishStep.Review && action == FinishAction.Resume ->
         FinishTransition(FinishStep.Closed, FinishEffect.ResumeRecording)
     step == FinishStep.Review && action == FinishAction.Save ->
-        FinishTransition(FinishStep.Closed, FinishEffect.SaveRun)
+        FinishTransition(FinishStep.Review, FinishEffect.SaveRun)
     step == FinishStep.Review && action == FinishAction.Discard ->
         FinishTransition(FinishStep.ConfirmDiscard, FinishEffect.None)
     step == FinishStep.ConfirmDiscard && action == FinishAction.CancelDiscard ->
@@ -157,8 +159,7 @@ internal fun runTargetSummary(res: PlatformResources, t: RunTargetView?): String
  *  warm-up / reps / strides guide), for the live "X to go" line; null for a guided
  *  run (its steps carry their own countdown) or a plan without a distance. */
 internal fun singleStepPlanKm(item: PrescriptionView): Double? {
-    val steps = item.run_structure?.let { buildRunSteps(it) }.orEmpty()
-    if (steps.size > 1) return null
+    if (planSteps(item).size > 1) return null
     return item.run_head_km?.takeIf { it > 0.0 }
 }
 
@@ -197,6 +198,16 @@ internal fun paceCue(paceMinPerKm: Double, fastSecPerKm: Int, slowSecPerKm: Int)
         secPerKm < minOf(fastSecPerKm, slowSecPerKm) -> PaceCue.EaseOff
         else -> PaceCue.OnTarget
     }
+}
+
+/**
+ * The cue for a fix that took the run from [beforeKm] to [afterKm]: the planned
+ * distance ([planKm], null without one) reached, else a whole [unit] passed, else null.
+ */
+internal fun distanceCue(beforeKm: Double, afterKm: Double, unit: DistanceUnit, planKm: Double?): RecorderCue? {
+    if (planKm != null && beforeKm < planKm && afterKm >= planKm) return RecorderCue.PlannedDistance
+    fun marks(km: Double) = floor(km * 1000.0 / unit.metres)
+    return if (marks(afterKm) > marks(beforeKm)) RecorderCue.DistanceMark else null
 }
 
 /** The plan's pace range describes the WORK: it is judged on a continuous run (no
@@ -238,8 +249,7 @@ internal fun averagePaceMinPerKm(elapsedSec: Long, km: Double): Double =
     if (km >= MIN_AVG_PACE_KM && elapsedSec > 0) elapsedSec / 60.0 / km else Double.NaN
 
 /** The recorded fixes as route segments (each [segmentStarts] index opens a new
- *  one, so a pause never draws a bridging line), for the Finish review's route
- *  thumbnail. */
+ *  one, so a pause never draws a bridging line), for the Finish review's route. */
 internal fun trackSegments(points: List<GpsPoint>, segmentStarts: Collection<Int>): List<List<GpsPoint>> {
     val starts = segmentStarts as? Set<Int> ?: segmentStarts.toHashSet()
     val out = ArrayList<List<GpsPoint>>()

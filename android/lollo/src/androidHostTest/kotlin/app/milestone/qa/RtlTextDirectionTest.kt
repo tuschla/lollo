@@ -149,7 +149,6 @@ class RtlTextDirectionTest {
     fun typeScale_measuredUnderRtl_resolvesLtr() {
         val styles: Map<String, TextStyle> = typeStyles() + mapOf(
             "BannerTitle" to app.milestone.BannerTitleStyle,
-            "Countdown" to app.milestone.CountdownStyle,
             "TabularFigures" to TabularFigures,
         )
         val layouts = mutableMapOf<String, TextLayoutResult>()

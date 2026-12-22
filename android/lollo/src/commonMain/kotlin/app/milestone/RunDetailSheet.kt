@@ -3,8 +3,6 @@ package app.milestone
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -116,14 +114,13 @@ internal fun rememberRunRoute(run: RunResultView): RunRoute? {
 }
 
 /**
- * Past-run detail sheet body (spec §2): the run's name with its record badge and
- * start date, the 3-up headline stats and HR-zone bar, any findings, the route map
- * card, the splits, then YOUR LOG (effort, run type, details: each opens its
+ * Past-run detail sheet body (spec §2): the route map card, the run's name and start
+ * date with the records it holds, its figures ([RunHeadline]) and HR-zone bar, any
+ * findings, the pace per split, then Your log (effort, run type, details: each opens its
  * editor) and the action rows (Export GPX, Trim start or end, Delete run, which
  * confirms first). [route] is [rememberRunRoute]'s, null while it loads.
  */
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun RunDetailContent(
     run: RunResultView,
     route: RunRoute?,
@@ -136,47 +133,31 @@ internal fun RunDetailContent(
     val unit = rememberDistanceUnit()
     val title = runTitle(run)
     val caption = runStartCaption(run.started_at)
-    val stats = runStats(run, unit)
     val splits = run.splits
+    val paceShown = splits.size >= MinChartSplits
     var rating by rememberSaveable(run.entry_id, run.observed_at) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.sheetBody(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Space.Lg.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.Screen.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-                SheetTitle(title, Modifier.weight(1f).alignByBaseline())
-                run.best_effort_labels.lastOrNull()?.let { RecordChip(it, modifier = Modifier.alignByBaseline()) }
-            }
-            if (caption.isNotBlank()) Text(caption, color = OnBgMuted, style = Type.Caption.merge(TabularFigures))
-            if (run.best_effort_labels.size > 1) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-                    verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-                ) {
-                    run.best_effort_labels.dropLast(1).forEach { RecordChip(it) }
-                }
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            if (stats.isNotEmpty()) {
-                RunStatColumns(stats, compact = false)
-            } else {
-                Text(run.summary.ifBlank { stringResource(Res.string.main_run) }, color = OnBgBody, style = Type.Body)
-            }
-            RunHrRow(run, explain = true)
-        }
-        RunFindings(run, face = false, showSplit = splits.isEmpty())
         val segments = route?.segments.orEmpty()
         if (run.has_gpx && segments.isNotEmpty()) {
             RouteMapCard(
                 segments, run.entry_id,
-                fullScreen = RouteFullScreen(title, caption, stats),
+                fullScreen = RouteFullScreen(title, caption, runStats(run, unit)),
                 recordKm = run.distance_km,
             )
         }
-        if (splits.isNotEmpty()) RunSplitsSection(run, splits, unit)
+        RunHeader(title, caption, run.best_effort_labels)
+        if (run.distance_km > 0.0) {
+            RunHeadline(run.distance_km, (run.duration_min * 60.0).roundOrZero(), run.avg_hr_bpm, routed = run.has_gpx, unit)
+        } else {
+            Text(run.summary.ifBlank { stringResource(Res.string.main_run) }, color = OnBgBody, style = Type.Body)
+        }
+        RunHrRow(run, detail = true)
+        RunFindings(run, face = false, showSplit = !paceShown)
+        if (paceShown) RunSplitsSection(run, splits, unit)
         RunLogSection(run, srpeLoad, editable = !run.has_gpx && run.distance_km > 0.0, onRate = { rating = true }, onEdit = onEdit)
         RunActions(run, route, onTrim, onDelete)
     }
@@ -193,7 +174,7 @@ internal fun RunDetailContent(
 }
 
 /**
- * YOUR LOG (spec §2.6): the run's effort, type and (manual runs) details as rows in
+ * Your log (spec §2.6): the run's effort, type and (manual runs) details as rows in
  * one card. Effort reads "5 of 10 · Hard" with the training-load "?" (its panel
  * opens inside the card) or "Rate this run"; Run type reads the type or "Set type".
  * Effort and Run type open the Rate run sheet; Details opens the run editor.
@@ -210,7 +191,7 @@ private fun RunLogSection(
     val rpe = run.session_rpe
     val type = run.workout_type
     Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-        TileOverline(stringResource(Res.string.run_your_log))
+        SectionTitle(stringResource(Res.string.run_your_log))
         PlainCard(contentPadding = PaddingValues(0.dp), spacing = 0.dp) {
             LogRow(
                 label = stringResource(Res.string.history_effort_overline),
@@ -271,7 +252,7 @@ private fun RunLogSection(
     }
 }
 
-/** One YOUR LOG row: muted label, the value (an `Accent` [prompt] when unset), an
+/** One Your log row: muted label, the value (an `Accent` [prompt] when unset), an
  *  optional [trailing] control in its own target, and a chevron. */
 @Composable
 private fun LogRow(

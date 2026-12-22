@@ -154,7 +154,7 @@ internal fun runSurfaceText(state: RunSurfaceState, res: PlatformResources): Run
             } else {
                 res.getString(Res.string.track_notif_progress, spec.text)
             }
-            if (step != null) res.getString(Res.string.track_notif_step, runStepLine(res, step), base) else base
+            if (step != null) res.getString(Res.string.track_notif_step, runStepLine(res, step, unit), base) else base
         }
         is RunSurfaceLine.PausedProgress -> res.getString(spec.res, spec.progress)
     }
@@ -166,6 +166,6 @@ internal fun runSurfaceText(state: RunSurfaceState, res: PlatformResources): Run
         time = time,
         distance = if (spec is RunSurfaceLine.Literal) null else distance,
         pace = (spec as? RunSurfaceLine.Progress)?.paceNow,
-        step = step?.let { p -> p.step?.takeIf { p.open }?.let { runStepTitle(res, it) } ?: runStepLine(res, p) },
+        step = step?.let { p -> p.step?.takeIf { p.open }?.let { runStepTitle(res, it) } ?: runStepLine(res, p, unit) },
     )
 }

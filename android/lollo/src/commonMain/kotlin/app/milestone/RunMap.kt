@@ -1,7 +1,6 @@
 package app.milestone
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -94,54 +93,82 @@ private fun routeDescription(track: RouteTrack, recordKm: Double, unit: Distance
  * off, on the plain `BgElevated` card), drawn in the §0.2 progression ramp with a
  * start ring, a finish flag disc, their label pills and a numbered marker at every
  * whole km/mi, framed with an inset. Static, so a drag over it scrolls the
- * sheet. With [fullScreen] the whole card and its corner control open
- * [FullScreenRouteMap]; without it the card is a picture only (finish review
- * thumbnail). [recordKm] (the run's of-record distance) keeps the numbered markers
+ * sheet. The whole card and its corner control open [FullScreenRouteMap] with
+ * [fullScreen]. [recordKm] (the run's of-record distance) keeps the numbered markers
  * and the description in step with the distance the sheet states.
  */
 @Composable
 internal fun RouteMapCard(
     segments: List<List<GpsPoint>>,
     entryId: Long,
-    height: Dp = RouteMapHeight,
-    distanceMarkers: Boolean = true,
-    fullScreen: RouteFullScreen? = null,
-    recordKm: Double = 0.0,
+    fullScreen: RouteFullScreen,
+    recordKm: Double,
 ) {
     val track = remember(segments) { RouteTrack(segments) }
     if (track.isEmpty) return
     val unit = rememberDistanceUnit()
-    val options = remember(track, unit, distanceMarkers, recordKm) {
+    val options = remember(track, unit, recordKm) {
         RouteDrawOptions(
-            distanceMarkers = distanceMarkers,
             unitM = unit.metres,
-            distanceScale = if (recordKm > 0.0 && track.totalM > 0.0) recordKm * 1000.0 / track.totalM else 1.0,
+            distanceScale = track.scaleTo(recordKm),
         )
     }
     val description = routeDescription(track, recordKm, unit)
     val openAction = stringResource(Res.string.runmap_open_full_action)
     var open by rememberSaveable(entryId) { mutableStateOf(false) }
     val appear = remember(track) { Animatable(0f) }
-    LaunchedEffect(track) { appear.animateTo(1f, tween(Motion.Medium)) }
-    RouteCard(track, options, height, Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }) {
-        if (fullScreen != null) {
-            // The tap target sits OVER the map, so the map never sees a touch and a
-            // vertical drag falls through to the sheet's scroll.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .clickable(role = Role.Button, onClickLabel = openAction) { open = true }
-                    .semantics { contentDescription = description },
-            )
-            ExpandButton(Modifier.align(Alignment.BottomEnd)) { open = true }
-        } else {
-            Box(Modifier.matchParentSize().semantics { contentDescription = description })
-        }
+    val fade = Motion.spec<Float>(Motion.Medium)
+    LaunchedEffect(track) { appear.animateTo(1f, fade) }
+    RouteCard(track, options, Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }) {
+        // The tap target sits OVER the map, so the map never sees a touch and a
+        // vertical drag falls through to the sheet's scroll.
+        Box(
+            Modifier
+                .matchParentSize()
+                .clickable(role = Role.Button, onClickLabel = openAction) { open = true }
+                .semantics { contentDescription = description },
+        )
+        ExpandButton(Modifier.align(Alignment.BottomEnd)) { open = true }
     }
-    if (open && fullScreen != null) {
+    if (open) {
         FullScreenRouteMap(track, options, description, fullScreen) { open = false }
     }
 }
+
+/**
+ * The finish screen's route: edge to edge over the map (or, with maps off, on the plain
+ * card ground), [drawn] of it (0 to 1) so far, clear of [topPx] and [bottomPx], which
+ * the screen covers. Without the "Start" and "Finish" pills; a picture, spoken as
+ * [RouteMapCard] is.
+ */
+@Composable
+internal fun RoutePane(
+    segments: List<List<GpsPoint>>,
+    recordKm: Double,
+    drawn: Float,
+    topPx: Int,
+    bottomPx: Int,
+    modifier: Modifier = Modifier,
+) {
+    val track = remember(segments) { RouteTrack(segments) }
+    if (track.isEmpty) return
+    val tiles by AppSettings.showRouteMaps.collectAsStateWithLifecycle()
+    val unit = rememberDistanceUnit()
+    val options = remember(track, unit, recordKm, drawn) {
+        RouteDrawOptions(unitM = unit.metres, distanceScale = track.scaleTo(recordKm), drawn = drawn, labels = false)
+    }
+    val description = routeDescription(track, recordKm, unit)
+    val inset = with(LocalDensity.current) { CardFrameInsetDp.dp.toPx() }
+    Box(modifier.clipToBounds().background(BgElevated)) {
+        RouteLayer(track, options, tiles, interactive = false, insetPx = inset, modifier = Modifier.fillMaxSize(), topPx = topPx, bottomPx = bottomPx)
+        // Touches stop here, so the map never pans and a drag scrolls the screen.
+        Box(Modifier.matchParentSize().semantics { contentDescription = description })
+    }
+}
+
+/** The run's of-record distance over the track's own, so the numbered markers agree with it. */
+private fun RouteTrack.scaleTo(recordKm: Double): Double =
+    if (recordKm > 0.0 && totalM > 0.0) recordKm * 1000.0 / totalM else 1.0
 
 /** The §2.3 card both sheet route maps draw [track] in. [layer] styles the route
  *  layer; [overlay] sits over it. */
@@ -149,22 +176,19 @@ internal fun RouteMapCard(
 private fun RouteCard(
     track: RouteTrack,
     options: RouteDrawOptions,
-    height: Dp,
     layer: Modifier,
     overlay: @Composable BoxScope.() -> Unit,
 ) {
     val tiles by AppSettings.showRouteMaps.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(Space.Card.dp)
     val inset = with(LocalDensity.current) { CardFrameInsetDp.dp.toPx() }
     Box(
         Modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(shape)
-            .background(BgElevated)
-            .then(if (tiles) Modifier else Modifier.border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Card), shape)),
+            .height(RouteMapHeight)
+            .clip(AppShapes.Card)
+            .background(BgElevated),
     ) {
-        RouteLayer(track, options, tiles, interactive = false, insetPx = inset, corner = Space.Card.dp, modifier = layer)
+        RouteLayer(track, options, tiles, interactive = false, insetPx = inset, corner = Radius.Card, modifier = layer)
         overlay()
     }
 }
@@ -181,9 +205,9 @@ private fun ExpandButton(modifier: Modifier, onClick: () -> Unit) {
         Box(
             Modifier
                 .size(ExpandVisual)
-                .clip(ChoiceCellShape)
+                .clip(AppShapes.Cell)
                 .background(BgElevated.copy(alpha = MapChromeAlpha))
-                .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), ChoiceCellShape),
+                .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), AppShapes.Cell),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -254,7 +278,7 @@ private fun FullScreenRouteMap(
                     Box(
                         Modifier
                             .size(ActionMinHeight)
-                            .clip(PillShape)
+                            .clip(AppShapes.Pill)
                             .clickable(role = Role.Button, onClick = onClose)
                             .semantics { traversalIndex = -1f },
                         contentAlignment = Alignment.Center,
@@ -313,7 +337,7 @@ private fun FullScreenRouteMap(
                         .navigationBarsPadding()
                         .padding(bottom = Space.Card.dp),
                 ) {
-                    RunStatColumns(info.stats, compact = true)
+                    RunStatColumns(info.stats, RunStatLook.Map)
                 }
             }
         }
@@ -431,7 +455,7 @@ fun TrimRouteMap(
         RouteDrawOptions(distanceMarkers = false, trim = true, keepFromSec = keepFromSec, keepUntilSec = keepUntilSec)
     }
     val description = routeDescription(track, recordKm, rememberDistanceUnit())
-    RouteCard(track, options, RouteMapHeight, Modifier.fillMaxSize()) {
+    RouteCard(track, options, Modifier.fillMaxSize()) {
         // Touches stop here, so the map never pans under the slider's thumb and a
         // vertical drag still scrolls the sheet.
         Box(Modifier.matchParentSize().pointerInput(Unit) {}.semantics { contentDescription = description })
@@ -454,9 +478,9 @@ internal fun MapOverlayButton(
     Box(
         modifier = modifier
             .size(size)
-            .clip(PillShape)
+            .clip(AppShapes.Pill)
             .background(BgElevated.copy(alpha = alpha))
-            .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), PillShape)
+            .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), AppShapes.Pill)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -464,6 +488,6 @@ internal fun MapOverlayButton(
     }
 }
 
-val RouteMapHeight = 220.dp
+private val RouteMapHeight = 240.dp
 
 

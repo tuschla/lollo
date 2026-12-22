@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,20 +35,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.milestone.resources.Res
-import app.milestone.resources.import_view
-import app.milestone.resources.log_run_saved
 import app.milestone.resources.track_battery_allow
 import app.milestone.resources.track_battery_caption
 import app.milestone.resources.track_btn_try_again
@@ -77,9 +75,8 @@ private const val STOP_CONFIRM_TIMEOUT_MS = 2_000L
 private val SheetElevation = 16.dp
 private val SheetBottomPadding = 20.dp
 
-private val DragHandleWidth = 38.dp
-private val DragHandleHeight = 5.dp
-private const val DRAG_HANDLE_ALPHA = 0.22f
+/** The least height the stat sheet leaves the map; past it the sheet scrolls. */
+private val MinMapHeight = 96.dp
 
 /**
  * GPS run-tracking overlay (06-run-tracking): map fills the frame, stat sheet
@@ -92,8 +89,9 @@ private const val DRAG_HANDLE_ALPHA = 0.22f
  * the only judgement is PACE NOW against the core's own planned pace range for a
  * followed plan. They are superseded by the core's derivation on save.
  *
- * [onLogRunManually] opens the manual run log; the location-denied panel offers it
- * as the way out when GPS can't be used.
+ * [onSaved] closes the screen on the saved run (its entry id and observed_at);
+ * [onFinish] closes it without one. [onLogRunManually] opens the manual run log; the
+ * location-denied panel offers it as the way out when GPS can't be used.
  */
 @OptIn(DelicateCoroutinesApi::class)
 @Composable
@@ -101,11 +99,13 @@ fun RunTrackingScreen(
     model: ViewModel,
     onEvent: (Event) -> Unit,
     onFinish: () -> Unit,
+    onSaved: (entryId: Long, observedAt: Long) -> Unit,
     onLogRunManually: () -> Unit,
 ) {
     val ctx = currentPlatformContext()
     val tracker = remember { platformRunTracker() }
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
 
     // Follow mode keeps the map centred on the latest fix. A manual drag drops it
     // so the runner can inspect the route; the Recenter button re-arms it.
@@ -387,8 +387,6 @@ fun RunTrackingScreen(
     // Save/Discard/Stop are disabled while a save holds [RunSession.saving]
     // (process-scoped, so a rotation mid-save neither re-enables nor strands them).
     val stopping by RunSession.saving.collectAsStateWithLifecycle()
-    val runSavedText = stringResource(Res.string.log_run_saved)
-    val viewLabel = stringResource(Res.string.import_view)
     val saveFailedText = stringResource(Res.string.track_toast_save_failed)
     val notEnoughGpsText = stringResource(Res.string.track_toast_not_enough_gps)
 
@@ -407,8 +405,7 @@ fun RunTrackingScreen(
         // dispatch (Compose's test environment) would otherwise continue on the IO
         // thread, where the notice (an Android Toast) throws and the save never finishes.
         scope.launch(Dispatchers.Main.immediate, start = CoroutineStart.ATOMIC) {
-            // The saved run's identity, the same when a failed save is tried again;
-            // also for the confirmation's "View".
+            // The saved run's identity, the same when a failed save is tried again.
             val entryId = RunSession.entryId()
             var runObservedAt = 0L
             // The send→clearSync→reset(→onFinish) orchestration lives in the
@@ -449,17 +446,8 @@ fun RunTrackingScreen(
                 clearSidecar = { tracker.discardInterruptedRunSync() },
                 resetSession = { RunSession.reset() },
                 finish = {
-                    // Confirm the save landed the way a manual save does, with a way to
-                    // the run (it now has a route worth opening); the screen navigates away.
-                    val savedAt = runObservedAt
-                    UiMessages.post(
-                        UiMessage(
-                            text = runSavedText,
-                            actionLabel = viewLabel,
-                            onAction = { HistoryFocus.request(entryId, savedAt) },
-                        ),
-                    )
-                    onFinish()
+                    if (!model.train_blocked) haptics.play(Haptic.Finished)
+                    onSaved(entryId, runObservedAt)
                 },
                 onFailure = {
                     // Keep the captured run and its sidecar: the fixes stay in
@@ -545,18 +533,23 @@ fun RunTrackingScreen(
                 if (finishType == null) finishType = RunSession.plannedRun.value?.workout_type
             }
             FinishEffect.ResumeRecording -> RunSession.setPaused(false)
-            FinishEffect.SaveRun -> stopAndLog(finishRpe, finishType)
+            // Tried again after a failed save, the recording has already stopped.
+            FinishEffect.SaveRun -> if (tracking) stopAndLog(finishRpe, finishType) else logCaptured()
             FinishEffect.DiscardRun -> discardRun()
         }
     }
-    // No live recording behind the review (the save stopped it, or the service died):
-    // nothing left to review, so close it.
-    LaunchedEffect(tracking) { if (!tracking) finishStep = FinishStep.Closed }
+    // The finish screen stays while its run does: over the paused recording, through
+    // the save (which empties the session before the screen closes) and after a save
+    // that failed.
+    val reviewing = finishStep != FinishStep.Closed && (tracking || unsavedCapture || exiting)
+    LaunchedEffect(reviewing) { if (!reviewing) finishStep = FinishStep.Closed }
     // While reviewing, Back cancels the Stop (Resume); it never strands a paused run.
     // Declared after the screen-level handler above so it takes precedence.
     BackHandler(enabled = tracking && finishStep == FinishStep.Review) {
         onFinishAction(FinishAction.Resume)
     }
+    // Leaving would cancel a save still waiting for the recording to stop.
+    BackHandler(enabled = stopping) {}
 
     // Apply the user's chosen pace-bucket size to the RunSession accumulator (the live
     // slices themselves are read + rendered in [TrackerStats]). Changing the size
@@ -590,32 +583,37 @@ fun RunTrackingScreen(
         )
     }
 
-    // The Finish review is open over a live (paused) recording.
-    val reviewing = tracking && finishStep != FinishStep.Closed
-
-    Column(Modifier.fillMaxSize().background(BgTop).statusBarsPadding()) {
+    // The finish screen's map runs up under the status bar, unless the banner stands there.
+    var bannerShown by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(BgTop).then(if (reviewing && !bannerShown) Modifier else Modifier.statusBarsPadding())) {
         // Safety banner pinned above the map (INVARIANT 3): during tracking it
         // never yields to the map: the banner keeps its intrinsic height (all
         // content + the undo line fully visible) and the map takes what's left.
         // Renders nothing when no tier is active.
-        SafetyBannerHost(
-            model,
-            onEvent = onEvent,
-            modifier = Modifier
-                .padding(horizontal = Space.Screen.dp)
-                .padding(top = Space.Md.dp, bottom = Space.Md.dp),
-            onAddDetails = { showReadinessSheet = true },
-        )
-        // Map fills the frame. During the Finish review the map collapses to zero
-        // height (kept attached so osmdroid isn't torn down) and the review takes the
-        // whole sheet, so its effort and type chips scroll above Save/Resume instead of
-        // pushing them off screen. With route maps off the frame wraps just the status
+        Box(Modifier.onSizeChanged { bannerShown = it.height > 0 }) {
+            SafetyBannerHost(
+                model,
+                onEvent = onEvent,
+                modifier = Modifier
+                    .padding(horizontal = Space.Screen.dp)
+                    .padding(top = Space.Md.dp, bottom = Space.Md.dp),
+                onAddDetails = { showReadinessSheet = true },
+            )
+        }
+        // Map fills the frame. Under the finish screen the live map collapses to zero
+        // height (kept attached so osmdroid isn't torn down). With route maps off the frame wraps just the status
         // pill and the stat sheet rises to take the freed height (the Profile toggle is
         // the one place that says maps are off).
         // On a landscape window the map takes the start and the stat sheet stands
         // beside it as a full-height panel, so the map keeps a usable height
         // (visual-design-system §5 "Adaptive layout").
         val besideMap = LocalWindowLayout.current.sideControls && showRouteMaps && !reviewing
+        val room = when {
+            besideMap && LocalWindowLayout.current.shortHeight -> LiveRoom.Short
+            showRouteMaps -> LiveRoom.BesideMap
+            LocalWindowLayout.current.sideControls -> LiveRoom.Wide
+            else -> LiveRoom.Full
+        }
         val mapFrame: @Composable (Modifier) -> Unit = { frameModifier ->
             // The map carries ONE human status a runner can act on; every other notice
             // sits in the sheet.
@@ -648,31 +646,25 @@ fun RunTrackingScreen(
         }
         // The stat sheet's navigationBarsPadding keeps the control row clear of the
         // system gesture strip (edge-to-edge window).
-        val sheetFills = reviewing || !showRouteMaps || besideMap
+        val sheetFills = !showRouteMaps || besideMap
         val sheetShape = if (besideMap) {
-            RoundedCornerShape(topStart = SheetCornerRadius, bottomStart = SheetCornerRadius)
+            RoundedCornerShape(topStart = Radius.Sheet, bottomStart = Radius.Sheet)
         } else {
-            RoundedCornerShape(topStart = SheetCornerRadius, topEnd = SheetCornerRadius)
+            AppShapes.SheetTop
         }
-        // [gutter]: the sheet's side padding; the Finish review on a wide window
-        // centres its route + review pair ([FinishPairMaxWidth]) instead of
-        // stretching the chips and the Save row across a landscape screen. A
-        // landscape camera cutout stays clear of the sheet's content (the map may
+        // A landscape camera cutout stays clear of the sheet's content (the map may
         // run under it); beside the map only the end edge can meet one.
         val cutoutSides = if (besideMap) WindowInsetsSides.End else WindowInsetsSides.Horizontal
-        val statSheet: @Composable (Modifier, Dp) -> Unit = { sheetModifier, gutter -> Column(
+        val statSheet: @Composable (Modifier) -> Unit = { sheetModifier -> Column(
             modifier = sheetModifier
                 .shadow(SheetElevation, sheetShape)
                 .background(BgTop, sheetShape)
                 .navigationBarsPadding()
                 .windowInsetsPadding(WindowInsets.displayCutout.only(cutoutSides))
-                .padding(horizontal = gutter)
-                .padding(top = Space.Md.dp, bottom = SheetBottomPadding),
+                .padding(horizontal = Space.Sheet.dp)
+                .padding(top = Space.Sheet.dp, bottom = SheetBottomPadding),
             verticalArrangement = Arrangement.spacedBy(Space.Card.dp),
         ) {
-            // A short window (a phone in landscape) gives the handle's height to
-            // the content, as [AppSheet] does.
-            if (!besideMap && !LocalWindowLayout.current.shortHeight) DragHandle()
             if (!hasPermission) {
                 val prompt = locationPrompt(permAsked, permaDenied, tracker.hasApproximateLocation(ctx))
                 LocationPermissionPanel(
@@ -691,10 +683,9 @@ fun RunTrackingScreen(
             } else {
                 // Everything above the control row. With the sheet filling the frame
                 // (route maps off, the landscape side panel) it sits on the control row
-                // in thumb reach, not stacked under the handle above a half-empty
-                // screen, and scrolls when it is taller than the frame (a plan card
-                // and the start options in a landscape window), so ✕ / Start stay on
-                // screen; the `EditorScaffold` end-column pattern.
+                // in thumb reach, not at the top of a half-empty screen. It scrolls when
+                // it is taller than its room (a plan card and the start options in a
+                // landscape window, a large font), so ✕ / Start stay on screen.
                 val aboveControls: @Composable () -> Unit = {
                     // Battery reliability (pre-recording only), at the top of the sheet.
                     // It clears itself (ON_RESUME re-check) once the exemption is granted.
@@ -705,34 +696,29 @@ fun RunTrackingScreen(
                             onAction = { grants?.requestBatteryUnrestricted(ctx) },
                         )
                     }
-                    // Live stat readouts (MOVING · DISTANCE · PACE NOW, then Avg + last
-                    // slice), a leaf so the per-fix elapsed/distance/pace updates
-                    // recompose only those tiles, not the whole tracking screen. Only
-                    // once there is something to show: before recording (locate/armed)
-                    // the figures would be a frozen row of zeros and dashes. The Finish
-                    // review carries its own distance · time · pace summary, so the live
-                    // tiles step aside while it is open. Without a map they are the
-                    // screen's hero, so they may grow.
-                    if (!reviewing && (tracking || unsavedCapture)) {
+                    // Following a guided plan: the current step, with Skip step, leads.
+                    val step = stepProgress.takeIf { tracking }
+                    if (step != null) {
+                        RunStepPanel(step, unit, room, onSkip = { RunSession.skipStep(AppClock.monotonicMillis()) })
+                    }
+                    // The live figures, a leaf so the per-fix updates recompose only
+                    // them, not the whole tracking screen. Only once there is something
+                    // to show: before recording (locate/armed) they would be a frozen
+                    // row of zeros and dashes.
+                    if (tracking || unsavedCapture) {
                         TrackerStats(
                             unit = unit,
                             paceBucketN = paceBucketN,
                             paused = paused,
-                            large = !showRouteMaps || besideMap,
+                            room = room,
+                            distanceLeads = step?.counting != true,
                             paceTarget = if (tracking) paceTarget else null,
                             planKm = if (tracking) planKm else null,
                         )
                     }
-                    // Following today's plan: the targets and the current step (with
-                    // Skip step) sit right under the live figures for the whole run.
-                    if (tracking && !reviewing) {
-                        plannedRun?.let { item ->
-                            RunGuideCard(
-                                item = item,
-                                progress = stepProgress,
-                                onSkip = { RunSession.skipStep(AppClock.monotonicMillis()) },
-                            )
-                        }
+                    val targets = plannedRun?.run_target?.takeIf { tracking }
+                    runTargetSummary(currentResources(), targets)?.let {
+                        Text(it, color = OnBgMuted, style = Type.Body.merge(TabularFigures))
                     }
                     // Degraded-state surfacing: location off = loud warn row; a GPS
                     // start failure / denied notifications = an inline notice. Each
@@ -773,61 +759,38 @@ fun RunTrackingScreen(
                         )
                     }
                 }
-                if (sheetFills && !reviewing) {
-                    val scroll = rememberScrollState()
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().verticalScroll(scroll).testTag("tracker-sheet-scroll"),
-                            verticalArrangement = Arrangement.spacedBy(Space.Card.dp),
-                        ) { aboveControls() }
-                        if (scroll.canScrollForward) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(Space.Lg.dp)
-                                    .background(Brush.verticalGradient(listOf(Color.Transparent, BgTop))),
-                            )
-                        }
+                val scroll = rememberScrollState()
+                Box(Modifier.fillMaxWidth().weight(1f, fill = sheetFills), contentAlignment = Alignment.BottomCenter) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(scroll).testTag("tracker-sheet-scroll"),
+                        verticalArrangement = Arrangement.spacedBy(Space.Card.dp),
+                    ) { aboveControls() }
+                    if (scroll.canScrollForward) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(Space.Lg.dp)
+                                .background(Brush.verticalGradient(listOf(BgTop.copy(alpha = 0f), BgTop))),
+                        )
                     }
-                } else {
-                    aboveControls()
                 }
-                // Finish review (Stop was tapped; recording is paused underneath):
-                // replaces the control row until the runner resumes, saves or
-                // discards. Only over a live recording; a stopped capture keeps its
-                // Save/Discard row below.
-                if (reviewing) {
-                    RunFinishPanel(
-                        unit = unit,
-                        enabled = !stopping,
-                        sessionRpe = finishRpe,
-                        onSessionRpe = { finishRpe = it },
-                        workoutType = finishType,
-                        onWorkoutType = { picked -> finishType = if (picked == finishType) null else picked },
-                        onResume = { onFinishAction(FinishAction.Resume) },
-                        onSave = { onFinishAction(FinishAction.Save) },
-                        onDiscard = { onFinishAction(FinishAction.Discard) },
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    TrackerControlRow(
-                        unsavedCapture = unsavedCapture,
-                        armed = armed,
-                        tracking = tracking,
-                        paused = paused,
-                        stopping = stopping,
-                        onDiscardCapture = { confirmDiscard = true },
-                        // logCaptured() CAS-claims `saving` itself (guards every caller
-                        // vs double-log).
-                        onSaveCapture = { logCaptured() },
-                        onLeave = { leaveTracker() },
-                        onStartNow = { tracker.startNow(ctx) },
-                        onStart = { armTracking() },
-                        onPause = { RunSession.setPaused(true) },
-                        onResume = { RunSession.setPaused(false) },
-                        onStop = { onFinishAction(FinishAction.Stop) },
-                    )
-                }
+                TrackerControlRow(
+                    unsavedCapture = unsavedCapture,
+                    armed = armed,
+                    tracking = tracking,
+                    paused = paused,
+                    stopping = stopping,
+                    onDiscardCapture = { confirmDiscard = true },
+                    // logCaptured() CAS-claims `saving` itself (guards every caller
+                    // vs double-log).
+                    onSaveCapture = { logCaptured() },
+                    onLeave = { leaveTracker() },
+                    onStartNow = { tracker.startNow(ctx) },
+                    onStart = { armTracking() },
+                    onPause = { RunSession.setPaused(true) },
+                    onResume = { RunSession.setPaused(false) },
+                    onStop = { onFinishAction(FinishAction.Stop) },
+                )
             }
         } }
         if (besideMap) {
@@ -835,23 +798,39 @@ fun RunTrackingScreen(
                 val panelWidth = minOf(TrackerPanelWidth, maxWidth / 2)
                 Row(Modifier.fillMaxSize()) {
                     mapFrame(Modifier.weight(1f).fillMaxHeight())
-                    statSheet(Modifier.width(panelWidth).fillMaxHeight().testTag("tracker-side-panel"), Space.Sheet.dp)
+                    statSheet(Modifier.width(panelWidth).fillMaxHeight().testTag("tracker-side-panel"))
                 }
             }
         } else {
-            mapFrame(
-                when {
-                    reviewing -> Modifier.height(0.dp)
-                    showRouteMaps -> Modifier.weight(1f)
-                    else -> Modifier
-                },
-            )
-            if (reviewing) {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    statSheet(Modifier.fillMaxSize().testTag("tracker-finish-review"), centringGutter(maxWidth, min = Space.Sheet.dp, max = FinishPairMaxWidth))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val sheetMax = maxHeight - MinMapHeight
+                Column(Modifier.fillMaxSize()) {
+                    mapFrame(
+                        when {
+                            reviewing -> Modifier.height(0.dp)
+                            showRouteMaps -> Modifier.weight(1f)
+                            else -> Modifier
+                        },
+                    )
+                    if (reviewing) {
+                        RunFinishScreen(
+                            unit = unit,
+                            animated = !model.train_blocked,
+                            canResume = tracking,
+                            enabled = !stopping,
+                            sessionRpe = finishRpe,
+                            onSessionRpe = { finishRpe = it },
+                            workoutType = finishType,
+                            onWorkoutType = { picked -> finishType = if (picked == finishType) null else picked },
+                            onResume = { onFinishAction(FinishAction.Resume) },
+                            onSave = { onFinishAction(FinishAction.Save) },
+                            onDiscard = { onFinishAction(FinishAction.Discard) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        statSheet((if (sheetFills) Modifier.weight(1f) else Modifier.heightIn(max = sheetMax)).fillMaxWidth())
+                    }
                 }
-            } else {
-                statSheet((if (sheetFills) Modifier.weight(1f) else Modifier).fillMaxWidth(), Space.Sheet.dp)
             }
         }
         // The tracker replaces the app scaffold and its snackbars: a save failure
@@ -862,18 +841,6 @@ fun RunTrackingScreen(
     if (showReadinessSheet) {
         TrackerReadinessSheet(model, onEvent, onDismiss = { showReadinessSheet = false })
     }
-}
-
-@Composable
-private fun ColumnScope.DragHandle() {
-    Box(
-        Modifier
-            .align(Alignment.CenterHorizontally)
-            .width(DragHandleWidth)
-            .height(DragHandleHeight)
-            .clip(PillShape)
-            .background(OnBgBody.copy(alpha = DRAG_HANDLE_ALPHA)),
-    )
 }
 
 /** Width of the side panel (stats and controls) beside the map on a landscape

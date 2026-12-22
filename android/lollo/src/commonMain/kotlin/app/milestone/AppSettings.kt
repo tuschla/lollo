@@ -8,8 +8,8 @@ internal const val DEFAULT_PACE_BUCKET_MINUTES = 4
 
 /**
  * Shell preferences persisted outside the core: appearance (theme, dark mode,
- * dynamic accent), route maps, the tracker's pace bucket and keep-screen-on,
- * and the rest alert. They are shell chrome, not coaching state, so they do not
+ * dynamic accent), route maps, the tracker's pace bucket, distance cues and
+ * keep-screen-on, and the rest alert. They are shell chrome, not coaching state, so they do not
  * belong in the event log. Backed by a [KeyValueStore] (SharedPreferences on
  * Android, NSUserDefaults on iOS); each one is exposed as a
  * flow so composables recompose when the user flips it. [AppRuntime.start] loads
@@ -52,6 +52,10 @@ object AppSettings {
     // screen costs battery.
     private val KEEP_SCREEN_ON = bool("keep_screen_on_tracking", false)
 
+    // The run tracker's buzz and beep at each kilometer or mile and at the planned
+    // distance.
+    private val DISTANCE_CUES = bool("run_distance_cues", true)
+
     // When the rest ends, the set loop buzzes and the rest-done notification
     // plays the channel's sound/vibration. Off = a silent cue only.
     private val REST_ALERT = bool("rest_alert", true)
@@ -63,6 +67,7 @@ object AppSettings {
         val paceBucketMinutes = MutableStateFlow(PACE_BUCKET.default)
         val showRouteMaps = MutableStateFlow(SHOW_MAPS.default)
         val keepScreenOn = MutableStateFlow(KEEP_SCREEN_ON.default)
+        val distanceCues = MutableStateFlow(DISTANCE_CUES.default)
         val restAlert = MutableStateFlow(REST_ALERT.default)
     }
 
@@ -80,6 +85,7 @@ object AppSettings {
 
     val showRouteMaps: StateFlow<Boolean> get() = values.showRouteMaps
     val keepScreenOn: StateFlow<Boolean> get() = values.keepScreenOn
+    val distanceCues: StateFlow<Boolean> get() = values.distanceCues
     val restAlert: StateFlow<Boolean> get() = values.restAlert
 
     internal fun load(ctx: PlatformContext) {
@@ -91,6 +97,7 @@ object AppSettings {
         v.paceBucketMinutes.value = prefs.read(PACE_BUCKET)
         v.showRouteMaps.value = prefs.read(SHOW_MAPS)
         v.keepScreenOn.value = prefs.read(KEEP_SCREEN_ON)
+        v.distanceCues.value = prefs.read(DISTANCE_CUES)
         v.restAlert.value = prefs.read(REST_ALERT)
     }
 
@@ -154,6 +161,8 @@ object AppSettings {
     fun setShowRouteMaps(ctx: PlatformContext, enabled: Boolean) = set(ctx, SHOW_MAPS, values.showRouteMaps, enabled)
 
     fun setKeepScreenOn(ctx: PlatformContext, enabled: Boolean) = set(ctx, KEEP_SCREEN_ON, values.keepScreenOn, enabled)
+
+    fun setDistanceCues(ctx: PlatformContext, enabled: Boolean) = set(ctx, DISTANCE_CUES, values.distanceCues, enabled)
 
     fun setRestAlert(ctx: PlatformContext, enabled: Boolean) = set(ctx, REST_ALERT, values.restAlert, enabled)
 

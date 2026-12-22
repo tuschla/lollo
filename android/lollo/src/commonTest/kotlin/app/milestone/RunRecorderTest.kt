@@ -1,5 +1,6 @@
 package app.milestone
 
+import kotlin.math.roundToInt
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -22,7 +23,7 @@ class RunRecorderTest {
     private val dir = newTempDir()
     private val sidecar = fileIn(dir, AppFileNames.ACTIVE_RUN)
     private val host = ScriptedHost()
-    private val recorder = RunRecorder(host)
+    private val recorder = RunRecorder(host) { DistanceUnit.Km }
 
     @BeforeTest
     fun setUp() {
@@ -236,6 +237,45 @@ class RunRecorderTest {
         deliver(1)
         assertFalse(recorder.signalLost)
         assertEquals(invalidations + 1, host.invalidations, "the normal line comes back")
+    }
+
+    /** Records [km] in 100 m legs at 4 m/s. */
+    private fun runKm(km: Double) {
+        repeat((km * 10).roundToInt()) {
+            metres += 100.0
+            host.now += 25_000L
+            recorder.onFix(LiveFix(metres / M_PER_DEG, 0.0, host.now, host.nowNanos(), 5.0), batchSize = 1)
+        }
+    }
+
+    private var metres = 0.0
+
+    @Test
+    fun eachKilometerAndThePlannedDistanceHaveACue() {
+        RunSession.followPlan(PrescriptionView(run_head_km = 2.5))
+        recorder.start(record = true)
+        runKm(3.2)
+        assertEquals(
+            listOf(RecorderCue.DistanceMark, RecorderCue.DistanceMark, RecorderCue.PlannedDistance, RecorderCue.DistanceMark),
+            host.cues.filter { it != RecorderCue.SignalLost },
+        )
+    }
+
+    /** The main run's end is the step's cue alone, on the fix that reaches it. */
+    @Test
+    fun aGuidedMainRunEndsWithTheStepCueOnly() {
+        RunSession.followPlan(PrescriptionView(run_head_km = 1.0, run_structure = RunStructureView(strides_reps = 1, strides_sec = 90)))
+        recorder.start(record = false, arming = true)
+        runKm(1.2)
+        assertEquals(listOf(RecorderCue.RecordingStarted, RecorderCue.StepChange), host.cues)
+    }
+
+    @Test
+    fun aMileIsAMarkForAMilesUser_andAFixPassesThePlanOnce() {
+        assertNull(distanceCue(0.95, 1.05, DistanceUnit.Mi, planKm = null))
+        assertEquals(RecorderCue.DistanceMark, distanceCue(1.55, 1.65, DistanceUnit.Mi, planKm = null))
+        assertEquals(RecorderCue.PlannedDistance, distanceCue(4.95, 5.0, DistanceUnit.Km, planKm = 5.0))
+        assertNull(distanceCue(5.0, 5.05, DistanceUnit.Km, planKm = 5.0))
     }
 
     @Test

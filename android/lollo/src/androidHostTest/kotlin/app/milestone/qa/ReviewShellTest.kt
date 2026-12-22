@@ -425,7 +425,7 @@ class ReviewShellComponentTest {
             MilestoneTheme {
                 val d = androidx.compose.ui.platform.LocalDensity.current
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, scale)) {
-                    Box(Modifier.width(widthDp.dp)) { app.milestone.RunStatColumns(stats, compact = false) }
+                    Box(Modifier.width(widthDp.dp)) { app.milestone.RunStatColumns(stats, app.milestone.RunStatLook.Summary) }
                 }
             }
         }

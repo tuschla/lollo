@@ -24,6 +24,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import app.milestone.TRACKER_MAP_FRAME_TAG
 import org.junit.After
@@ -94,6 +95,34 @@ class RunFinishEffortTest {
         assertEquals("Interval", saved["workout_type"]?.jsonPrimitive?.content)
     }
 
+    /** Bug 5 of the 2026-12-22 walk: between Save and the next screen the tracker showed
+     *  again, paused, with a second Save run. Every frame of a save shows the finish
+     *  screen or the app after it, and the save ends on the run's detail. */
+    @Test
+    fun savingGoesFromTheFinishScreenStraightToTheRunsDetail() {
+        openFinishReview()
+        val tracker = hasText(str(R.string.track_stat_pace_now), substring = true) or
+            hasContentDescription(strPrefix(R.string.track_cd_stats), substring = true) or
+            (hasText(str(R.string.track_btn_start)) and hasClickAction())
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.onNodeWithText(str(R.string.track_btn_save_run)).performClick()
+            RunSession.markStopped()
+            val deadline = System.currentTimeMillis() + 15_000
+            while (rule.countOf(finishScreen) > 0) {
+                assertEquals("the tracker under the finish screen; on screen: ${rule.screenTexts()}", 0, rule.countOf(tracker))
+                assertTrue("the save did not finish", System.currentTimeMillis() < deadline)
+                Thread.sleep(5)
+                rule.mainClock.advanceTimeByFrame()
+            }
+            assertEquals("on screen: ${rule.screenTexts()}", 0, rule.countOf(tracker))
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        rule.waitForNode(hasTestTag("run-delete"))
+        assertEquals("no confirmation snackbar over it", 0, rule.countOf(hasText(str(R.string.log_run_saved))))
+    }
+
     @Test
     fun finishReview_meetsEveryInvariant_atFontScale130() {
         RuntimeEnvironment.setFontScale(1.3f)
@@ -134,7 +163,7 @@ class RunFinishEffortTest {
         lastScenario = launchMain(openIntent(ctx, OpenDest.Track))
         val rep = str(R.string.track_step_rep, 1, 6)
         rule.waitUntil(30_000) { rule.onAllNodesWithText(rep).fetchSemanticsNodes().isNotEmpty() }
-        fun metresLeft(m: Int) = str(R.string.track_step_left, str(R.string.track_step_metres, m))
+        fun metresLeft(m: Int) = "$m\u00A0${str(R.string.track_step_left, "m")}"
         val recovery = str(R.string.track_step_recovery)
         rule.onNodeWithText(metresLeft(800)).assertExists()
         rule.onNodeWithText(str(R.string.track_step_next, recovery)).assertExists()

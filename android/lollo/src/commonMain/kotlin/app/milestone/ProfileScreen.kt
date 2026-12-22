@@ -59,6 +59,7 @@ import app.milestone.resources.live_updates_open_settings
 import app.milestone.resources.log_unit_min
 import app.milestone.resources.main_appearance
 import app.milestone.resources.main_cancel
+import app.milestone.resources.main_caption_distance_cues
 import app.milestone.resources.main_caption_keep_screen_on
 import app.milestone.resources.main_caption_rest_alert
 import app.milestone.resources.main_caption_route_maps
@@ -86,6 +87,7 @@ import app.milestone.resources.main_import_replace_body
 import app.milestone.resources.main_import_replace_confirm
 import app.milestone.resources.main_import_replace_title
 import app.milestone.resources.main_label_distance_units
+import app.milestone.resources.main_label_distance_cues
 import app.milestone.resources.main_label_keep_screen_on
 import app.milestone.resources.main_label_rest_alert
 import app.milestone.resources.main_label_show_route_maps
@@ -428,8 +430,8 @@ private fun LazyListScope.UnitsSection(ctx: PlatformContext, model: ViewModel, o
 private val PACE_BUCKET_MINUTE_OPTIONS = listOf(1, 2, 3, 4, 5, 6, 8, 10)
 
 /** During training: the rest-timer alert (lifting), keep-screen-on while a run
- *  records (running) and the session reminder ([SessionReminderRows]). The first
- *  two hide with their modality. Device prefs, not coaching state, so they live
+ *  records and its distance cues (running) and the session reminder ([SessionReminderRows]). The
+ *  others hide with their modality. Device prefs, not coaching state, so they live
  *  in [AppSettings] and [SessionReminder], never in the event log. On
  *  Android 16+ with Live Updates turned off for the app, a notice says why the run
  *  and rest timer have no status bar chip and links to the system switch. */
@@ -460,6 +462,14 @@ private fun LazyListScope.TrainingAlertsSection(ctx: PlatformContext, model: Vie
                             subtitleColor = OnBgFaint,
                             checked = keepOn,
                             onCheckedChange = { AppSettings.setKeepScreenOn(ctx, it) },
+                        )
+                        val distanceCues by AppSettings.distanceCues.collectAsState()
+                        LabeledSwitchRow(
+                            label = stringResource(Res.string.main_label_distance_cues),
+                            subtitle = stringResource(Res.string.main_caption_distance_cues),
+                            subtitleColor = OnBgFaint,
+                            checked = distanceCues,
+                            onCheckedChange = { AppSettings.setDistanceCues(ctx, it) },
                         )
                     }
                     SessionReminderRows(ctx)

@@ -405,7 +405,7 @@ pub(crate) fn call(code: u32, input: Input<'_>) -> Vec<u8> {
     BRIDGE.call(code, input)
 }
 
-/// The figures from [`crate::app::preview_track_figures`] (the same QC and
+/// The figures from [`crate::app::preview_track`] (the same QC and
 /// derivation the saved run's card uses), so the tracker's Finish review shows
 /// exactly what History will list.
 fn track_figures(event: Event) -> Result<TrackFigures, CoreError> {
@@ -420,11 +420,7 @@ fn track_figures(event: Event) -> Result<TrackFigures, CoreError> {
             "not a LogRunTrack event",
         ));
     };
-    let (distance_km, duration_min) = crate::app::preview_track_figures(points, &segment_starts);
-    Ok(TrackFigures {
-        distance_km,
-        duration_min,
-    })
+    Ok(crate::app::preview_track(points, &segment_starts))
 }
 
 fn thin_track(track: &TrackThinning) -> ThinnedTrack {

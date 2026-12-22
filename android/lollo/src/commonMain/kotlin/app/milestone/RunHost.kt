@@ -9,8 +9,9 @@ import kotlinx.coroutines.launch
  * How a cue feels: buzzes of [pulseMs] with [gapMs] between them, plus a short
  * beep for [beep]. The counts tell the cues apart in a pocket: one firm pulse for
  * the start, two for a lost signal, three quick ones (and the beep) for a guided
- * run's step change. A platform without control over a buzz's length plays the
- * count.
+ * run's step change, one short one (and the beep) for each kilometer or mile, four
+ * (and the beep) for the planned distance. A platform without control over a buzz's
+ * length plays the count.
  */
 internal class CuePattern(val pulseMs: List<Long>, val gapMs: Long, val beep: Boolean)
 
@@ -19,6 +20,8 @@ internal val RecorderCue.pattern: CuePattern
         RecorderCue.RecordingStarted -> CuePattern(listOf(300L), gapMs = 0L, beep = false)
         RecorderCue.SignalLost -> CuePattern(listOf(250L, 250L), gapMs = 150L, beep = false)
         RecorderCue.StepChange -> CuePattern(listOf(150L, 150L, 150L), gapMs = 100L, beep = true)
+        RecorderCue.DistanceMark -> CuePattern(listOf(150L), gapMs = 0L, beep = true)
+        RecorderCue.PlannedDistance -> CuePattern(listOf(300L, 300L, 300L, 300L), gapMs = 150L, beep = true)
     }
 
 /**

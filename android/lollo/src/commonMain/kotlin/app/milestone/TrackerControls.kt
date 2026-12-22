@@ -6,9 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,12 +38,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.milestone.resources.Res
 import app.milestone.resources.ic_track_pause
@@ -93,7 +89,9 @@ import app.milestone.resources.track_resume_perm_caption
 import app.milestone.resources.track_state_paused
 import app.milestone.resources.track_state_recording
 import app.milestone.resources.track_step_all_done
+import app.milestone.resources.track_step_left
 import app.milestone.resources.track_step_next
+import app.milestone.resources.track_step_open
 import app.milestone.resources.track_step_skip
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
@@ -104,7 +102,7 @@ import org.jetbrains.compose.resources.stringResource
 private val ControlGap = (Space.Md + Space.Sm).dp
 
 /** Least room between a [ControlPill]'s label and each of its rounded ends. */
-private val ControlPillLabelRoom = Space.Card.dp
+private val ControlPillLabelRoom = Space.Sheet.dp
 
 private val ControlPillLabel = Type.Body.copy(fontWeight = FontWeight.ExtraBold)
 
@@ -122,21 +120,6 @@ internal fun ControlRow(content: @Composable RowScope.() -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
-}
-
-/**
- * Width (px, at [density] and [measurer]'s font scale) a [ControlRow] of a circle, a
- * [TextAction] labelled [secondary] and a weighted [ControlPill] labelled [primary]
- * (the Finish review's Discard · Resume · Save run) needs with both labels whole on
- * one line.
- */
-internal fun circleTextPillRowMinWidthPx(measurer: TextMeasurer, density: Density, secondary: String, primary: String): Int {
-    val pillLabel = measurer.measure(primary, ControlPillLabel, maxLines = 1, softWrap = false).size.width
-    return with(density) {
-        LargeControlHeight.roundToPx() + ControlGap.roundToPx() * 2 +
-            textActionWidthPx(measurer, density, secondary) +
-            pillLabel + ControlPillLabelRoom.roundToPx() * 2
-    }
 }
 
 /**
@@ -242,12 +225,12 @@ internal fun ControlCircle(
     Box(
         modifier = Modifier
             .size(LargeControlHeight)
-            .clip(PillShape)
+            .clip(AppShapes.Pill)
             .background(BgElevated)
             .border(
                 1.dp,
                 if (danger) status.danger.copy(alpha = 0.5f) else OnBgBody.copy(alpha = HairlineAlpha.Control),
-                PillShape,
+                AppShapes.Pill,
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier),
@@ -291,12 +274,12 @@ internal fun ControlPill(
     Row(
         modifier = modifier
             .height(LargeControlHeight)
-            .clip(PillShape)
+            .clip(AppShapes.Pill)
             .then(
                 if (primary) {
                     Modifier.background(Accent)
                 } else {
-                    Modifier.background(BgElevated).border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), PillShape)
+                    Modifier.background(BgElevated).border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), AppShapes.Pill)
                 },
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -319,9 +302,9 @@ internal fun LocationOffNotice(onOpenSettings: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Space.Card.dp))
+            .clip(AppShapes.Card)
             .background(status.warn)
-            .padding(Space.Card.dp),
+            .padding(Space.Sheet.dp),
         verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
     ) {
         Text(
@@ -334,7 +317,7 @@ internal fun LocationOffNotice(onOpenSettings: () -> Unit) {
             color = Color.White,
             style = Type.Body.copy(fontWeight = FontWeight.ExtraBold),
             modifier = Modifier
-                .clip(PillShape)
+                .clip(AppShapes.Pill)
                 .heightIn(min = ActionMinHeight)
                 .clickable(role = Role.Button, onClick = onOpenSettings)
                 .wrapContentHeight(Alignment.CenterVertically)
@@ -348,7 +331,7 @@ private fun StatusDot(color: Color) {
     Box(
         Modifier
             .size(StatusDotSize)
-            .clip(PillShape)
+            .clip(AppShapes.Pill)
             .background(color),
     )
 }
@@ -409,9 +392,9 @@ internal fun TrackerStatusPill(
     val pillSpoken = if (pill == TrackerPill.FreshLock) stringResource(Res.string.track_cd_pill_fresh_lock) else null
     Row(
         modifier = modifier
-            .clip(PillShape)
+            .clip(AppShapes.Pill)
             .background(if (pillWarn) status.warn else BgElevated)
-            .then(if (pillWarn) Modifier else Modifier.border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Divider), PillShape))
+            .then(if (pillWarn) Modifier else Modifier.border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Divider), AppShapes.Pill))
             .padding(horizontal = Space.Md.dp + Space.Xs.dp, vertical = Space.Sm.dp),
         horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp + Space.Xs.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -509,7 +492,7 @@ private fun RunPlanPreview(item: PrescriptionView, unit: DistanceUnit) {
     val res = currentResources()
     val targets = remember(item.run_target) { runTargetLines(res, item.run_target) }
     val headline = remember(item, unit) { runPlanHeadline(item, unit) }
-    PlanCard {
+    PlainCard(contentPadding = PaddingValues(Space.Sheet.dp), spacing = Space.Xs.dp) {
         Text(
             stringResource(Res.string.track_plan_title, headline),
             color = OnBgBody,
@@ -519,60 +502,33 @@ private fun RunPlanPreview(item: PrescriptionView, unit: DistanceUnit) {
     }
 }
 
-@Composable
-private fun PlanCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(BgElevated)
-            .padding(Space.Card.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
-        content = content,
-    )
-}
-
 /**
- * While recording a followed plan: the plan's targets folded into one muted line
- * under the live figures ([runTargetSummary]), then, for a guided run, the current
- * step (its name with Skip step on the same row, what is left of it, what comes
- * next). The step title is a polite live region so TalkBack announces each new step;
- * the per-second remaining figure is not, so it doesn't chatter. Renders nothing
- * without steps or targets.
+ * A guided run's current step, over the live figures: its name with Skip step on the
+ * same row, what is left of it as the largest figure of the sheet, and the step after
+ * it. The name is a polite live region so
+ * TalkBack announces each new step; the per-second countdown is not, so it doesn't
+ * chatter.
  */
 @Composable
-internal fun RunGuideCard(item: PrescriptionView, progress: StepProgress?, onSkip: () -> Unit) {
+internal fun RunStepPanel(progress: StepProgress, unit: DistanceUnit, room: LiveRoom, onSkip: () -> Unit) {
     val res = currentResources()
-    val targets = remember(item.run_target) { runTargetSummary(res, item.run_target) }
-    if (progress == null && targets == null) return
-    Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-        targets?.let { Text(it, color = OnBgMuted, style = Type.Caption.merge(TabularFigures)) }
-        if (progress != null) RunStepCard(res, progress, onSkip)
-    }
-}
-
-@Composable
-private fun RunStepCard(res: PlatformResources, progress: StepProgress, onSkip: () -> Unit) {
-    PlanCard {
-        val step = progress.step
+    val step = progress.step
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val title = if (step != null) runStepTitle(res, step) else stringResource(Res.string.track_step_all_done)
-            // The step name is the label; what is LEFT of it is the figure the
-            // runner watches mid-interval, so it carries the display size.
             Text(
-                title,
+                if (step != null) runStepTitle(res, step) else stringResource(Res.string.track_step_all_done),
                 color = OnBgBody,
-                style = Type.BodyBold,
+                style = Type.Title,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (!progress.finished) {
-                // End-aligned: the label (not its touch padding) meets the card edge.
+                // End-aligned: the label (not its touch padding) meets the sheet's edge.
                 TextAction(
                     stringResource(Res.string.track_step_skip),
                     onClick = onSkip,
@@ -580,26 +536,27 @@ private fun RunStepCard(res: PlatformResources, progress: StepProgress, onSkip: 
                 )
             }
         }
-        if (step != null) {
-            val counting = progress.remainingSec != null || progress.remainingM != null
-            Text(
-                runStepRemaining(res, progress),
-                color = if (counting) OnBgBody else OnBgMuted,
-                style = if (counting) CountdownStyle else Type.Caption,
+        val left = runStepFigure(progress, unit)
+        if (left != null) {
+            val (figure, label) = left
+            FigureText(
+                figure,
+                room.lead.merge(TabularFigures),
+                unit = stringResource(Res.string.track_step_left, label.orEmpty()).trim(),
             )
+        } else if (step != null) {
+            Text(stringResource(Res.string.track_step_open), color = OnBgMuted, style = Type.Body)
         }
         progress.next?.let { next ->
             Text(
                 stringResource(Res.string.track_step_next, runStepTitle(res, next)),
                 color = OnBgMuted,
-                style = Type.Caption,
-                modifier = Modifier.padding(top = Space.Xs.dp),
+                style = Type.Body,
+                modifier = Modifier.padding(top = Space.Sm.dp),
             )
         }
     }
 }
-
-internal val CountdownStyle = Type.Display
 
 /**
  * The stat sheet while precise location is missing: a caption matching what the

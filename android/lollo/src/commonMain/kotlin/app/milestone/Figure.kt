@@ -15,6 +15,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -28,6 +29,12 @@ private const val FigureStepSp = 2
  *  most [LargeFigureGrowth] with the user's font scale. */
 private const val LargeFigureSp = 30f
 private const val LargeFigureGrowth = 1.15f
+
+/** The size (sp) [style] has at the user's font scale, its growth capped when it is large. */
+internal fun cappedFigureSp(style: TextStyle, density: Density): Float {
+    val size = style.fontSize.value
+    return if (size > LargeFigureSp) minOf(size, with(density) { (size * LargeFigureGrowth).dp.toSp().value }) else size
+}
 
 /** [base] while [text] fits [maxWidthPx] on one line, else stepped down to
  *  [FigureFloorSp]; the flag is false when even the floor does not fit (the figure
@@ -72,9 +79,7 @@ internal fun FigureText(
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val (fitted, oneLine) = remember(text, style, constraints.maxWidth, density, measurer) {
-            val size = style.fontSize.value
-            val capped = if (size > LargeFigureSp) minOf(size, with(density) { (size * LargeFigureGrowth).dp.toSp().value }) else size
-            measurer.fitFigure(text, style.copy(fontSize = capped.sp), constraints.maxWidth)
+            measurer.fitFigure(text, style.copy(fontSize = cappedFigureSp(style, density).sp), constraints.maxWidth)
         }
         Text(text, color = color, style = fitted, maxLines = if (oneLine) 1 else Int.MAX_VALUE, softWrap = !oneLine)
     }
