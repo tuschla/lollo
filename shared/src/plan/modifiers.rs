@@ -10,7 +10,9 @@ use crate::evidence::{ClaimId, claims};
 use crate::exercise::{MovementPattern, competition_lift, movement_key, movement_pattern};
 use crate::hybrid;
 use crate::hypertrophy;
-use crate::schema::{LiftIntensity, Prescription, Recommended, Rx, RxBasis, Session, SessionType};
+use crate::schema::{
+    LadderId, LiftIntensity, Prescription, Recommended, Rx, RxBasis, Session, SessionType,
+};
 use crate::strength::{self, LiftGoal};
 
 /// Rewrite every prescription of the week through `f`, re-grading each row it
@@ -85,17 +87,21 @@ pub(super) fn apply_maintenance_dose(sessions: &mut [Session], claim: ClaimId) {
 /// CAP-1 (HYB-CAP-001): trim the week's lower-body (squat / hinge) sets by the
 /// midpoint of the KB's 20–33 % cut, one set at a time from the lower-body
 /// exercise carrying the most sets, never below one set per exercise
-/// (HYB-MAINT-002: one set at the same load holds strength).
+/// (HYB-MAINT-002: one set at the same load holds strength). The squat and
+/// hinge ladders count like the weighted lifts; jumps are power work, not
+/// hypertrophy volume, and stay.
 pub(super) fn apply_lower_cap(sessions: &mut [Session], cap: &Recommended<hybrid::LowerLiftCap>) {
     let is_lower = |rx: &Rx| match &rx.value {
         Prescription::Lift(l) => {
             movement_pattern(&l.exercise).is_some_and(MovementPattern::is_lower)
         }
-        _ => false,
+        Prescription::Calisthenics(c) => matches!(c.ladder, LadderId::Squat | LadderId::Hinge),
+        Prescription::Run(_) => false,
     };
     let sets_of = |rx: &Rx| match &rx.value {
-        Prescription::Lift(l) => l.sets as u32,
-        _ => 0,
+        Prescription::Lift(l) => u32::from(l.sets),
+        Prescription::Calisthenics(c) => u32::from(c.sets),
+        Prescription::Run(_) => 0,
     };
     let mut lower: Vec<(usize, usize)> = Vec::new();
     for (si, s) in sessions.iter().enumerate() {
@@ -122,13 +128,15 @@ pub(super) fn apply_lower_cap(sessions: &mut [Session], cap: &Recommended<hybrid
             break;
         };
         let rx = &mut sessions[si].prescriptions[pi];
-        let Prescription::Lift(l) = &mut rx.value else {
-            break;
+        let sets = match &mut rx.value {
+            Prescription::Lift(l) => &mut l.sets,
+            Prescription::Calisthenics(c) => &mut c.sets,
+            Prescription::Run(_) => break,
         };
-        if l.sets <= 1 {
+        if *sets <= 1 {
             break;
         }
-        l.sets -= 1;
+        *sets -= 1;
         excess -= 1;
         if !changed.contains(&(si, pi)) {
             changed.push((si, pi));
