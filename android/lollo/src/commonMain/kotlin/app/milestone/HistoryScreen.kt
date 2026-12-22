@@ -214,6 +214,15 @@ internal fun HistoryDestination(
         }
         HistoryFocus.consume()
     }
+    val focusDay by HistoryFocus.liftDay.collectAsState()
+    LaunchedEffect(focusDay, liftSessions) {
+        val day = focusDay ?: return@LaunchedEffect
+        liftSessions.firstOrNull { it.epochDay == day }?.let {
+            manualFilter = HistoryFilter.Lifts
+            selectedSessionKey = it.key
+        }
+        HistoryFocus.consumeLiftDay()
+    }
     // The Runs empty state offers import as its second way in; otherwise import
     // lives in the Log chooser (Log → More → Import runs).
     val launchImport = rememberRunImport()

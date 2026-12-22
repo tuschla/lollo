@@ -79,7 +79,8 @@ private fun TextLayoutResult.paragraphAt(widthPx: Int) = Paragraph(
 /** Same rule as SmallScreenLargeFontTest.splitsAWord, at the node's real width. */
 private fun SemanticsNode.splitsAWord(): Boolean {
     val l = textLayout() ?: return false
-    if (size.width <= 0) return false
+    // A figure that never wraps, and whose small unit the paragraph below would set large.
+    if (size.width <= 0 || !l.layoutInput.softWrap) return false
     val p = l.paragraphAt(size.width)
     val text = l.layoutInput.text.text
     return (0 until p.lineCount - 1).any { i ->
@@ -303,7 +304,8 @@ class ReviewShellTest {
         val days = all().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Tab && it.boundsInRoot.height > 0f }
         assertTrue("found the 7 week-strip days (${days.size})", days.size >= 7)
         for (d in days) for (t in d.allDescendants().filter { it.text().isNotEmpty() }) {
-            if (t.linesNeeded() > 1) problems += "day label \"${t.text()}\" needs ${t.linesNeeded()} lines in ${dp(t.size.width.toFloat())}dp"
+            // A caption may stand as "14" over "sets", never break elsewhere.
+            if (t.linesNeeded() > t.text().lines().size) problems += "day label \"${t.text()}\" needs ${t.linesNeeded()} lines in ${dp(t.size.width.toFloat())}dp"
         }
         assertTrue("Today @ x$scale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }

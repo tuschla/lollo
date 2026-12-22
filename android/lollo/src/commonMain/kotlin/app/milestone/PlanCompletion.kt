@@ -60,38 +60,25 @@ import app.milestone.resources.log_set_done
 import app.milestone.resources.log_set_header_n
 import app.milestone.resources.log_set_header_n_of_n
 import app.milestone.resources.log_undo
-import app.milestone.resources.main_action_subject
-import app.milestone.resources.main_chip_safety
 import app.milestone.resources.main_minutes_fmt
 import app.milestone.resources.main_run
 import app.milestone.resources.plan_calis_chip_cd
 import app.milestone.resources.plan_calis_easier
 import app.milestone.resources.plan_calis_harder
-import app.milestone.resources.plan_calis_rate_effort
-import app.milestone.resources.plan_calis_unplaced
-import app.milestone.resources.plan_check_any_session
 import app.milestone.resources.plan_check_title
 import app.milestone.resources.plan_done_lighter
 import app.milestone.resources.plan_done_short
 import app.milestone.resources.plan_dur_min_sec
 import app.milestone.resources.plan_dur_sec
-import app.milestone.resources.plan_end_exercise
-import app.milestone.resources.plan_ended_early
 import app.milestone.resources.plan_ended_msg
-import app.milestone.resources.plan_face_effort
-import app.milestone.resources.plan_face_hr
 import app.milestone.resources.plan_face_last
-import app.milestone.resources.plan_face_pace_only
-import app.milestone.resources.plan_face_per_side
 import app.milestone.resources.plan_item_complete
 import app.milestone.resources.plan_log_set_n_of_n
 import app.milestone.resources.plan_next_exercise
-import app.milestone.resources.plan_reopen
 import app.milestone.resources.plan_rest_done_cd
 import app.milestone.resources.plan_rest_done_label
 import app.milestone.resources.plan_rest_left_label
 import app.milestone.resources.plan_run_cooldown
-import app.milestone.resources.plan_run_logged
 import app.milestone.resources.plan_run_logged_distance
 import app.milestone.resources.plan_run_plus
 import app.milestone.resources.plan_run_rec_equal
@@ -105,11 +92,9 @@ import app.milestone.resources.plan_run_walk_bout
 import app.milestone.resources.plan_run_walk_last
 import app.milestone.resources.plan_run_walk_repeat
 import app.milestone.resources.plan_run_warmup
-import app.milestone.resources.plan_set_not_counted
 import app.milestone.resources.plan_sets_done_cd
 import app.milestone.resources.plan_since_last_set_cd
 import app.milestone.resources.plan_since_last_set_label
-import app.milestone.resources.plan_skip_exercise
 import app.milestone.resources.plan_skipped
 import app.milestone.resources.plan_skipped_msg
 import app.milestone.resources.plan_skipped_pain
@@ -427,64 +412,6 @@ internal fun SetSlotsRow(item: PrescriptionView) {
 private val SlotSize = 20.dp
 private val SlotCheckSize = 14.dp
 
-/** Completion detail INSIDE an open plan item's card: the set slots + "k/N"
- *  progress (or a run's logged totals), the not-counted marks on non-qualifying
- *  logged sets, and the "Skip exercise" / "End exercise" secondary action. A run
- *  with nothing logged shows nothing here (its Track / Log run action already
- *  says so); the caller drops the footer for it. */
-@Composable
-internal fun PlanItemCompletion(
-    item: PrescriptionView,
-    onEndExercise: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-        if (item.kind == ItemKind.Run) {
-            val logged = runProgressText(currentResources(), item, rememberDistanceUnit())
-            if (logged.isNotBlank()) {
-                Text(
-                    stringResource(Res.string.plan_run_logged, logged),
-                    color = OnBgMuted,
-                    style = Type.Caption.merge(TabularFigures),
-                )
-            }
-        } else {
-            // Slots + the secondary action share ONE row so the 48dp touch target
-            // absorbs the row height rather than adding a separate tall row. The
-            // slots alone carry progress (and speak "k of N sets done").
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-            ) {
-                SetSlotsRow(item)
-                Spacer(Modifier.weight(1f))
-                // Nothing logged yet: ending it means skipping it, so say so.
-                val label = if (item.logged_sets.isEmpty()) {
-                    stringResource(Res.string.plan_skip_exercise)
-                } else {
-                    stringResource(Res.string.plan_end_exercise)
-                }
-                // The label (not its touch padding) ends at the content edge.
-                TextAction(
-                    label,
-                    onEndExercise,
-                    modifier = Modifier.offset(x = TextActionInset),
-                    description = stringResource(Res.string.ui_label_value, label, item.exercise),
-                )
-            }
-            // Warm-ups / light sets stay listed but are marked, so a floor of
-            // empty-bar singles can never masquerade as the prescribed work.
-            item.logged_sets.filter { !it.qualifies }.forEach { set ->
-                Text(
-                    "${set.summary} \u00b7 ${stringResource(Res.string.plan_set_not_counted)}",
-                    color = OnBgMuted,
-                    style = Type.Caption,
-                )
-            }
-        }
-    }
-}
-
 /** Why a safety cap shaped [item]; null when none did. */
 internal fun safetyReasonText(item: PrescriptionView): String? = item.safety_reason.takeIf { it.isNotBlank() }
 
@@ -502,7 +429,7 @@ private fun durationText(sec: Int): String = when {
  *  block, so the extras around it read "Plus 10 min warm-up · 10 min cool-down".
  *  Blank when the structure holds nothing to show. */
 @Composable
-private fun runStructureLine(s: RunStructureView): String {
+internal fun runStructureLine(s: RunStructureView): String {
     val parts = mutableListOf<String>()
     if (s.warmup_min > 0) parts += stringResource(Res.string.plan_run_warmup, s.warmup_min)
     if (s.run_walk.isNotEmpty()) {
@@ -553,84 +480,30 @@ private fun runStructureLine(s: RunStructureView): String {
     return if (continuous) stringResource(Res.string.plan_run_plus, line) else line
 }
 
-@Composable
-private fun FaceLine(text: String, color: Color = OnBgMuted) {
-    Text(text, color = color, style = Type.Caption.merge(TabularFigures))
-}
-
-/**
- * The do-this numbers on a plan item's face, directly under its summary: for a
- * lift, the plates per side and what was lifted last time (the summary itself
- * states sets × reps @ load and the effort); for a run, the pace in the user's
- * distance unit, the heart-rate range, the effort cue and the session's
- * structure. Every figure is a core wire field; nothing is computed here beyond
- * formatting.
- */
-@Composable
-private fun PlanItemFace(
-    item: PrescriptionView,
-    runHead: String?,
-    weightUnit: WeightUnit,
-    lastOnFace: String?,
-) {
-    val lines = buildList<String> {
-        if (item.kind == ItemKind.Run) {
-            val t = item.run_target
-            if (t != null && runHead != null) {
-                val pace = t.pace_label
-                if (pace.isNotBlank()) add(stringResource(Res.string.plan_face_pace_only, pace))
-                if (t.hr_label.isNotBlank()) add(stringResource(Res.string.plan_face_hr, t.hr_label))
-                if (t.effort_detail.isNotBlank()) add(stringResource(Res.string.plan_face_effort, t.effort_detail))
-                item.run_structure?.let { s -> runStructureLine(s).takeIf { it.isNotBlank() }?.let { add(it) } }
-            }
-        } else {
-            if (item.plates_per_side.isNotEmpty()) {
-                add(stringResource(Res.string.plan_face_per_side, item.plates_per_side.joinToString(" \u00b7 ") { plateFigure(it) }, weightSuffix(weightUnit)))
-            }
-            lastOnFace?.let { add(it) }
-        }
-    }
-    if (lines.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-        lines.forEach { FaceLine(it) }
-    }
-}
-
 /** The "what you did last time" line for a lift face: the core's own "Last: …"
  *  anchor when it is one, else the prior top set ("Last: 60 kg × 8"). Null when
  *  the movement was never logged. */
 @Composable
-private fun lastLine(item: PrescriptionView): String? = when {
+internal fun lastLine(item: PrescriptionView): String? = when {
     item.anchored_on_last -> item.anchored_on
     item.last_set != null && item.last_set.summary.isNotBlank() ->
         stringResource(Res.string.plan_face_last, item.last_set.summary)
     else -> null
 }
 
-/** Calisthenics controls on an open item: the "Easier" / "Harder" rung chips
- *  (each sends SetCalisthenicsRung via [onSetRung]), the effort-rating hint when
- *  the rung waits only on a rating, and the first-time invite on a ladder the
- *  athlete has not been placed on yet. */
+/** The "Easier" / "Harder" variants of [calis] the equipment allows, each a tap that
+ *  picks it; nothing when there are none. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalisControls(
-    calis: CalisItemView,
-    unplaced: Boolean,
-    onSetRung: ((LadderId, Int) -> Unit)?,
-) {
-    if (calis.needs_effort_rating) FaceLine(stringResource(Res.string.plan_calis_rate_effort))
-    val setRung = onSetRung ?: return
+internal fun RungChips(calis: CalisItemView, ground: Color = BgElevated, onPick: (CalisRungView) -> Unit) {
     val chips = listOfNotNull(
         calis.easier?.takeIf { it.available }?.let { Res.string.plan_calis_easier to it },
         calis.harder?.takeIf { it.available }?.let { Res.string.plan_calis_harder to it },
     )
-    if (unplaced && chips.any { it.first == Res.string.plan_calis_harder }) {
-        FaceLine(stringResource(Res.string.plan_calis_unplaced))
-    }
     if (chips.isEmpty()) return
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
         chips.forEach { (labelRes, rung) ->
             val label = stringResource(labelRes)
@@ -642,13 +515,13 @@ private fun CalisControls(
             Column(
                 modifier = Modifier
                     .heightIn(min = ActionMinHeight)
-                    .clip(RoundedCornerShape(Space.Md.dp))
-                    .border(1.dp, Accent, RoundedCornerShape(Space.Md.dp))
-                    .clickable(role = Role.Button) { setRung(calis.ladder, rung.rung) }
+                    .clip(AppShapes.Well)
+                    .background(ground)
+                    .clickable(role = Role.Button) { onPick(rung) }
                     // The clickable merges the label + rung name; the description
                     // reads the whole choice ("Harder: Decline push-up, 5–8 reps").
                     .semantics { contentDescription = cd }
-                    .padding(horizontal = Space.Md.dp + Space.Xs.dp, vertical = Space.Sm.dp),
+                    .padding(horizontal = Space.Card.dp, vertical = Space.Sm.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(label, color = Accent, style = Type.Caption.copy(fontWeight = FontWeight.Bold))
@@ -658,14 +531,14 @@ private fun CalisControls(
     }
 }
 
-private fun planItemTag(item: PrescriptionView): String = when (item.kind) {
+internal fun planItemTag(item: PrescriptionView): String = when (item.kind) {
     ItemKind.ReturnCheck -> "plan-item:check"
     ItemKind.Run -> "plan-item:run"
     ItemKind.Lift -> "plan-item:${item.exercise}"
 }
 
 @Composable
-private fun planItemName(item: PrescriptionView): String = when (item.kind) {
+internal fun planItemName(item: PrescriptionView): String = when (item.kind) {
     ItemKind.ReturnCheck -> stringResource(Res.string.plan_check_title)
     ItemKind.Run -> stringResource(Res.string.main_run)
     ItemKind.Lift -> item.exercise
@@ -673,7 +546,7 @@ private fun planItemName(item: PrescriptionView): String = when (item.kind) {
 
 /** The note a plan item states on its face rather than behind the session "?":
  *  the return check's stop list and a target-less run's note are safety copy. */
-private fun noteOnFace(item: PrescriptionView): String? = item.adjusted_note.takeIf {
+internal fun noteOnFace(item: PrescriptionView): String? = item.adjusted_note.takeIf {
     it.isNotBlank() && (item.kind == ItemKind.ReturnCheck || (item.kind == ItemKind.Run && item.run_target == null))
 }
 
@@ -685,223 +558,6 @@ internal fun planItemActionLabel(item: PrescriptionView, runActionLabel: String)
     ItemKind.ReturnCheck -> null
     ItemKind.Run -> runActionLabel
     ItemKind.Lift -> stringResource(Res.string.plan_log_set_n_of_n, nextSetNumber(item), plannedSetCount(item))
-}
-
-@Composable
-private fun PlanActionPill(label: String, subject: String, onClick: () -> Unit) {
-    PrimaryButton(
-        label,
-        onClick,
-        modifier = Modifier.fillMaxWidth().testTag("plan-action-filled"),
-        description = stringResource(Res.string.main_action_subject, label, subject),
-    )
-}
-
-/** A session's plan items: open ones first, then settled ones as ✓ rows. When
- *  [actionable], the first open item is the full [OpenPlanItemCard] and the
- *  others are rows a tap logs; otherwise every open item is a read-only row. */
-@Composable
-internal fun SessionItemList(
-    items: List<PrescriptionView>,
-    actionable: Boolean,
-    reopenable: Boolean,
-    runActionLabel: String,
-    weightUnit: WeightUnit,
-    painArea: String?,
-    onLog: (PrescriptionView) -> Unit,
-    onRun: () -> Unit,
-    onEndExercise: (PrescriptionView) -> Unit,
-    onReopen: (PrescriptionView) -> Unit,
-    // The hero's extras for its current card (see [OpenPlanItemCard]).
-    unplaced: (PrescriptionView) -> Boolean = { false },
-    onSetRung: ((LadderId, Int) -> Unit)? = null,
-    guide: @Composable (PrescriptionView) -> List<String> = { emptyList() },
-) {
-    val (openItems, doneItems) = items.partition { !it.done }
-    val current = if (actionable) openItems.firstOrNull() else null
-    openItems.forEach { item ->
-        if (item === current) {
-            OpenPlanItemCard(
-                item = item,
-                onLog = { onLog(item) },
-                onTrack = onRun,
-                onEndExercise = { onEndExercise(item) },
-                runActionLabel = runActionLabel,
-                weightUnit = weightUnit,
-                unplaced = unplaced(item),
-                onSetRung = onSetRung,
-                guide = guide(item),
-            )
-        } else {
-            PlanItemRow(
-                item = item,
-                actionLabel = if (actionable) planItemActionLabel(item, runActionLabel) else null,
-                onClick = { if (item.kind == ItemKind.Run) onRun() else onLog(item) },
-            )
-        }
-    }
-    doneItems.forEach { item ->
-        DonePlanItemRow(
-            item = item,
-            reopenable = reopenable,
-            onReopen = { onReopen(item) },
-            painArea = painArea,
-        )
-    }
-}
-
-/** The CURRENT plan item (the first open one of an actionable session): the
- *  name over the prescription, the do-this numbers ([PlanItemFace]), the set
- *  slots with "Skip/End exercise" and the one filled "Log set k of N" (or "Track
- *  run") action. Its evidence sits in the session's "?" panel. The return check
- *  has no Log action: any session logged today completes it. */
-@Composable
-internal fun OpenPlanItemCard(
-    item: PrescriptionView,
-    onLog: () -> Unit,
-    onTrack: () -> Unit,
-    onEndExercise: () -> Unit,
-    // The run action label: "Track run" (live GPS today) on the hero, "Log run"
-    // (manual entry) for a past day on the week strip.
-    runActionLabel: String,
-    // The profile's weight display unit (plates_per_side is already in it).
-    weightUnit: WeightUnit = WeightUnit.Kg,
-    // Calisthenics: the athlete has no placement on this item's ladder yet.
-    unplaced: Boolean = false,
-    // Calisthenics Easier/Harder: null hides the chips (past days).
-    onSetRung: ((LadderId, Int) -> Unit)? = null,
-    // Plain-language lines for a newcomer (what the prescription means, how to
-    // pick a first weight), shown under the prescription. Empty once the athlete
-    // has a few sessions behind them.
-    guide: List<String> = emptyList(),
-) {
-    val status = LocalStatusColors.current
-    val distanceUnit = rememberDistanceUnit()
-    val isRun = item.kind == ItemKind.Run
-    val isCheck = item.kind == ItemKind.ReturnCheck
-    val runHead = if (isRun) runFaceHead(item, distanceUnit) else null
-    val summary = runHead ?: item.summary
-    // Lifts and calisthenics: a bold exercise line over a regular prescription
-    // line, so the name never shares a wrapping line with the numbers. A
-    // newcomer's guide spells the reps left out, so the line drops its own.
-    val split = if (isRun || isCheck) {
-        null
-    } else {
-        item.face_name.takeIf { it.isNotBlank() }?.let {
-            it to if (guide.isEmpty()) item.face_detail else item.face_detail_without_effort
-        }
-    }
-    val lastOnFace = if (isRun || isCheck) null else lastLine(item)
-    val note = noteOnFace(item)
-    val subject = planItemName(item)
-    val actionLabel = planItemActionLabel(item, runActionLabel)
-    // A run with nothing logged has no completion footer: no "Not logged yet"
-    // restating what its Track / Log run action already says.
-    val runUnlogged = isRun && runProgressText(currentResources(), item, distanceUnit).isBlank()
-    // A safety cap states its reason in place of a bare SAFETY badge.
-    val safetyReason = safetyReasonText(item)
-    val shape = RoundedCornerShape(Space.Card.dp)
-    Box(modifier = Modifier.testTag(planItemTag(item))) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(BgTop)
-                .then(
-                    if (item.safety_critical) Modifier.border(1.dp, status.danger.copy(alpha = 0.35f), shape) else Modifier,
-                )
-                .padding(Space.Card.dp),
-            verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
-        ) {
-            if (item.safety_critical && safetyReason == null) Chip(stringResource(Res.string.main_chip_safety), status.danger)
-            // The HRmax glossary term is linked from the session's "?" panel.
-            if (split != null) {
-                Column {
-                    Text(split.first, color = OnBgBody, style = Type.BodyBold)
-                    Text(split.second, color = OnBgBody, style = Type.Body.merge(TabularFigures))
-                }
-            } else {
-                Text(summary, color = OnBgBody, style = Type.BodyBold)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-                if (!isCheck) PlanItemFace(item, runHead, weightUnit, lastOnFace)
-                safetyReason?.let { FaceLine(it, color = OnBgBody) }
-                note?.let { FaceLine(it) }
-                guide.forEach { FaceLine(it) }
-                item.calis?.let { CalisControls(it, unplaced, onSetRung) }
-            }
-            when {
-                isCheck -> FaceLine(stringResource(Res.string.plan_check_any_session))
-                !runUnlogged -> PlanItemCompletion(item, onEndExercise)
-            }
-            if (actionLabel != null) {
-                PlanActionPill(actionLabel, subject, onClick = if (isRun) onTrack else onLog)
-            }
-        }
-    }
-}
-
-/**
- * One plan item as a compact row: the name over its sets × reps @ load (a run's
- * distance or time). With [actionLabel] the row is a filled tile that logs it on
- * tap; without it a read-only preview that never looks tappable. Set slots show
- * only once a set is logged.
- */
-@Composable
-internal fun PlanItemRow(
-    item: PrescriptionView,
-    actionLabel: String?,
-    onClick: () -> Unit,
-) {
-    val status = LocalStatusColors.current
-    val distanceUnit = rememberDistanceUnit()
-    val isRun = item.kind == ItemKind.Run
-    val isCheck = item.kind == ItemKind.ReturnCheck
-    val name = planItemName(item)
-    val detail = when {
-        isCheck -> null
-        isRun -> runFaceHead(item, distanceUnit) ?: item.face_lead
-        else -> item.face_lead
-    }?.takeIf { it.isNotBlank() && it != name }
-    val note = noteOnFace(item)
-    val runLogged = if (isRun) runProgressText(currentResources(), item, distanceUnit) else ""
-    val safetyReason = safetyReasonText(item)
-    val cd = actionLabel?.let { stringResource(Res.string.main_action_subject, it, name) }
-    val shape = RoundedCornerShape(Space.Card.dp)
-    Box(modifier = Modifier.testTag(planItemTag(item))) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (cd != null) {
-                        Modifier
-                            .heightIn(min = ActionMinHeight)
-                            .clip(shape)
-                            .background(BgTop)
-                            .clickable(role = Role.Button, onClick = onClick)
-                            .semantics { contentDescription = cd }
-                            .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp)
-                    } else {
-                        Modifier.padding(vertical = Space.Xs.dp)
-                    },
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-                if (item.safety_critical && safetyReason == null) Chip(stringResource(Res.string.main_chip_safety), status.danger)
-                Text(name, color = OnBgBody, style = Type.BodyBold)
-                detail?.let { Text(it, color = OnBgMuted, style = Type.Caption.merge(TabularFigures)) }
-                safetyReason?.let { Text(it, color = OnBgBody, style = Type.Caption.merge(TabularFigures)) }
-                note?.let { Text(it, color = OnBgMuted, style = Type.Caption) }
-                if (runLogged.isNotBlank()) {
-                    Text(stringResource(Res.string.plan_run_logged, runLogged), color = OnBgMuted, style = Type.Caption.merge(TabularFigures))
-                }
-            }
-            if (!isRun && !isCheck && item.sets_done > 0) SetSlotsRow(item)
-            if (cd != null) RowChevron()
-        }
-    }
 }
 
 /** The per-item line of an evidence block (load anchor, adjustment note) the
@@ -966,59 +622,6 @@ internal fun SessionItemsEvidence(
 internal fun sharedBasisSentences(bases: List<List<String>>): List<String> {
     val head = bases.firstOrNull() ?: return emptyList()
     return head.filter { s -> bases.all { s in it } }
-}
-
-/** A settled plan item collapsed to one row: "k/N" with a ✓, "Ended early k/N",
- *  or its [settledLabel]; a skip or pain stop wears a neutral dash. An exercise
- *  the user ended (skipped or early) offers "Reopen"; a run, the return check
- *  and an item done by its sets have nothing to reopen. */
-@Composable
-internal fun DonePlanItemRow(
-    item: PrescriptionView,
-    reopenable: Boolean,
-    onReopen: () -> Unit,
-    // The reported body area ("Left knee"), when known.
-    painArea: String?,
-) {
-    val isRun = item.kind == ItemKind.Run
-    val isCheck = item.kind == ItemKind.ReturnCheck
-    val tag = planItemTag(item)
-    val stopped = !isCheck && item.status == ItemStatus.StoppedPain
-    val skipped = !isCheck && item.status.isSkipped
-    val progress = when {
-        isCheck -> ""
-        isRun -> runProgressText(currentResources(), item, rememberDistanceUnit())
-        else -> "${item.sets_done}/${plannedSetCount(item)}"
-    }
-    val label = when {
-        isCheck -> ""
-        !skipped && item.ended_early -> stringResource(Res.string.plan_ended_early, item.sets_done, plannedSetCount(item))
-        else -> settledLabel(item.status, progress, painArea)
-    }
-    val title = planItemName(item)
-    Row(
-        modifier = Modifier
-            .testTag(tag)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Space.Card.dp))
-            .background(BgTop)
-            .padding(horizontal = Space.Card.dp, vertical = Space.Sm.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-    ) {
-        SettledMark(skipped)
-        Text(title, color = OnBgMuted, style = Type.Body, modifier = Modifier.weight(1f))
-        if (label.isNotBlank()) Text(label, color = OnBgFaint, style = Type.Caption.merge(TabularFigures))
-        if (reopenable && (item.ended_early || (skipped && !stopped)) && !isRun && !isCheck) {
-            Spacer(Modifier.size(Space.Xs.dp))
-            val reopen = stringResource(Res.string.plan_reopen)
-            TextAction(
-                reopen,
-                onReopen,
-                description = stringResource(Res.string.ui_label_value, reopen, item.exercise),
-            )
-        }
-    }
 }
 
 /** What a settled item's [status] reads after its [progress] (sets "k/N", a

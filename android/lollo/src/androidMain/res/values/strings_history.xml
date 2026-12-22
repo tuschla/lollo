@@ -96,20 +96,6 @@
     <string name="trim_end_thumb">Trim end</string>
     <string name="trim_removed_state">%1$s removed</string>
 
-    <!-- Sparkline, spoken: %1$d points, %2$s first value, %3$s last value. -->
-    <plurals name="ui_sparkline_cd_up">
-        <item quantity="one">Trend, %1$d point, up from %2$s to %3$s</item>
-        <item quantity="other">Trend, %1$d points, up from %2$s to %3$s</item>
-    </plurals>
-    <plurals name="ui_sparkline_cd_down">
-        <item quantity="one">Trend, %1$d point, down from %2$s to %3$s</item>
-        <item quantity="other">Trend, %1$d points, down from %2$s to %3$s</item>
-    </plurals>
-    <plurals name="ui_sparkline_cd_flat">
-        <item quantity="one">Trend, %1$d point, flat from %2$s to %3$s</item>
-        <item quantity="other">Trend, %1$d points, flat from %2$s to %3$s</item>
-    </plurals>
-
     <!-- Activity heatmap: tint legend, a logged day spoken ("Monday, September 21: Lift, 1 run"). -->
     <string name="history_heatmap_lift">Lift</string>
     <string name="history_heatmap_run">Run</string>
@@ -161,10 +147,4 @@
     <!-- Today e1RM card: change over the plotted window. %1$s signed figure ("+12.5"),
          %2$s unit, %3$s the first plotted day ("Aug 12"). -->
     <string name="main_e1rm_change_since">%1$s %2$s since %3$s</string>
-    <string name="main_e1rm_change_subject">estimated max change</string>
-    <!-- %1$d sessions on the chart, %2$s first day. -->
-    <plurals name="main_e1rm_change_why">
-        <item quantity="one">The difference between your best estimated max on %2$s and in your latest session (%1$d session on this chart).</item>
-        <item quantity="other">The difference between your best estimated max on %2$s and in your latest session (%1$d sessions on this chart).</item>
-    </plurals>
 </resources>

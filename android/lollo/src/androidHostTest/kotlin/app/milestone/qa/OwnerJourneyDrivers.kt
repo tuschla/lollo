@@ -91,9 +91,9 @@ internal fun expandedRow(label: String): SemanticsMatcher =
 /** Today's plan-state card shows a planned session (today's, the next one, or a
  *  rest day's preview of it). */
 internal fun sessionShown(): SemanticsMatcher =
-    hasText(str(R.string.main_todays_session)) or
-        hasText(str(R.string.main_next_session_overline)) or
-        hasText(str(R.string.main_rest_day_next_overline))
+    todaysSession or
+        nextSession or
+        restDay
 
 internal fun ComposeTestRule.tapText(text: String) {
     onNode(hasText(text) and hasClickAction()).scrollClearOfChrome().performClick()

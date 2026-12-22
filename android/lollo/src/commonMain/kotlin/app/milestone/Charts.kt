@@ -32,7 +32,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -66,53 +65,9 @@ import app.milestone.resources.history_weekly_plan_legend
 import app.milestone.resources.history_weekly_this_week
 import app.milestone.resources.main_today_axis
 import app.milestone.resources.ui_label_value
-import app.milestone.resources.ui_sparkline_cd_down
-import app.milestone.resources.ui_sparkline_cd_flat
-import app.milestone.resources.ui_sparkline_cd_up
 import kotlinx.datetime.DayOfWeek
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-/**
- * A minimal accent line chart over an ordered numeric series with an end dot, no
- * axes, no labels. Plots the values as given. Renders nothing for a series shorter
- * than two points.
- */
-@Composable
-fun Sparkline(values: List<Float>, modifier: Modifier = Modifier) {
-    if (values.size < 2) return
-    // TalkBack can't see a Canvas: point count and the first→last direction.
-    val first = values.first()
-    val last = values.last()
-    val trendRes = when {
-        last > first -> Res.plurals.ui_sparkline_cd_up
-        last < first -> Res.plurals.ui_sparkline_cd_down
-        else -> Res.plurals.ui_sparkline_cd_flat
-    }
-    val desc = pluralStringResource(
-        trendRes, values.size, values.size, trimDecimal(first.toDouble()), trimDecimal(last.toDouble()),
-    )
-    val color = Accent
-    Canvas(modifier.semantics { contentDescription = desc }) {
-        val minV = values.min()
-        val maxV = values.max()
-        val range = (maxV - minV).takeIf { it > 0f } ?: 1f
-        // The end dot needs its own inset so it isn't clipped at the right/top edge.
-        val dotR = stroke(3.2f)
-        val stepX = (size.width - dotR) / (values.size - 1)
-        // The inset also keeps the stroke's round cap inside the canvas on a new min/max.
-        val inset = maxOf(stroke(2.4f) / 2f, dotR)
-        val usableH = (size.height - inset * 2f).coerceAtLeast(1f)
-        fun y(v: Float) = inset + (usableH - (v - minV) / range * usableH)
-        var prev = Offset(0f, y(values[0]))
-        for (i in 1 until values.size) {
-            val cur = Offset(i * stepX, y(values[i]))
-            drawLine(color, prev, cur, strokeWidth = stroke(2.4f), cap = StrokeCap.Round)
-            prev = cur
-        }
-        drawCircle(color, radius = dotR, center = prev)
-    }
-}
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.stroke(dp: Float): Float = dp * density
 

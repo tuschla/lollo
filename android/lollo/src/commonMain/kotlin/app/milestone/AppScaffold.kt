@@ -180,12 +180,18 @@ private fun CoachScaffoldBody(session: CoachSession) {
     // A Profile Focus switch that needs the new side's answers opens the setup at
     // those questions (null = a plain re-run or first run).
     var setupSwitchTo by rememberSaveable { mutableStateOf<Modality?>(null) }
+    // The day whose finish screen shows. It stands in for the destinations once the Log
+    // sheet has closed, so no form is left waiting under it.
+    var finishDay by rememberSaveable { mutableStateOf<Long?>(null) }
     // A run "View" action (import confirmation) asks History to open that run:
     // switch tabs while it is pending; History opens the sheet and consumes it.
     // An editor with unsaved input is finished first.
     val historyFocus by HistoryFocus.pending.collectAsState()
     LaunchedEffect(historyFocus, unsaved.present) {
-        if (historyFocus != null && !unsaved.present) nav.selected = Dest.History
+        if (historyFocus != null && !unsaved.present) {
+            finishDay = null
+            nav.selected = Dest.History
+        }
     }
 
     // Today's scroll position, hoisted so finishing a session, or coming back from the
@@ -215,6 +221,7 @@ private fun CoachScaffoldBody(session: CoachSession) {
                 (!RunSession.tracking.value && (RunSession.armed.value || RunSession.locating.value)),
         )
         session.showTracker = next.showTracker
+        finishDay = null
         nav.moveTo(next)
     }
 
@@ -288,12 +295,41 @@ private fun CoachScaffoldBody(session: CoachSession) {
         return
     }
 
+    val ctx = currentPlatformContext()
+    val setupStore = remember(ctx) { ctx.setupStore() }
+    finishDay?.let { day ->
+        val summary = finishSummary(session.model).takeIf { day == session.model.today() }
+        LaunchedEffect(day, summary?.complete) {
+            // A hold, a deleted set or the next day leaves nothing to show.
+            if (summary == null) finishDay = null else markFinishShown(setupStore, day, summary.complete)
+        }
+        if (summary != null) {
+            FinishScreen(
+                summary,
+                session.model,
+                onReviewSets = {
+                    finishDay = null
+                    nav.selected = Dest.History
+                    HistoryFocus.requestLiftDay(day)
+                },
+                onClose = { finishDay = null },
+            )
+            return
+        }
+    }
+
     KeptScreen(destinations) {
         CompositionLocalProvider(LocalUnsavedInput provides unsaved) {
             DestinationsScaffold(
                 session,
                 nav,
                 todayListState,
+                onFinished = {
+                    val model = session.model
+                    finishSummary(model)
+                        ?.takeIf { !finishShown(setupStore, model.today(), it.complete) }
+                        ?.let { finishDay = model.today() }
+                },
                 // Re-run guided setup (Profile's row, Today's "nothing to plan" card): seed
                 // the wizard from the current profile (or SEED when none) and open it
                 // pre-filled; a Focus switch opens it at the new side's questions. A re-run
@@ -316,6 +352,8 @@ private fun DestinationsScaffold(
     session: CoachSession,
     nav: ScaffoldNav,
     todayListState: LazyListState,
+    // "Finish session" or "Done for now", once the Log sheet has closed.
+    onFinished: () -> Unit,
     rerunSetup: (Modality?) -> Unit,
 ) {
     val ctx = currentPlatformContext()
@@ -408,7 +446,12 @@ private fun DestinationsScaffold(
                     // destructive action a tap away on every screen is too easy to hit.
                     // A short window gives the bar's height to the content; the
                     // route mark tops the rail instead.
-                    appBar = { if (!windowLayout.shortHeight) BrandTopBar() },
+                    // Today carries its date there, and no other destination needs one.
+                    appBar = {
+                        if (!windowLayout.shortHeight) {
+                            BrandTopBar(if (nav.selected == Dest.Today) planDateLabel(session.model.today()) else null)
+                        }
+                    },
                 )
             },
             bottomBar = {
@@ -531,7 +574,13 @@ private fun DestinationsScaffold(
                 val planObservedAt = nav.sheetPlanDay?.takeIf { it != session.model.today() }?.let(::planDayObservedAt)
 
                 if (nav.sheetOpen) {
-                    EditorSheet(onClosed = { nav.resetSheet(); nav.sheetOpen = false }) { close ->
+                    var finished by rememberSaveable { mutableStateOf(false) }
+                    val closed = {
+                        nav.resetSheet()
+                        nav.sheetOpen = false
+                        if (finished) onFinished()
+                    }
+                    EditorSheet(onClosed = closed) { close ->
                         val dismissSheet: () -> Unit = { nav.resetSheet(); close() }
                         key(nav.sheetOpens) {
                             LogSheetContent(
@@ -552,10 +601,11 @@ private fun DestinationsScaffold(
                                 planPrefill = planPrefill,
                                 onPlanPrefill = { nav.sheetPlanExercise = it },
                                 planObservedAt = planObservedAt,
-                                // Finishing a session returns Today to its top, where its
-                                // done state is: on Today with a scroll, under another
+                                // Finishing a session shows its finish screen, and returns
+                                // Today to its top, where its done state is: on Today with a scroll, under another
                                 // destination (the sheet opened there) for its next visit.
                                 onFinishSession = {
+                                    finished = true
                                     dismissSheet()
                                     if (nav.selected == Dest.Today) {
                                         scope.launch { todayListState.animateScrollToItem(0) }

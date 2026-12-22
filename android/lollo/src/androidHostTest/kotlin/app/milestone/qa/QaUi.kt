@@ -199,7 +199,23 @@ fun ComposeTestRule.openLoopFor(exercise: String, set: Int = 1) {
     }
 }
 
+/** Close the finish screen "Finish session" or "Done for now" opened. */
+fun ComposeTestRule.closeFinish() {
+    waitForNode(hasTestTag("finish-done"))
+    onNodeWithTag("finish-done").performClick()
+    waitForNode(hasText(str(R.string.main_dest_history)))
+}
+
 fun setHeader(k: Int, n: Int) = str(R.string.log_set_header_n_of_n, k, n)
+
+/** The head of Today while today's session is still to do, on a rest day, and the
+ *  session of a later day. */
+val todaysSession: SemanticsMatcher get() = hasTestTag("todays-session")
+val restDay: SemanticsMatcher get() = hasTestTag("rest-day")
+val nextSession: SemanticsMatcher get() = hasTestTag("next-session")
+
+/** The plates under a barbell exercise's weight ("20 · 10 per side"). */
+val platesPerSide: SemanticsMatcher get() = hasText(str(R.string.plan_face_per_side, "").trim(), substring = true)
 
 /** The Log button (in the floating bar, or the rail's header), which opens the log
  *  chooser. */

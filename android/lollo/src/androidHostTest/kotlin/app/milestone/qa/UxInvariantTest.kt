@@ -269,7 +269,7 @@ class UxInvariantTest {
         val vm = EventDispatcher.model.value!!
         val meta = listOfNotNull(vm.provisional, vm.autoreg_source)
         assertTrue("scenario carries an engine-meta disclosure", meta.isNotEmpty())
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         // Engine meta is never on the face: it sits in the session card's "?" panel.
         meta.forEach { rule.onAllNodesWithText(it.summary).assertCountEquals(0) }
         val title = vm.next_session!!.title

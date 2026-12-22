@@ -154,7 +154,7 @@ class RedesignFlowsTest {
         val rest = vm.week_plan.firstOrNull { it.epoch_day > today && it.items.isEmpty() }
         assertTrue("scenario: a rest day this week: ${vm.week_plan.map { it.epoch_day to it.items.size }}", rest != null)
         relaunchOn(rest!!.epoch_day)
-        rule.waitForNode(hasText(str(R.string.main_rest_day_next_overline)))
+        rule.waitForNode(restDay)
         assertLastRowClearOfBar("rest day")
         openChooserFromFab("rest day")
         assertEquals("no session today, no plan row", 0, rule.countOf(todaysPlanRow))

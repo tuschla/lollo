@@ -130,9 +130,9 @@ class TodayLogicTest : PlatformTest() {
             adjustment_on_item = true,
         )
         val m = ViewModel(today_epoch_day = 100, next_session = check, adjustments = listOf(adj.copy(repeats_session = true)))
-        val c = todayCards(m, hasSignal = true)
-        assertNull(c.hostAdjustment, "the item states it: no card above")
-        assertTrue(c.sessionAdjustmentAbove)
+        val cards = todayCards(m)
+        assertTrue(cards.none { it is TodayCard.SafetyCall }, "the item states it: no card above")
+        assertNull(cards.head<TodayCard.SessionHead>().adjustment)
     }
 
     @Test
@@ -153,12 +153,99 @@ class TodayLogicTest : PlatformTest() {
     }
 
     @Test
-    fun prescribedRir_isWholeAndBelowFourOnly() {
+    fun prescribedRir_isWhole() {
         assertEquals(3, prescribedRir(7.0))
         assertEquals(0, prescribedRir(10.0))
-        // Half points and the open-ended "4+" are not stated as a plain number.
+        // The open-ended "4+" is at least 4; a half point is not stated as a plain number.
+        assertEquals(4, prescribedRir(6.0))
         assertNull(prescribedRir(7.5))
-        assertNull(prescribedRir(6.0))
+    }
+
+    /** The beginner muscle plan's first week asks for "4+ reps left". */
+    @Test
+    fun firstWeightReps_countsAnOpenEndedTargetFromItsLeast() {
+        val first = PrescriptionView(exercise = "Bench press", sets = 3, reps_low = 8, reps_high = 12, target_rpe = 6.0)
+        assertEquals(12, first.firstWeightReps())
+        assertNull(first.copy(load_kg = 40.0).firstWeightReps(), "a planned weight needs no guess")
+    }
+
+    private inline fun <reified T : TodayCard> List<TodayCard>.head(): T = filterIsInstance<T>().single()
+
+    @Test
+    fun todayCards_putTheWeekBeforeTheNextSessionOnceNothingIsLeftToday() {
+        val row = SessionPlanView(epoch_day = 100, status = SessionStatus.Next, items = listOf(PrescriptionView(exercise = "Back squat")))
+        val week = listOf(row)
+        fun kinds(m: ViewModel) = todayCards(m).map { it::class }
+        assertEquals(
+            listOf(TodayCard.SessionHead::class, TodayCard.SessionItems::class, TodayCard.Week::class),
+            kinds(ViewModel(today_epoch_day = 100, next_session = row, week_plan = week)).take(3),
+        )
+        val later = row.copy(epoch_day = 102)
+        val rest = ViewModel(today_epoch_day = 100, next_session = later, week_plan = listOf(later), today_surface = TodaySurfaceView(rest_today = true))
+        assertEquals(listOf(TodayCard.RestHead::class, TodayCard.Week::class, TodayCard.NextSession::class), kinds(rest).take(3))
+        val done = rest.copy(
+            today_surface = TodaySurfaceView(),
+            session_done = SessionDoneView(epoch_day = 100, items = listOf(SessionDoneItemView(exercise = "Back squat"))),
+        )
+        assertEquals(
+            listOf(TodayCard.DoneHead::class, TodayCard.Week::class, TodayCard.DoneItems::class, TodayCard.NextSession::class),
+            kinds(done).take(4),
+        )
+    }
+
+    @Test
+    fun todayCards_haveKeysOfTheirOwn() {
+        val twin = AdjustmentView(summary = "Sleep was short")
+        val m = ViewModel(
+            today_epoch_day = 100,
+            adjustments = listOf(twin, twin, AdjustmentView(summary = "Hold the load", exercise = "Bench press")),
+            hold_resolutions = listOf(
+                HoldResolutionView(signal = ReadinessSignal.Pain, action_label = "a"),
+                HoldResolutionView(signal = ReadinessSignal.Illness, action_label = "b"),
+            ),
+        )
+        val all = todayCards(m).flatMap { if (it is TodayCard.Notes) listOf(it) + it.cards else listOf(it) }
+        assertEquals(all.size, all.map { it.key }.toSet().size, "${all.map { it.key }}")
+    }
+
+    /** A hold leaves the finish screen out, whatever was logged. */
+    @Test
+    fun finishSummary_statesASessionLeftOpenAndNothingUnderAHold() {
+        val row = SessionPlanView(
+            epoch_day = 100, title = "Heavy day", session_type = SessionType.LiftMaxEffort, status = SessionStatus.Next,
+            items = listOf(PrescriptionView(exercise = "Back squat", sets = 4, sets_done = 4, done = true), PrescriptionView(exercise = "Bench press", sets = 4, sets_done = 1)),
+        )
+        val m = ViewModel(today_epoch_day = 100, week_plan = listOf(row), next_session = row)
+        val open = finishSummary(m)!!
+        assertEquals(listOf(5, 8), listOf(open.setsDone, open.setsPlanned))
+        assertFalse(open.complete)
+        assertNull(finishSummary(m.copy(hold_resolutions = listOf(HoldResolutionView(signal = ReadinessSignal.Illness)))))
+        assertNull(finishSummary(m.copy(week_plan = listOf(row.copy(items = row.items.map { it.copy(sets_done = 0) })))), "nothing logged")
+        val done = m.copy(session_done = SessionDoneView(epoch_day = 100, title = "Heavy day", sets_done = 8, sets_planned = 8, items = listOf(SessionDoneItemView(exercise = "Back squat", sets_done = 8, sets_planned = 8))))
+        assertTrue(finishSummary(done)!!.complete)
+    }
+
+    @Test
+    fun countedFigure_endsOnTheCoresOwnText() {
+        val best = SessionBestView(value = FigureView(140.0, "140", "kg"), prior = FigureView(137.0, "137", "kg"))
+        assertEquals("137", countedFigure(best, 0f))
+        assertEquals("140", countedFigure(best, 1f))
+        val tenths = SessionBestView(value = FigureView(81.7, "81.7", "kg"), prior = FigureView(74.0, "74", "kg"))
+        assertEquals("74.0", countedFigure(tenths, 0f))
+        assertEquals("81.7", countedFigure(tenths, 1f))
+    }
+
+    /** The figure of the current exercise: its load, its hold, else its reps. */
+    @Test
+    fun itemFigure_isTheLoadElseTheHoldElseTheReps() {
+        val squat = PrescriptionView(exercise = "Back squat", sets = 4, reps_low = 3, reps_high = 3, load_kg = 120.0)
+        assertEquals(ItemFigure("120", "kg"), itemFigure(squat, WeightUnit.Kg, "reps"))
+        val pushUp = PrescriptionView(exercise = "Push-up", sets = 3, reps_low = 8, reps_high = 12, added_kg = 0.0, face_lead = "3×8–12")
+        assertEquals(ItemFigure("8–12", "reps"), itemFigure(pushUp, WeightUnit.Kg, "reps"))
+        assertEquals(ItemFigure("8–12", "reps per side"), itemFigure(pushUp.copy(face_lead = "3×8–12 per side"), WeightUnit.Kg, "reps"))
+        assertEquals(ItemFigure("+10", "kg"), itemFigure(pushUp.copy(added_kg = 10.0), WeightUnit.Kg, "reps"))
+        val hang = PrescriptionView(exercise = "Dead hang", sets = 4, timed_hold = true, hold_low_sec = 30, hold_high_sec = 30, added_kg = 0.0)
+        assertEquals(ItemFigure("30", "s"), itemFigure(hang, WeightUnit.Kg, "reps"))
     }
 
     @Test
@@ -209,18 +296,23 @@ class TodayLogicTest : PlatformTest() {
         val cue = AdjustmentView(summary = "Stop a rep earlier", grade = EvidenceGrade.Moderate, citation = "c1", exercise = "Back squat")
         val safety = AdjustmentView(summary = "Head cold: fewer sets", grade = EvidenceGrade.Moderate, citation = "c2", safety_critical = true)
         val underWay = ViewModel(today_epoch_day = 100, adjustments = listOf(cue, safety))
-        val open = todayCards(underWay, hasSignal = true)
-        assertSame(safety, open.hostAdjustment)
-        assertEquals(listOf(cue), open.coachingCards)
-        assertFalse(open.sessionAdjustmentAbove, "nothing above repeats the session's adjustment")
-        val repeated = underWay.copy(adjustments = listOf(cue.copy(repeats_session = true), safety))
-        assertTrue(todayCards(repeated, hasSignal = true).sessionAdjustmentAbove, "a card above states it")
+        val open = todayCards(underWay)
+        assertSame(safety, (open.first() as TodayCard.SafetyCall).row, "safety stands first")
+        assertEquals(listOf(cue), open.filterIsInstance<TodayCard.Coaching>().map { it.row })
+        val session = SessionPlanView(
+            epoch_day = 100, status = SessionStatus.Adjusted, items = listOf(PrescriptionView(exercise = "Back squat")),
+            adjustment = AdjustmentView(summary = "Fewer sets today"),
+        )
+        val planned = underWay.copy(next_session = session)
+        assertEquals("Fewer sets today", todayCards(planned).head<TodayCard.SessionHead>().adjustment?.summary, "nothing above repeats the session's adjustment")
+        val repeated = planned.copy(adjustments = listOf(cue.copy(repeats_session = true), safety))
+        assertNull(todayCards(repeated).head<TodayCard.SessionHead>().adjustment, "a card above states it")
         val done = underWay.copy(
             session_done = SessionDoneView(epoch_day = 100, items = listOf(SessionDoneItemView(exercise = "Back squat"))),
         )
-        val after = todayCards(done, hasSignal = true)
-        assertSame(safety, after.hostAdjustment, "a safety call is never spent")
-        assertTrue(after.coachingCards.isEmpty(), "the session's coaching is spent once it is done")
+        val after = todayCards(done)
+        assertSame(safety, (after.first() as TodayCard.SafetyCall).row, "a safety call is never spent")
+        assertTrue(after.none { it is TodayCard.Coaching }, "the session's coaching is spent once it is done")
     }
 
     @Test

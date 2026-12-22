@@ -159,7 +159,6 @@
     <string name="main_section_reference">Reference</string>
 
     <!-- Next session card -->
-    <string name="main_todays_session">Today\'s session</string>
     <string name="main_next_session_overline">Next session</string>
     <string name="main_chip_on_hold">PAUSED</string>
     <string name="main_session_on_hold">Training is paused. The banner at the top says why.</string>
@@ -502,7 +501,6 @@
     <string name="main_hide_details_subject">Hide details: %1$s</string>
     <string name="main_action_subject">%1$s, %2$s</string>
     <string name="main_why_terms">Terms used here</string>
-    <string name="main_rest_day_next_overline">Rest day · next session</string>
     <string name="main_move_short">Move</string>
 
     <!-- Run import result: "Imported 3 runs · 2 already in history". -->
@@ -563,7 +561,7 @@
     <string name="history_new_best_cd">New best estimated max for %1$s</string>
 
     <!-- Today wiring (Wave 3): plan-item face lines (UXT-7/8, UXL-7/13), run targets -->
-    <string name="plan_face_per_side">Per side: %1$s %2$s</string>
+    <string name="plan_face_per_side">%1$s per\u00A0side</string>
     <string name="plan_face_effort">Effort: %1$s</string>
     <string name="plan_face_last">Last: %1$s</string>
     <string name="plan_face_pace_only">Pace: %1$s</string>
@@ -600,7 +598,6 @@
     <string name="main_move_to_day">Move to %1$s</string>
     <string name="main_moved_from">Moved from %1$s</string>
     <!-- Session done (UXT-3) -->
-    <string name="main_session_done_overline">Session done</string>
     <string name="main_session_done_title">Today\'s session</string>
     <string name="main_session_done_met_cd">%1$s: %2$s, target reached</string>
     <!-- Planned vs done (FEEDBACK-11): neutral, no streaks. The "THIS WEEK" overline names the week. -->

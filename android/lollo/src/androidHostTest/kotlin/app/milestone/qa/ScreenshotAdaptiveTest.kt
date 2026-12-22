@@ -118,7 +118,7 @@ class ScreenshotAdaptiveTest(private val window: Window, private val variant: Va
     fun today() {
         seedStrengthWithHistory(ctx)
         rule.launchApp()
-        rule.waitForText(strPrefix(R.string.plan_face_per_side), substring = true)
+        rule.waitForNode(platesPerSide)
         shot("today")
         rule.onNode(hasClickAction() and hasContentDescription(str(R.string.main_move_session), substring = true))
             .scrollClearOfChrome().performClick()

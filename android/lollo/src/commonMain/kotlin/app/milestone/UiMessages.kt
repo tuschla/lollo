@@ -79,12 +79,24 @@ internal object UiMessages {
 
 /**
  * A run History should open (entry_id, observed_at), e.g. from an import's "View"
- * action. The app scaffold switches to the History tab while one is pending;
- * History opens the run's sheet and [consume]s it.
+ * action, or the lift session of a day ([liftDay]), from the finish screen. The app
+ * scaffold switches to the History tab while a run is pending; History opens the
+ * sheet and [consume]s the request.
  */
 internal object HistoryFocus {
     private val state by ProcessLocal { MutableStateFlow<Pair<Long, Long>?>(null) }
     val pending: StateFlow<Pair<Long, Long>?> get() = state
+
+    private val liftDayState by ProcessLocal { MutableStateFlow<Long?>(null) }
+    val liftDay: StateFlow<Long?> get() = liftDayState
+
+    fun requestLiftDay(epochDay: Long) {
+        liftDayState.value = epochDay
+    }
+
+    fun consumeLiftDay() {
+        liftDayState.value = null
+    }
 
     fun request(entryId: Long, observedAt: Long) {
         state.value = entryId to observedAt

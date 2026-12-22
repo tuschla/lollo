@@ -18,6 +18,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.isSelected
@@ -198,16 +199,31 @@ class SmallScreenLargeFontTest {
      *  on screen (nothing cut by an edge) and, as a finger would scroll a little
      *  further, out from under the floating bar and its Log button. */
     private fun assertEveryActionReachable(where: String, actions: SemanticsMatcher) {
-        val n = rule.onAllNodes(actions).fetchSemanticsNodes().size
-        assertTrue("[$where] has actions", n > 0)
-        for (i in 0 until n) {
-            val node = rule.onAllNodes(actions)[i]
+        // By label, not by place: a list composes and drops its rows as it scrolls.
+        val lazy = rule.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty()
+        val labels = linkedSetOf<String>()
+        fun collect() = rule.onAllNodes(actions).fetchSemanticsNodes().forEach { labels += label(it) }
+        collect()
+        if (lazy) {
+            val list = rule.onAllNodes(hasScrollToIndexAction())[0]
+            val rows = list.fetchSemanticsNode().config.getOrNull(SemanticsProperties.CollectionInfo)?.rowCount ?: 0
+            for (row in 0 until rows) {
+                list.performScrollToIndex(row)
+                collect()
+            }
+        }
+        assertTrue("[$where] has actions", labels.isNotEmpty())
+        for (name in labels) {
+            val named = actions and SemanticsMatcher("labelled $name") { label(it) == name }
+            if (rule.countOf(named) == 0) rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(named)
+            val node = rule.onAllNodes(named)[0]
             // An action outside any scroller (the pinned primary, a tab) is where it is.
             val inScroller = generateSequence(node.fetchSemanticsNode().parent) { it.parent }.any { SemanticsActions.ScrollBy in it.config }
             if (inScroller) node.performScrollTo()
             rule.waitForIdle()
-            val cover = underBar(node.fetchSemanticsNode())
-            if (cover != null) {
+            // Twice: clear of the pill, it can still lie under the Log button above it.
+            repeat(2) {
+                val cover = underBar(node.fetchSemanticsNode()) ?: return@repeat
                 // performScrollTo stops at the list's edge, which runs on under the
                 // floating bar: scroll on by the part of the bar over the action.
                 rule.onAllNodes(hasScrollToIndexAction())[0]

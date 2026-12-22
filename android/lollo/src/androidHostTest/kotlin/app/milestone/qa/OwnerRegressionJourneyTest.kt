@@ -194,6 +194,7 @@ class OwnerRegressionJourneyTest {
             nextTapLater()
         }
         rule.assertCountEventually(hasTestTag("editor-primary"), 0)
+        rule.closeFinish()
         rule.assertCountEventually(hasTestTag("session-done"), 1)
         assertTrue(todaysItems().all { it.done })
     }

@@ -50,7 +50,8 @@ SERIAL="emulator-$PORT"
 out_init "$HOME/.cache/emu-upgrade/$AVD/$(date +%Y%m%d-%H%M%S)"
 S=upgrade
 SEED="$OUT/logs/seed-basic.ndjson"
-HERO="${STR[main_todays_session]}"
+# On the seed's run day every build has it on Today.
+HERO="${STR[main_plan_item_track]}"
 
 log_two_sets() {
   open_set_editor && editor_fill || return 1

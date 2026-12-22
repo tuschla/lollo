@@ -91,17 +91,17 @@ private val BrandMarkSize = 20.dp
 
 /**
  * Top app bar for the destinations (chrome §2): the brand lockup, route
- * mark + `app_name` ("lollo") wordmark, both `Accent`, IS the title; no secondary
- * title string and no actions.
+ * mark + `app_name` ("lollo") wordmark, both `Accent`, IS the title; no actions.
+ * [trailing] is a plain fact at the end: Today's date.
  */
 @Composable
-fun BrandTopBar() {
+fun BrandTopBar(trailing: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(BgTop)
             .height(BrandTopBarHeight)
-            .padding(start = Space.Screen.dp),
+            .padding(horizontal = Space.Screen.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
@@ -115,8 +115,9 @@ fun BrandTopBar() {
             stringResource(Res.string.app_name),
             color = Accent,
             style = Type.Title,
-            modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.weight(1f))
+        trailing?.let { Text(it, color = OnBgMuted, style = Type.Caption, maxLines = 1) }
     }
 }
 

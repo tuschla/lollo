@@ -259,7 +259,7 @@ class LayoutRegressionTest : UiProbeTest() {
     /** RandomUiWalkTest (Runner, seed 1594695423, step 49): at 130 % font the week
      *  strip's done ✓ (the non-colour done cue) is whole. */
     @Test
-    fun weekStripDoneMark_font130_isNotCutOff() {
+    fun weekCaptions_font130_afterADoneSession_areNotCutOff() {
         RuntimeEnvironment.setFontScale(1.3f)
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
@@ -279,13 +279,11 @@ class LayoutRegressionTest : UiProbeTest() {
         // The week strip sits below the hero: bring it on screen.
         rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("this-week"))
         settle()
-        val strip = allUnmergedRoots().flatMap { flatten(it) }.first { it.config.getOrNull(SemanticsProperties.TestTag) == "this-week" }
-        val marks = flatten(strip).filter { n ->
-            n.isVisible() && n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "\u2713" }
-        }
-        assertTrue("precondition: today's week-strip day shows its done ✓:\n${screenDump()}", marks.isNotEmpty())
-        val cut = rule.textProblems().filter { it.startsWith("cut off: \"\u2713\"") }
-        assertTrue("the done ✓ is not cut off:\n" + cut.joinToString("\n"), cut.isEmpty())
+        val done = str(R.string.main_week_a11y_done)
+        rule.waitForNode(hasContentDescription(done, substring = true) and hasAnyAncestor(hasTestTag("this-week")))
+        val captions = EventDispatcher.model.value!!.this_week!!.days.mapNotNull { it.planned?.label?.substringBefore(' ') }.filter { it.isNotEmpty() }
+        val cut = rule.textProblems().filter { p -> captions.any { p.startsWith("cut off: \"$it") } }
+        assertTrue("the week's captions are whole:\n" + cut.joinToString("\n"), cut.isEmpty())
     }
 
     /** RandomUiWalkTest (PainHold, seed 1595153934, step 65): at 200 % font the set

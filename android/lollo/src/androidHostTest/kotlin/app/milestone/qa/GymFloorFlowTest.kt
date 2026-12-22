@@ -267,6 +267,7 @@ class GymFloorFlowTest {
         rule.assertCountEventually(hasTestTag("loop-exercise") and hasText("Deadlift"), 1)
         rule.onAllNodesWithText(setHeader(1, 3)).assertCountEquals(1)
         rule.onNodeWithText(str(R.string.log_set_done)).performClick()
+        rule.closeFinish()
         // Back on Today: the squat is a collapsed ✓ row and the other three are open.
         // ("3/3" is a bare figure pair, not a string resource.)
         rule.assertCountEventually(hasText("3/3"), 1)
@@ -417,13 +418,13 @@ class GymFloorFlowTest {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
         val logFirstSet = strPrefix(R.string.plan_log_set_n_of_n, 1)
-        rule.onAllNodesWithText(str(R.string.main_todays_session)).assertCountEquals(1)
+        rule.onAllNodes(todaysSession).assertCountEquals(1)
         assertTrue(rule.onAllNodesWithText(logFirstSet, substring = true).fetchSemanticsNodes().isNotEmpty())
         // 00:10 Tuesday (a rest day); the app comes back to the foreground.
         TestClock.offsetMillis += 20 * 60_000L
         lastScenario!!.moveToState(Lifecycle.State.STARTED)
         lastScenario!!.moveToState(Lifecycle.State.RESUMED)
-        rule.assertCountEventually(hasText(str(R.string.main_rest_day_next_overline)), 1)
+        rule.assertCountEventually(restDay, 1)
         rule.onAllNodesWithText(logFirstSet, substring = true).assertCountEquals(0)
     }
 }

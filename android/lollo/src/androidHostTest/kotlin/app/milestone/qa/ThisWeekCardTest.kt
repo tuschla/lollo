@@ -21,7 +21,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.unit.dp
 import app.milestone.ActivePainView
 import app.milestone.PainArea
 import app.milestone.PainDetail
@@ -30,7 +29,6 @@ import app.milestone.MesoPhase
 import app.milestone.MilestoneTheme
 import app.milestone.JvmDefaultsRule
 import app.milestone.R
-import app.milestone.Space
 import app.milestone.ConsistencyView
 import app.milestone.GuidanceView
 import app.milestone.MuscleVolumeView
@@ -41,7 +39,13 @@ import app.milestone.ReadinessSignalView
 import app.milestone.SessionPlanView
 import app.milestone.SessionStatus
 import app.milestone.SessionType
-import app.milestone.ThisWeekCard
+import app.milestone.WeekSection
+import app.milestone.DayTraceView
+import app.milestone.PlannedSessionView
+import app.milestone.WeekTraceView
+import app.milestone.WorkKind
+import app.milestone.WorkView
+import app.milestone.SessionDiscipline
 import app.milestone.TodayActions
 import app.milestone.TodayDestination
 import app.milestone.ViewModel
@@ -54,7 +58,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The THIS WEEK strip: seven single-glyph day columns; what one glyph leaves out
+/** The week on Today: seven days on one line; what a mark leaves out
  *  (a partly done day) is stated in words in the day's preview. */
 @RunWith(RobolectricTestRunner::class)
 class ThisWeekCardTest {
@@ -71,30 +75,29 @@ class ThisWeekCardTest {
         val monday = java.time.LocalDate.of(2026, 9, 21).toEpochDay()
         val statuses = listOf(SessionStatus.Done, SessionStatus.Partial, SessionStatus.Missed, SessionStatus.Next, SessionStatus.Planned, SessionStatus.Rest, SessionStatus.Planned)
         val week = statuses.mapIndexed { i, status ->
-            SessionPlanView(epoch_day = monday + i, title = "Day $i", session_type = SessionType.Rest, status = status)
+            SessionPlanView(epoch_day = monday + i, title = "Day $i", session_type = if (status == SessionStatus.Rest) SessionType.Rest else SessionType.LiftMaxEffort, status = status)
         }
         var selected by mutableStateOf(-1L)
         rule.setContent {
             MilestoneTheme {
-                ThisWeekCard(
-                    consistency = null,
+                WeekSection(
+                    trace = traceOf(week), consistency = null,
                     week = week,
                     today = monday + 3,
                     weightUnit = WeightUnit.Kg,
                     program = null,
-                    footnote = null,
                     painArea = null,
                     onRemovePlan = {},
                     actions = noActions,
                     heroDay = monday + 3,
-                    selectedDay = selected,
-                    onSelectDay = { selected = it },
+                    openDay = selected,
+                    onOpenDay = { selected = it },
                 )
             }
         }
         val word = str(R.string.main_week_day_partial)
-        rule.onNodeWithTag("week-partial-mark", useUnmergedTree = true).assertIsDisplayed()
-        assertEquals("the strip cell carries one glyph, no word", 0, rule.onAllNodesWithText(word, useUnmergedTree = true).fetchSemanticsNodes().size)
+        rule.onNodeWithContentDescription(str(R.string.main_week_a11y_partial), substring = true).assertIsDisplayed()
+        assertEquals("the day carries one mark, no word", 0, rule.onAllNodesWithText(word, useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNodeWithContentDescription("Tuesday", substring = true).performClick()
         rule.onNodeWithText(word, useUnmergedTree = true).assertIsDisplayed()
     }
@@ -105,10 +108,10 @@ class ThisWeekCardTest {
         val week = (0 until 7).map { SessionPlanView(epoch_day = monday + it, title = "Day $it", session_type = SessionType.RunEasy, status = SessionStatus.Planned) }
         rule.setContent {
             MilestoneTheme {
-                ThisWeekCard(
-                    consistency = null, week = week, today = monday, weightUnit = WeightUnit.Kg, program = null,
-                    footnote = null, painArea = null, onRemovePlan = {}, actions = noActions,
-                    heroDay = monday, selectedDay = -1L, onSelectDay = {},
+                WeekSection(
+                    trace = traceOf(week), consistency = null, week = week, today = monday, weightUnit = WeightUnit.Kg, program = null,
+                    painArea = null, onRemovePlan = {}, actions = noActions,
+                    heroDay = monday, openDay = -1L, onOpenDay = {},
                 )
             }
         }
@@ -118,14 +121,13 @@ class ThisWeekCardTest {
         assertEquals(7, days.size)
         val widths = days.map { it.width }
         assertTrue("equal columns: $widths", widths.max() - widths.min() <= 1f)
-        // The last column ends at the card's content edge (its padding), not short of it.
-        val inset = with(rule.density) { Space.Card.dp.toPx() }
-        assertEquals(card.right - inset, days.maxOf { it.right }, 2f)
-        assertEquals(card.left + inset, days.minOf { it.left }, 2f)
+        // The last column ends at the section's edge, not short of it.
+        assertEquals(card.right, days.maxOf { it.right }, 2f)
+        assertEquals(card.left, days.minOf { it.left }, 2f)
     }
 
-    /** A day column names its discipline from the string resources, on its face and
-     *  in its spoken description, never from the enum's name. */
+    /** A day is spoken with its discipline from the string resources, never from the
+     *  enum's name; its face has the size. */
     @Test
     fun theStripNamesEachDisciplineFromItsStringResource() {
         java.util.Locale.setDefault(java.util.Locale.US)
@@ -136,18 +138,17 @@ class ThisWeekCardTest {
         }
         rule.setContent {
             MilestoneTheme {
-                ThisWeekCard(
-                    consistency = null, week = week, today = monday, weightUnit = WeightUnit.Kg, program = null,
-                    footnote = null, painArea = null, onRemovePlan = {}, actions = noActions,
-                    heroDay = monday, selectedDay = -1L, onSelectDay = {},
+                WeekSection(
+                    trace = traceOf(week), consistency = null, week = week, today = monday, weightUnit = WeightUnit.Kg, program = null,
+                    painArea = null, onRemovePlan = {}, actions = noActions,
+                    heroDay = monday, openDay = -1L, onOpenDay = {},
                 )
             }
         }
         val labels = listOf(R.string.main_week_discipline_lift, R.string.main_week_discipline_run, R.string.main_week_discipline_rest)
             .map { str(it) }
         labels.zip(listOf("Monday", "Tuesday", "Wednesday")).forEach { (label, weekday) ->
-            rule.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
-            rule.onNodeWithContentDescription("$weekday, $label, ", substring = true).assertIsDisplayed()
+            rule.onNodeWithContentDescription("$weekday, $label", substring = true).assertIsDisplayed()
         }
     }
 
@@ -173,10 +174,10 @@ class ThisWeekCardTest {
         )
         rule.setContent {
             MilestoneTheme {
-                ThisWeekCard(
-                    consistency = consistency, week = week, today = monday + 1, weightUnit = WeightUnit.Kg,
-                    program = null, footnote = null, painArea = null, onRemovePlan = {}, actions = null,
-                    heroDay = -1L, selectedDay = -1L, onSelectDay = {},
+                WeekSection(
+                    trace = traceOf(week), consistency = consistency, week = week, today = monday + 1, weightUnit = WeightUnit.Kg,
+                    program = null, painArea = null, onRemovePlan = {}, actions = null,
+                    heroDay = -1L, openDay = -1L, onOpenDay = {},
                 )
             }
         }
@@ -206,6 +207,7 @@ class ThisWeekCardTest {
             today_epoch_day = day,
             next_session = session,
             week_plan = listOf(session),
+            this_week = traceOf(listOf(session)),
             readiness_summary = listOf(
                 ReadinessSignalView(signal = ReadinessSignal.Pain, state = "reported"),
             ),
@@ -246,10 +248,10 @@ class ThisWeekCardTest {
         )
         rule.setContent {
             MilestoneTheme {
-                ThisWeekCard(
-                    consistency = null, week = emptyList(), today = 0L, weightUnit = WeightUnit.Kg,
-                    program = program, footnote = null, painArea = null, onRemovePlan = {}, actions = null,
-                    heroDay = -1L, selectedDay = -1L, onSelectDay = {},
+                WeekSection(
+                    trace = null, consistency = null, week = emptyList(), today = 0L, weightUnit = WeightUnit.Kg,
+                    program = program, painArea = null, onRemovePlan = {}, actions = null,
+                    heroDay = -1L, openDay = -1L, onOpenDay = {},
                 )
             }
         }
@@ -258,6 +260,22 @@ class ThisWeekCardTest {
         toggle.performClick()
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, str(R.string.ui_cd_expanded)))
     }
+
+    /** The week's drawable days as the core sends them beside [week]. */
+    private fun traceOf(week: List<SessionPlanView>) = WeekTraceView(
+        monday_epoch_day = week.first().epoch_day,
+        days = week.map { s ->
+            val lift = s.session_type.discipline == SessionDiscipline.Lift
+            DayTraceView(
+                epoch_day = s.epoch_day,
+                planned = if (s.session_type == SessionType.Rest) null else PlannedSessionView(
+                    session_type = s.session_type, title = s.title, status = s.status,
+                    sets = if (lift) 8 else 0, km = if (lift) 0.0 else 8.0, label = if (lift) "8 sets" else "8 km",
+                ),
+                done = if (s.status.isDone || s.status == SessionStatus.Partial) listOf(WorkView(kind = WorkKind.Lift, sets = 4, label = "4 sets")) else emptyList(),
+            )
+        },
+    )
 
     private val noActions = WeekActions(
         onLogItem = { _, _ -> },

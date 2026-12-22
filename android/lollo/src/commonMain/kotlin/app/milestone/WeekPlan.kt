@@ -1,28 +1,23 @@
 package app.milestone
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,20 +26,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.log_ok
+import app.milestone.resources.log_unit_min
 import app.milestone.resources.main_a11y_today_prefix
 import app.milestone.resources.main_cancel
 import app.milestone.resources.main_consistency_share
@@ -62,6 +56,7 @@ import app.milestone.resources.main_muscle_volume_all_on_target
 import app.milestone.resources.main_muscle_volume_no_target
 import app.milestone.resources.main_muscle_volume_short
 import app.milestone.resources.main_muscle_volume_title
+import app.milestone.resources.main_overline_this_week
 import app.milestone.resources.main_plan_footer_line
 import app.milestone.resources.main_plan_phase_base
 import app.milestone.resources.main_plan_phase_build
@@ -87,6 +82,10 @@ import app.milestone.resources.main_week_day_partial
 import app.milestone.resources.main_week_done_count
 import app.milestone.resources.main_week_done_on
 import app.milestone.resources.main_week_done_on_lighter
+import app.milestone.resources.today_join
+import app.milestone.resources.today_week_done
+import app.milestone.resources.today_week_of
+import app.milestone.resources.today_week_of_done
 import app.milestone.resources.ui_label_value
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
@@ -109,9 +108,6 @@ private fun weekDayStatusPhrase(status: SessionStatus): StringResource = when (s
     SessionStatus.Rest -> Res.string.main_week_a11y_rest
     SessionStatus.Planned -> Res.string.main_week_a11y_planned
 }
-
-@Composable
-private fun disciplineLabel(s: SessionPlanView): String = stringResource(s.session_type.discipline.labelRes)
 
 /** What a week day's sessions can do: log an item or a run dated to that day,
  *  end or reopen an exercise, move a session. */
@@ -191,7 +187,7 @@ internal fun SessionMoveAction(s: SessionPlanView, today: Long, onMove: (Long, L
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = ActionMinHeight)
-                            .clip(RoundedCornerShape(Space.Md.dp))
+                            .clip(AppShapes.Cell)
                             .testTag("move-target:$day")
                             .clickable(role = Role.Button) { move(day) },
                         verticalAlignment = Alignment.CenterVertically,
@@ -214,7 +210,7 @@ internal fun SessionMoveAction(s: SessionPlanView, today: Long, onMove: (Long, L
 }
 
 /**
- * The one coaching note the This-week face shows. After `notes[0]` (the count,
+ * The one coaching note the week shows. After `notes[0]` (the count,
  * which the face states itself) the core emits, in order, the repeating-week
  * note and its re-entry hint (only while [ConsistencyView.repeating_week]),
  * then the missed-session note. The last note after the repeating-week note
@@ -224,138 +220,330 @@ internal fun SessionMoveAction(s: SessionPlanView, today: Long, onMove: (Long, L
 private fun consistencyFaceNote(c: ConsistencyView): GuidanceView? =
     c.notes.drop(if (c.repeating_week) 2 else 1).lastOrNull()
 
+
+/** What Today's week needs beside its days: nothing of it on the finish screen. */
+@Composable
+internal fun WeekSection(scope: TodayScope) {
+    val model = scope.model
+    val res = currentResources()
+    val onEvent = scope.actions.onEvent
+    val hero = model.next_session
+    WeekSection(
+        trace = model.this_week,
+        consistency = model.consistency,
+        week = model.week_plan,
+        today = scope.today,
+        weightUnit = scope.weightUnit,
+        program = model.program,
+        painArea = scope.painArea,
+        onRemovePlan = scope.onRemovePlan,
+        actions = if (model.train_blocked) null else WeekActions(
+            onLogItem = scope.actions.onLogPastItem,
+            onLogRun = scope.actions.onLogPastRun,
+            onEndExercise = { item, day -> endExerciseWithUndo(res, item, day, onEvent) },
+            onReopen = { item, day -> reopenExercise(item, day, onEvent) },
+            onMove = scope.onMove,
+        ),
+        heroDay = if (model.train_blocked) -1L else hero?.epoch_day ?: -1L,
+        openDay = scope.openDay,
+        onOpenDay = scope.onOpenDay,
+    )
+}
+
 /**
- * "This week" as ONE card: the count line ("2 of 4 sessions done"), at most one
- * coaching note ([consistencyFaceNote]), the week strip and the plan footer in
- * plain words. One "?" serves the block: behind it the recent-weeks share, every
- * other note with its evidence, the plan's evidence and the confirm-gated
- * "Remove plan"; while it is open the face note moves into it. A Hypertrophy
- * plan adds the weekly sets per muscle. [actions] null = a read-only week.
+ * The week: its place in the block and its count, its line ([WeekRidge]), and at most one
+ * coaching note ([consistencyFaceNote]). A tap on a day opens its session under the line.
+ * A past session that can still be moved has its own row with "Move". One "?" serves the
+ * section: the recent-weeks share, every other note with its evidence, the plan's evidence
+ * and the confirm-gated "Remove plan". A hypertrophy plan adds the weekly sets per muscle.
+ * [actions] null = a read-only week.
  */
 @Composable
-internal fun ThisWeekCard(
+internal fun WeekSection(
+    trace: WeekTraceView?,
     consistency: ConsistencyView?,
     week: List<SessionPlanView>,
     today: Long,
     weightUnit: WeightUnit,
     program: ProgramSummaryView?,
-    // One quiet closing line (the "nothing logged yet" hint), or null.
-    footnote: String?,
     // The area an active pain report names: a row it stopped reads "Stopped · <area>".
     painArea: String?,
     onRemovePlan: () -> Unit,
     actions: WeekActions?,
+    // The day the session card shows: its "Move" lives there, not twice.
     heroDay: Long,
-    // The day open under the strip (-1 = none), hoisted so a move can open its target.
-    selectedDay: Long,
-    onSelectDay: (Long) -> Unit,
+    // The open day (-1 = none), hoisted so a move can open its target.
+    openDay: Long,
+    onOpenDay: (Long) -> Unit,
 ) {
     val counted = consistency?.takeIf { week.isNotEmpty() && it.this_week_planned > 0 }
     // Keyed on the plan's identity so an open "?" panel resets when the plan changes.
     var expanded by rememberSaveable(program?.name, program?.citation) { mutableStateOf(false) }
     val notes = counted?.notes.orEmpty()
     val faceNote = counted?.let(::consistencyFaceNote)
-    val hiddenNotes = notes.drop(1).filterNot { it === faceNote }
-    val hasDisclosure = notes.isNotEmpty() || program != null
-    val panel: @Composable () -> Unit = {
+    Column(Modifier.testTag("this-week"), verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+        WeekHeader(trace, consistency, program) {
+            if (notes.isNotEmpty() || program != null) {
+                Box(Modifier.offset(x = DisclosureEdgeInset)) {
+                    DisclosureButton(expanded, subject = stringResource(Res.string.main_consistency_subject)) { expanded = !expanded }
+                }
+            }
+        }
         if (expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-                // The count line's own evidence, led by the recent-weeks share.
-                counted?.share_pct?.let { pct ->
-                    Text(stringResource(Res.string.main_consistency_share, pct), color = OnBgBody, style = Type.Caption)
-                }
-                notes.firstOrNull()?.let { n ->
-                    WhyDetail(
-                        why = n.why,
-                        evidence = n.evidence,
-                        showConfidence = true,
-                    )
-                }
-                (listOfNotNull(faceNote) + hiddenNotes).forEach { n ->
-                    Text(n.summary, color = OnBgBody, style = Type.Caption.copy(fontWeight = FontWeight.Bold))
-                    WhyDetail(
-                        why = n.why,
-                        evidence = n.evidence,
-                        showConfidence = true,
-                    )
+            PlainCard(contentPadding = PaddingValues(Space.Sheet.dp)) {
+                program?.let { Text(planPlainLabel(it), color = OnBgBody, style = Type.BodyBold) }
+                // The count's own evidence, led by the recent-weeks share.
+                counted?.share_pct?.let { Text(stringResource(Res.string.main_consistency_share, it), color = OnBgBody, style = Type.Caption) }
+                notes.firstOrNull()?.let { WhyDetail(why = it.why, evidence = it.evidence, showConfidence = true) }
+                (listOfNotNull(faceNote) + notes.drop(1).filterNot { it === faceNote }).forEach { n ->
+                    Text(n.summary, color = OnBgBody, style = Type.CaptionBold)
+                    WhyDetail(why = n.why, evidence = n.evidence, showConfidence = true)
                 }
                 program?.let { prog ->
-                    WhyDetail(
-                        why = prog.why,
-                        evidence = prog.evidence,
-                        showConfidence = true,
-                    )
-                    // Remove plan, a destructive action, kept OFF the main face and
-                    // revealed only inside the "?" disclosure.
-                    Text(
+                    WhyDetail(why = prog.why, evidence = prog.evidence, showConfidence = true)
+                    // Destructive, so off the face and only behind the "?".
+                    TextAction(
                         stringResource(Res.string.main_remove_plan),
-                        color = OnBgMuted,
-                        style = Type.Caption.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(Space.Sm.dp))
-                            .clickable(role = Role.Button) { onRemovePlan() }
-                            .padding(vertical = Space.Sm.dp, horizontal = Space.Xs.dp),
+                        onRemovePlan,
+                        modifier = Modifier.offset(x = -TextActionInset),
+                        tint = OnBgMuted,
                     )
                 }
             }
         }
+        if (trace != null) {
+            val days = ridgeDays(trace, week, today)
+            WeekRidge(days, selected = trace.days.indexOfFirst { it.epoch_day == openDay }, onDayClick = if (week.isEmpty()) null else { i ->
+                val day = trace.days[i].epoch_day
+                onOpenDay(if (day == openDay) -1L else day)
+            })
+        }
+        week.firstOrNull { it.epoch_day == openDay }?.let { OpenDay(it, today, weightUnit, painArea, actions, heroDay) }
+        if (actions != null) {
+            week.firstOrNull { it.epoch_day < today && it.epoch_day != openDay && it.epoch_day != heroDay && it.status.mark == DayMark.Missed && it.move_targets.isNotEmpty() }
+                ?.let { MissedRow(it, today, actions.onMove) { onOpenDay(it.epoch_day) } }
+        }
+        if (!expanded) faceNote?.let { Text(it.summary, color = OnBgMuted, style = Type.Caption) }
+        if (program != null && program.muscle_volume.isNotEmpty()) {
+            PlainCard(contentPadding = PaddingValues(horizontal = Space.Sheet.dp, vertical = Space.Md.dp)) { MuscleVolumeSection(program) }
+        }
     }
-    Box(Modifier.testTag("this-week")) {
-        PlainCard {
-            if (counted != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+}
+
+/** "Week 3 of 6" and "1 of 5 sessions done", "This week" without a block. A week with
+ *  every session done says so in its title. [action] stands at the end. */
+@Composable
+internal fun WeekHeader(trace: WeekTraceView?, consistency: ConsistencyView?, program: ProgramSummaryView?, action: (@Composable () -> Unit)? = null) {
+    val planned = consistency?.this_week_planned ?: trace?.sessions_planned ?: 0
+    val done = consistency?.this_week_done ?: trace?.sessions_done ?: 0
+    val number = trace?.number ?: program?.week
+    val total = program?.weeks_total ?: 0
+    val complete = planned > 0 && done >= planned
+    val title = when {
+        number != null && number in 1..total ->
+            stringResource(if (complete) Res.string.today_week_of_done else Res.string.today_week_of, number, total)
+        complete -> stringResource(Res.string.today_week_done)
+        else -> stringResource(Res.string.main_overline_this_week)
+    }
+    val gap = with(LocalDensity.current) { Space.Md.dp.roundToPx() }
+    BesideOrStacked(
+        lead = { Text(title, color = OnBgBody, style = Type.Title, modifier = Modifier.semantics { heading() }) },
+        trail = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
+                if (planned > 0) {
                     Text(
-                        pluralStringResource(
-                            Res.plurals.main_week_done_count,
-                            counted.this_week_planned,
-                            counted.this_week_done,
-                            counted.this_week_planned,
-                        ),
-                        color = OnBgBody,
-                        style = Type.Body,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (hasDisclosure) {
-                        DisclosureButton(expanded, subject = stringResource(Res.string.main_consistency_subject)) { expanded = !expanded }
-                    }
-                }
-                if (!expanded) {
-                    faceNote?.let { Text(it.summary, color = OnBgMuted, style = Type.Caption) }
-                }
-                panel()
-            }
-            if (week.isNotEmpty()) {
-                WeekStrip(
-                    week,
-                    today = today,
-                    weightUnit = weightUnit,
-                    painArea = painArea,
-                    actions = actions,
-                    heroDay = heroDay,
-                    selectedDay = selectedDay,
-                    onSelectDay = onSelectDay,
-                )
-            }
-            // The one "nothing logged yet" hint closes the week itself, only when
-            // no "0 of N sessions done" line above already says it.
-            if (counted == null) footnote?.let { Text(it, color = OnBgFaint, style = Type.Caption) }
-            program?.let { prog ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        planPlainLabel(prog),
+                        pluralStringResource(Res.plurals.main_week_done_count, planned, done, planned),
                         color = OnBgMuted,
                         style = Type.Caption,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    // No count row above to carry it: the block's one "?" sits here.
-                    if (counted == null) DisclosureButton(expanded, subject = planPlainLabel(prog)) { expanded = !expanded }
                 }
-                if (counted == null) panel()
-                if (prog.muscle_volume.isNotEmpty()) MuscleVolumeSection(prog)
+                action?.invoke()
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { lead, trailWidth, width -> lead.maxIntrinsicWidth(Constraints.Infinity) + gap + trailWidth <= width }
+}
+
+/** A past session with sets still to log: what and when, "Move", and a tap opens it. */
+@Composable
+private fun MissedRow(s: SessionPlanView, today: Long, onMove: (Long, Long) -> Unit, onOpen: () -> Unit) {
+    val status = stringResource(if (s.status == SessionStatus.Partial) Res.string.main_week_a11y_partial else Res.string.main_week_a11y_missed)
+    Row(
+        Modifier
+            .testTag("missed-session")
+            .fillMaxWidth()
+            .card(CardStyles.plain())
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(start = Space.Sheet.dp, end = Space.Card.dp, top = Space.Md.dp, bottom = Space.Md.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(s.title, color = OnBgBody, style = Type.BodyBold)
+            Text(stringResource(Res.string.today_join, planDateLabel(s.epoch_day), status), color = OnBgMuted, style = Type.Caption)
+        }
+        SessionMoveAction(s, today, onMove)
+    }
+}
+
+/**
+ * The open day's session. A missed day can be logged: its first open item is the full
+ * card (dated to that day), the others rows a tap logs. Today and future days are
+ * previews (the session card owns today). An exercise ended early stays reopenable on
+ * today's and past days, also once the whole day reads done.
+ */
+@Composable
+private fun OpenDay(s: SessionPlanView, today: Long, weightUnit: WeightUnit, painArea: String?, actions: WeekActions?, heroDay: Long) {
+    val day = s.epoch_day
+    var evidenceOpen by rememberSaveable(day) { mutableStateOf(false) }
+    PlainCard(contentPadding = PaddingValues(Space.Sheet.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SheetTitle(s.title)
+                Text(planDateLabel(day), color = OnBgMuted, style = Type.Caption)
+                // What the day's mark leaves out: the day a swap was done on, a lighter
+                // or partly done day.
+                val creditedFrom = s.credited_from_epoch_day?.takeIf { s.isDone && it != day }
+                val statusLine = when {
+                    creditedFrom != null && s.status == SessionStatus.DoneLighter ->
+                        stringResource(Res.string.main_week_done_on_lighter, planDateLabel(creditedFrom))
+                    creditedFrom != null -> stringResource(Res.string.main_week_done_on, planDateLabel(creditedFrom))
+                    s.status == SessionStatus.DoneLighter -> stringResource(Res.string.main_week_day_lighter)
+                    s.status == SessionStatus.Partial -> stringResource(Res.string.main_week_day_partial)
+                    else -> null
+                }
+                statusLine?.let { Text(it, color = OnBgMuted, style = Type.Caption) }
+            }
+            if (actions != null && day != heroDay) SessionMoveAction(s, today, actions.onMove)
+            if (s.items.isNotEmpty()) {
+                Box(Modifier.offset(x = DisclosureEdgeInset)) {
+                    DisclosureButton(evidenceOpen, subject = s.title) { evidenceOpen = !evidenceOpen }
+                }
             }
         }
+        SessionMoveNotes(s)
+        if (evidenceOpen) SessionItemsEvidence(s.items)
+        if (s.items.isEmpty()) {
+            Text(
+                when (s.status) {
+                    SessionStatus.Rest -> stringResource(Res.string.main_rest_day)
+                    SessionStatus.BeforePlan -> stringResource(Res.string.main_week_before_plan)
+                    else -> EmptyValuePlaceholder
+                },
+                color = OnBgMuted,
+                style = Type.Body,
+            )
+        } else {
+            SessionItems(
+                s.items,
+                weightUnit = weightUnit,
+                painArea = painArea,
+                actions = if (actions == null || day >= today || s.status != SessionStatus.Missed) null else ItemActions(
+                    runLabel = stringResource(Res.string.main_log_run_title),
+                    onLog = { actions.onLogItem(it, day) },
+                    onRun = { actions.onLogRun(day) },
+                    onEnd = { actions.onEndExercise(it, day) },
+                ),
+                onReopen = if (actions != null && day <= today) ({ actions.onReopen(it, day) }) else null,
+            )
+        }
     }
+}
+
+/** The height of a session whose size the core does not know. */
+private const val UnknownSize = 0.5f
+
+/**
+ * [trace] as [WeekRidge] draws it. Logged work is done and carries its own size; the
+ * session planned that day is done with it, or stays an outline with the planned size.
+ * Sets and distances are each measured against the week's largest of their kind.
+ * [week] gives the status TalkBack says; [other] are the minutes of other activities per
+ * day, for the under-18 week, which has no plan.
+ */
+@Composable
+internal fun ridgeDays(trace: WeekTraceView, week: List<SessionPlanView>, today: Long, other: Map<Long, Int> = emptyMap()): List<RidgeDay> {
+    val planned = trace.days.mapNotNull { it.planned }
+    val done = trace.days.flatMap { it.done }
+    val mostSets = maxOf(planned.maxOfOrNull { it.sets } ?: 0, done.maxOfOrNull { it.sets } ?: 0).coerceAtLeast(1)
+    val mostKm = maxOf(planned.maxOfOrNull { it.km } ?: 0.0, done.maxOfOrNull { it.km } ?: 0.0)
+    val mostMin = maxOf(planned.maxOfOrNull { it.minutes } ?: 0.0, done.maxOfOrNull { it.minutes } ?: 0.0)
+    fun size(kind: TraceKind, sets: Int, km: Double, minutes: Double): Float = when {
+        kind == TraceKind.Lift && sets > 0 -> sets.toFloat() / mostSets
+        kind == TraceKind.Run && km > 0.0 -> (km / mostKm).toFloat()
+        kind == TraceKind.Run && minutes > 0.0 -> (minutes / mostMin).toFloat()
+        else -> UnknownSize
+    }
+    val mostOther = (other.values.maxOrNull() ?: 0).coerceAtLeast(1)
+    val minuteUnit = stringResource(Res.string.log_unit_min)
+    val liftLabel = stringResource(SessionDiscipline.Lift.labelRes)
+    val runLabel = stringResource(SessionDiscipline.Run.labelRes)
+    return trace.days.map { day ->
+        val row = week.firstOrNull { it.epoch_day == day.epoch_day }
+        val p = day.planned
+        val plannedKind = when (p?.session_type?.discipline) {
+            SessionDiscipline.Lift -> TraceKind.Lift
+            SessionDiscipline.Run -> TraceKind.Run
+            else -> null
+        }
+        val sessions = buildList {
+            for (w in day.done) {
+                val kind = if (w.kind == WorkKind.Lift) TraceKind.Lift else TraceKind.Run
+                val (amount, unit) = splitUnit(w.label)
+                // Work of the planned kind is that session: part of it is not all of it.
+                val open = kind == plannedKind && p?.status?.isDone == false
+                if (open && day.epoch_day == today) continue
+                add(RidgeSession(kind, size(kind, w.sets, w.km, w.minutes), amount, unit, done = !open, partly = open))
+            }
+            // A session done on another day has its mark there.
+            val elsewhere = p?.status?.isDone == true
+            if (p != null && plannedKind != null && !elsewhere && none { it.kind == plannedKind }) {
+                val (amount, unit) = splitUnit(p.label)
+                add(RidgeSession(plannedKind, size(plannedKind, p.sets, p.km, p.minutes), amount, unit, done = false))
+            }
+            other[day.epoch_day]?.let { add(RidgeSession(TraceKind.Other, it.toFloat() / mostOther, "$it", minuteUnit, done = true)) }
+        }
+        val isToday = day.epoch_day == today
+        val spokenSessions = sessions.map { s ->
+            listOfNotNull(
+                when (s.kind) { TraceKind.Lift -> liftLabel; TraceKind.Run -> runLabel; TraceKind.Other -> null },
+                s.caption(" ").takeIf { it.isNotEmpty() },
+            ).joinToString(" ")
+        }
+        RidgeDay(
+            label = weekdayStripLabel(LocalDate.fromEpochDays(day.epoch_day).dayOfWeek),
+            spoken = daySpoken(day.epoch_day, isToday, row, spokenSessions),
+            sessions = sessions,
+            today = isToday,
+        )
+    }
+}
+
+/** "14 sets" as the figure and its unit; the core joins them with a space of some kind. */
+private fun splitUnit(label: String): Pair<String, String> {
+    val at = label.indexOfLast { it.isWhitespace() }
+    return if (at < 0) label to "" else label.substring(0, at) to label.substring(at + 1)
+}
+
+/** One day for TalkBack: the weekday, what is planned and its status ("Today, Tuesday,
+ *  Lift 14 sets, next session"), or what was logged on a day without a plan. */
+@Composable
+private fun daySpoken(day: Long, isToday: Boolean, row: SessionPlanView?, sessions: List<String>): String {
+    val parts = mutableListOf(weekdayFull(day))
+    if (row == null || (row.status == SessionStatus.Rest && sessions.isNotEmpty())) {
+        parts += sessions
+        if (sessions.isNotEmpty()) parts += stringResource(Res.string.main_week_a11y_done)
+    } else {
+        val status = stringResource(weekDayStatusPhrase(row.status))
+        val creditedFrom = row.credited_from_epoch_day?.takeIf { row.isDone && it != row.epoch_day }
+        if (row.status != SessionStatus.BeforePlan && row.status != SessionStatus.Rest) {
+            parts += sessions.ifEmpty { listOf(stringResource(row.session_type.discipline.labelRes)) }
+        } else {
+            parts += sessions
+        }
+        parts += if (creditedFrom == null) status else stringResource(Res.string.main_week_a11y_on, status, weekdayFull(creditedFrom))
+    }
+    return (if (isToday) stringResource(Res.string.main_a11y_today_prefix) else "") + parts.joinToString(", ")
 }
 
 /** Hypertrophy plan: the PLANNED weekly sets per muscle (what the plan delivers,
@@ -365,7 +553,7 @@ internal fun ThisWeekCard(
  *  reads "4 (no target)"). A planned shortfall is not lateness, so every tone is
  *  neutral: a short row is bold, and the core's note about the shortfall sits
  *  right under the first short row. Each row speaks the core's own full label.
- *  Nested in the This-week card, so its title is a card-level label. */
+ */
 @Composable
 private fun MuscleVolumeSection(prog: ProgramSummaryView) {
     var expanded by rememberSaveable(prog.name) { mutableStateOf(false) }
@@ -384,7 +572,7 @@ private fun MuscleVolumeSection(prog: ProgramSummaryView) {
     }
     ChevronRow(
         onClick = { expanded = !expanded },
-        modifier = Modifier.clip(RoundedCornerShape(Space.Md.dp)),
+        modifier = Modifier.clip(AppShapes.Cell),
         expanded = expanded,
         spacing = Space.Md.dp,
     ) {
@@ -441,259 +629,4 @@ private fun planPlainLabel(prog: ProgramSummaryView): String {
         MesoPhase.Deload -> Res.string.main_plan_phase_deload
     }
     return stringResource(Res.string.main_plan_footer_line, prog.name, stringResource(phaseWord), prog.week, prog.weeks_total)
-}
-
-/** Least height of a week-strip day's glyph slot (the ✓ or the dot); the slot
- *  grows to the ✓'s line at a large font ([WeekStrip] measures it). */
-private val DayGlyphSlot = 16.dp
-
-private val DayDotSize = 8.dp
-
-/** The week strip: one column per day with its weekday, day type and ONE status
- *  glyph (✓ done, a filled dot for today's or the next session, a hollow ring for
- *  a planned or missed day, a half-filled one for a partly done day). At a large
- *  font it wraps into balanced rows. Tapping a day opens its sessions below. */
-@Composable
-private fun WeekStrip(
-    week: List<SessionPlanView>,
-    today: Long,
-    weightUnit: WeightUnit,
-    painArea: String?,
-    // Null on a read-only week: the strip logs, moves and reopens nothing.
-    actions: WeekActions?,
-    // The day the hero card shows: its move control lives there, not twice.
-    heroDay: Long,
-    // The open day (-1 = none) and its setter: hoisted to Today.
-    selectedDay: Long,
-    onSelectDay: (Long) -> Unit,
-) {
-    val measurer = rememberTextMeasurer()
-    // The widest word a day column shows (bold, as today's weekday is), so the
-    // strip can tell when seven columns no longer fit them whole.
-    val dayLabels = week.flatMap { s ->
-        listOf(weekdayStripLabel(LocalDate.fromEpochDays(s.epoch_day).dayOfWeek), if (s.status == SessionStatus.BeforePlan) "\u2014" else disciplineLabel(s))
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val density = LocalDensity.current
-            val gapPx = with(density) { Space.Xs.dp.roundToPx() }
-            val needPx = with(density) { (Space.Xs.dp * 2).roundToPx() } +
-                (dayLabels.maxOfOrNull { measurer.measure(it, Type.Chip, maxLines = 1, softWrap = false).size.width } ?: 0)
-            // One glyph-slot height for every column: [DayGlyphSlot], or the ✓'s
-            // line once the font scales past it.
-            val glyphSlot = maxOf(DayGlyphSlot, with(density) { measurer.measure("\u2713", Type.Chip, maxLines = 1).size.height.toDp() })
-            // Seven equal columns while every label fits whole; at a large font on a
-            // narrow phone the week wraps into balanced rows (4 + 3, …) of equal
-            // columns instead of cutting "Rest" to "Res".
-            val days = week.size.coerceAtLeast(1)
-            val fit = ((constraints.maxWidth + gapPx) / (needPx + gapPx)).coerceIn(1, days)
-            val rows = (days + fit - 1) / fit
-            val perRow = (days + rows - 1) / rows
-            Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-                week.chunked(perRow).forEach { rowDays ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Space.Xs.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        rowDays.forEach { s ->
-                            WeekStripDay(s, today, selectedDay, onSelectDay, glyphSlot, Modifier.weight(1f))
-                        }
-                        // A short last row keeps the full rows' column width.
-                        repeat(perRow - rowDays.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-        val expanded = week.firstOrNull { it.epoch_day == selectedDay }
-        if (expanded != null) {
-            val s = expanded
-            // Inside the This-week card: a hairline sets the day apart instead of
-            // a card-in-card, so the day's item cards keep their one-step-down tint.
-            Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Hairline),
-                )
-                // The day's items carry no disclosure of their own: their evidence
-                // sits behind this one "?" on the day's header.
-                var evidenceOpen by rememberSaveable(s.epoch_day) { mutableStateOf(false) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.title, color = OnBgBody, style = Type.Body)
-                        Text(planDateLabel(s.epoch_day), color = OnBgMuted, style = Type.Caption)
-                        // What the strip's single glyph leaves out: the day a swap
-                        // was done on, a lighter or partly done day.
-                        val creditedFrom = s.credited_from_epoch_day
-                            ?.takeIf { s.isDone && it != s.epoch_day }
-                        val statusLine = when {
-                            creditedFrom != null && s.status == SessionStatus.DoneLighter ->
-                                stringResource(Res.string.main_week_done_on_lighter, planDateLabel(creditedFrom))
-                            creditedFrom != null -> stringResource(Res.string.main_week_done_on, planDateLabel(creditedFrom))
-                            s.status == SessionStatus.DoneLighter -> stringResource(Res.string.main_week_day_lighter)
-                            s.status == SessionStatus.Partial -> stringResource(Res.string.main_week_day_partial)
-                            else -> null
-                        }
-                        statusLine?.let { Text(it, color = OnBgMuted, style = Type.Caption) }
-                    }
-                    // "Move" for a day the core says can still move (a missed day
-                    // can be made up): a quiet trailing action, never its own row.
-                    // The hero's own day keeps that control on the hero only.
-                    if (actions != null && s.epoch_day != heroDay) SessionMoveAction(s, today, actions.onMove)
-                    if (s.items.isNotEmpty()) {
-                        DisclosureButton(evidenceOpen, subject = s.title) { evidenceOpen = !evidenceOpen }
-                    }
-                }
-                SessionMoveNotes(s)
-                if (evidenceOpen) SessionItemsEvidence(s.items)
-                if (s.items.isEmpty()) {
-                    Text(
-                        when (s.status) {
-                            SessionStatus.Rest -> stringResource(Res.string.main_rest_day)
-                            SessionStatus.BeforePlan -> stringResource(Res.string.main_week_before_plan)
-                            else -> EmptyValuePlaceholder
-                        },
-                        color = OnBgMuted,
-                        style = Type.Body,
-                    )
-                } else {
-                    // A past MISSED day is actionable: its first still-unlogged item is
-                    // the full card (Log/Track dated to that day, per-set slots, "End
-                    // exercise"), the others are compact rows a tap logs. Today and
-                    // future days are read-only previews (the hero owns today): compact
-                    // rows, no empty slots. Settled items collapse to a ✓ row; an
-                    // exercise ended early stays reopenable on today's and past days,
-                    // including once the whole day reads done and leaves the hero.
-                    SessionItemList(
-                        items = s.items,
-                        actionable = actions != null && s.epoch_day < today && s.status == SessionStatus.Missed,
-                        reopenable = actions != null && s.epoch_day <= today,
-                        runActionLabel = stringResource(Res.string.main_log_run_title),
-                        weightUnit = weightUnit,
-                        painArea = painArea,
-                        onLog = { actions?.onLogItem(it, s.epoch_day) },
-                        onRun = { actions?.onLogRun(s.epoch_day) },
-                        onEndExercise = { actions?.onEndExercise(it, s.epoch_day) },
-                        onReopen = { actions?.onReopen(it, s.epoch_day) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** One week-strip day column: weekday, day-type token and status glyph, one
- *  ≥48dp tab named by its spoken description. */
-@Composable
-private fun WeekStripDay(
-    s: SessionPlanView,
-    today: Long,
-    selectedDay: Long,
-    onSelectDay: (Long) -> Unit,
-    glyphSlot: Dp,
-    modifier: Modifier = Modifier,
-) {
-    val status = LocalStatusColors.current
-    // Filled = settled; hollow = open; red only for blocked.
-    val (dotColor, dotFilled) = when (s.status) {
-        SessionStatus.Next -> Accent to true
-        SessionStatus.Adjusted -> status.warn to true
-        SessionStatus.Blocked -> status.danger to true
-        SessionStatus.Missed, SessionStatus.Partial -> OnBgMuted to false
-        else -> OnBgFaint to false // planned
-    }
-    val isToday = s.epoch_day == today
-    val sel = selectedDay == s.epoch_day
-    // A day before the plan started is neither planned nor missed: a
-    // neutral dash, no dot, nothing to count.
-    val beforePlan = s.status == SessionStatus.BeforePlan
-    // Done by a same-discipline session on another day ("Done Tue").
-    val creditedFrom = s.credited_from_epoch_day?.takeIf { s.isDone && it != s.epoch_day }
-    // One spoken description per day column: the weekday, its discipline,
-    // and its status (the dot's fill/colour is a purely visual cue).
-    val todayPrefix = stringResource(Res.string.main_a11y_today_prefix)
-    val phrase = stringResource(weekDayStatusPhrase(s.status))
-    val phraseOn = creditedFrom?.let { stringResource(Res.string.main_week_a11y_on, phrase, weekdayFull(it)) }
-    val discipline = disciplineLabel(s)
-    val dayDesc = buildString {
-        if (isToday) append(todayPrefix)
-        append(weekdayFull(s.epoch_day))
-        append(", ")
-        if (!beforePlan) {
-            append(discipline)
-            append(", ")
-        }
-        append(phraseOn ?: phrase)
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
-        modifier = modifier
-            .heightIn(min = ActionMinHeight)
-            // Clip before clickable so the ripple stays rounded.
-            .clip(RoundedCornerShape(Space.Md.dp))
-            .background(
-                if (sel) Accent.copy(alpha = 0.12f) else Color.Transparent,
-                RoundedCornerShape(Space.Md.dp),
-            )
-            .then(
-                if (isToday) {
-                    Modifier.border(1.dp, Accent, RoundedCornerShape(Space.Md.dp))
-                } else {
-                    Modifier
-                },
-            )
-            // One tab per day: selection is spoken, not only coloured.
-            .selectable(selected = sel, role = Role.Tab) { onSelectDay(if (sel) -1L else s.epoch_day) }
-            .padding(vertical = Space.Sm.dp, horizontal = Space.Xs.dp)
-            // Merge the weekday/discipline glyphs into one named, tappable
-            // node (keeps the onClick; replaces the terse child texts).
-            .semantics(mergeDescendants = true) { contentDescription = dayDesc },
-    ) {
-        Text(
-            weekdayStripLabel(LocalDate.fromEpochDays(s.epoch_day).dayOfWeek),
-            color = if (isToday || sel) Accent else OnBgBody,
-            style = if (isToday) Type.Chip else Type.ChipRegular,
-            maxLines = 1,
-        )
-        Text(
-            if (beforePlan) "\u2014" else discipline,
-            color = OnBgMuted,
-            style = Type.Chip,
-            maxLines = 1,
-        )
-        // One glyph slot of the strip's height, so every column keeps one height.
-        Box(Modifier.height(glyphSlot), contentAlignment = Alignment.Center) {
-            when (s.status.mark) {
-                DayMark.Rest, DayMark.None -> Unit
-                // Non-colour done cue (a11y): a ✓ glyph, not hue alone, so
-                // a colour-blind user can answer "did I finish?" at a glance.
-                DayMark.Done -> Text(
-                    "\u2713",
-                    color = status.done,
-                    style = Type.Chip,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-                else -> Box(
-                    Modifier
-                        .size(DayDotSize)
-                        .clip(RoundedCornerShape(DayDotSize / 2))
-                        .then(
-                            if (dotFilled) {
-                                Modifier.background(dotColor)
-                            } else {
-                                Modifier.border(1.5.dp, dotColor, RoundedCornerShape(DayDotSize / 2))
-                            },
-                        )
-                        .then(if (s.status == SessionStatus.Partial) Modifier.testTag("week-partial-mark") else Modifier),
-                ) {
-                    if (s.status == SessionStatus.Partial) {
-                        Box(Modifier.fillMaxHeight().width(DayDotSize / 2).background(dotColor))
-                    }
-                }
-            }
-        }
-    }
 }

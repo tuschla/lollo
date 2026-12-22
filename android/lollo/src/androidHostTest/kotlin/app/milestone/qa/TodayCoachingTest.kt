@@ -79,7 +79,7 @@ class TodayCoachingTest {
         rule.launchApp()
         val inSquat = hasAnyAncestor(hasTestTag("plan-item:Back Squat"))
         // The squat shows the plates to load on each side.
-        rule.waitForNode(inSquat and hasText(strPrefix(R.string.plan_face_per_side), substring = true))
+        rule.waitForNode(inSquat and platesPerSide)
         // One effort statement on the face: the prescription line's "~2 reps left"
         // (worded by the core/pure formatter, not a resource), or for a newcomer
         // the guide's spelled-out line alone ("…stopping with about 2 reps left"),
@@ -120,10 +120,6 @@ class TodayCoachingTest {
             rule.onAllNodes(hasClickAction() and hasContentDescription(strPrefix(R.string.plan_log_set_n_of_n), substring = true))
                 .fetchSemanticsNodes().isEmpty(),
         )
-        assertTrue(
-            "a future session shows no empty set slots",
-            rule.onAllNodes(tagStartsWith("set-slots:")).fetchSemanticsNodes().isEmpty(),
-        )
         assertNoViolations()
     }
 
@@ -131,13 +127,13 @@ class TodayCoachingTest {
     fun todaysSession_onlyTheCurrentItemCarriesControls_andTheCardHasOneQuestionMark() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         val session = EventDispatcher.model.value!!.next_session!!
         val open = session.items.filter { it.exercise.isNotEmpty() && !it.done }
         assertTrue("scenario: several open lift items", open.size >= 2)
         rule.assertCountEventually(hasTestTag("plan-action-filled"), 1)
         rule.onAllNodesWithText(str(R.string.plan_skip_exercise)).assertCountEquals(1)
-        assertTrue(rule.onAllNodes(tagStartsWith("set-slots:")).fetchSemanticsNodes().size == 1)
+        rule.assertCountEventually(hasTestTag("session-trace"), 1)
         open.drop(1).forEach { item ->
             assertTrue(
                 "${item.exercise} is one tap from its first set",
@@ -174,15 +170,15 @@ class TodayCoachingTest {
         // free day two days clear of the others.
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile().copy(liftDaysPerWeek = 2)))
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         rule.onNode(hasClickAction() and hasContentDescription(str(R.string.main_move_session), substring = true)).performClick()
         rule.waitForIdle()
         val targets = rule.onAllNodes(tagStartsWith("move-target:"))
         assertTrue("the picker offers at least one day", targets.fetchSemanticsNodes().isNotEmpty())
         val target = targets[0].fetchSemanticsNode().config[SemanticsProperties.TestTag].removePrefix("move-target:").toLong()
         targets[0].performClick()
-        rule.assertCountEventually(hasText(str(R.string.main_rest_day_next_overline)), 1)
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 0)
+        rule.assertCountEventually(restDay, 1)
+        rule.assertCountEventually(todaysSession, 0)
         assertTrue(
             "today's plan day reads rest after the move",
             EventDispatcher.model.value?.week_plan?.any {
@@ -191,14 +187,14 @@ class TodayCoachingTest {
         )
         rule.assertCountEventually(hasText(str(R.string.main_moved_to, planDateLabel(target))), 1)
         rule.onNodeWithText(str(R.string.log_undo)).performClick()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
     }
 
     @Test
     fun skipExercise_confirmsWithUndo() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         val first = EventDispatcher.model.value!!.next_session!!.items.first { it.exercise.isNotEmpty() && !it.done }
         rule.onAllNodesWithText(str(R.string.plan_skip_exercise))[0].performClick()
         rule.assertCountEventually(hasText(str(R.string.plan_skipped)), 1)
@@ -215,7 +211,7 @@ class TodayCoachingTest {
     fun skipExercise_undoMessageSitsAboveTheFloatingBar() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         val first = EventDispatcher.model.value!!.next_session!!.items.first { it.exercise.isNotEmpty() && !it.done }
         rule.onAllNodesWithText(str(R.string.plan_skip_exercise))[0].performClick()
         rule.assertCountEventually(hasText(str(R.string.plan_skipped_msg, first.exercise)), 1)
@@ -229,7 +225,7 @@ class TodayCoachingTest {
     fun logButton_isOnEveryDestination() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(7))))
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         rule.assertCountEventually(logFab, 1)
         for (tab in listOf(R.string.main_dest_history, R.string.main_dest_profile)) {
             rule.selectTab(str(tab))
@@ -245,7 +241,7 @@ class TodayCoachingTest {
             listOf(QaHarness.strengthProfile()) + listOf(6, 4, 2).map { QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(it)) },
         )
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         rule.scrollTodayToEnd()
         val list = rule.onAllNodes(hasScrollToIndexAction())[0]
         val lastBottom = list.fetchSemanticsNode().children.maxOf { it.boundsInRoot.bottom }
@@ -257,13 +253,12 @@ class TodayCoachingTest {
     fun heroAction_spansThePrescriptionCard() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
+        rule.assertCountEventually(todaysSession, 1)
         val first = EventDispatcher.model.value!!.next_session!!.items.first { it.exercise.isNotEmpty() && !it.done }
         val card = rule.onNode(hasTestTag("plan-item:${first.exercise}")).getBoundsInRoot()
         val action = rule.onNode(hasTestTag("plan-action-filled")).getBoundsInRoot()
-        val inset = app.milestone.Space.Card.dp
-        assertTrue("start inset ${action.left - card.left}", (action.left - card.left - inset).value in -1f..1f)
-        assertTrue("end inset ${card.right - action.right}", (card.right - action.right - inset).value in -1f..1f)
+        assertTrue("start inset ${action.left - card.left}", (action.left - card.left).value in -1f..1f)
+        assertTrue("end inset ${card.right - action.right}", (card.right - action.right).value in -1f..1f)
     }
 
     @Test

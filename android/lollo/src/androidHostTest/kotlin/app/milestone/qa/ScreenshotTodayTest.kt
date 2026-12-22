@@ -97,7 +97,7 @@ class ScreenshotTodayTest {
         fontScale?.let { RuntimeEnvironment.setFontScale(it) }
         seedStrengthWithHistory(ctx)
         rule.launchApp()
-        rule.waitForText(strPrefix(R.string.plan_face_per_side), substring = true)
+        rule.waitForNode(platesPerSide)
         val tag = if (fontScale != null) "fs130-" else ""
         rule.shot("today-plan-top-$tag${mode.suffix}")
         if (fontScale != null) return
@@ -253,7 +253,7 @@ class ScreenshotTodayTest {
             TestClock.offsetMillis += (pick.epoch_day - today) * 86_400_000L
             rule.launchApp()
         }
-        rule.waitForText(str(R.string.main_todays_session))
+        rule.waitForNode(todaysSession)
         rule.waitForNode(hasTestTag("plan-item:run"))
         rule.shot("today-run-top-${mode.suffix}")
     }
@@ -266,7 +266,7 @@ class ScreenshotTodayTest {
         useDarkMode(mode)
         QaHarness.seedLog(ctx, listOf(hypertrophyProfile()))
         rule.launchApp()
-        rule.waitForText(str(R.string.main_todays_session))
+        rule.waitForNode(todaysSession)
         rule.shot("today-hypertrophy-top-${mode.suffix}")
         val section = hasText(str(R.string.main_muscle_volume_title), substring = true) and hasClickAction()
         rule.scrollTodayTo(section)
@@ -307,7 +307,7 @@ class ScreenshotTodayTest {
         }
         rule.waitForNode(target)
         rule.onAllNodes(target)[0].performClick()
-        rule.waitForText(str(R.string.main_rest_day_next_overline))
+        rule.waitForNode(restDay)
         rule.shot("today-restday-${mode.suffix}")
     }
 

@@ -70,20 +70,21 @@ class CompletionScenarioTest {
 
     private fun logSetOf(k: Int, n: Int) = str(R.string.plan_log_set_n_of_n, k, n)
 
-    private fun setsDone(k: Int, n: Int) = plural(R.plurals.plan_sets_done_cd, n, k, n)
+    /** What the session's line speaks for the squat: "Back squat 1 of 3". */
+    private fun setsDone(k: Int, n: Int) = str(R.string.trace_exercise_cd, "Back squat", k, n)
 
     @Test
     fun freshPlan_heroShowsLogSetPerItem() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
         // 4 open items, each one tap from its first set; only the CURRENT item (the
-        // first) shows the filled "Log set 1 of 3", its slots and Skip exercise.
+        // first) shows the filled "Log set 1 of 3" and Skip exercise.
         // (Existence via count is viewport-independent.)
-        rule.onAllNodesWithText(str(R.string.main_todays_session)).assertCountEquals(1)
+        rule.onAllNodes(todaysSession).assertCountEquals(1)
         rule.onAllNodes(logActions(logSetOf(1, 3))).assertCountEquals(4)
         rule.onAllNodesWithText(logSetOf(1, 3)).assertCountEquals(1)
         rule.onAllNodesWithText(str(R.string.plan_skip_exercise)).assertCountEquals(1)
-        rule.onAllNodesWithContentDescription(setsDone(0, 3)).assertCountEquals(1)
+        rule.onAllNodesWithContentDescription(setsDone(0, 3), substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -101,7 +102,8 @@ class CompletionScenarioTest {
         rule.tapEditorPrimary()
         rule.assertCountEventually(hasText(setHeader(2, 3)), 1)
         rule.onNodeWithText(str(R.string.log_set_done)).performClick()
-        rule.assertCountEventually(hasContentDescription(setsDone(1, 3)), 1)
+        rule.closeFinish()
+        rule.assertCountEventually(hasContentDescription(setsDone(1, 3), substring = true), 1)
         rule.assertCountEventually(hasText(logSetOf(2, 3)), 1)
         // Only lifts exist, so History opens on the Lifts list.
         rule.selectTab(str(R.string.main_dest_history))
@@ -143,8 +145,8 @@ class CompletionScenarioTest {
         // Exactly one slot is filled (the squat's, by the working set); the warm-up
         // is below target so no second slot is filled anywhere, and it is listed
         // under the item marked as not counted.
-        rule.onAllNodesWithContentDescription(setsDone(1, 3)).assertCountEquals(1)
-        rule.onAllNodesWithContentDescription(setsDone(2, 3)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(setsDone(1, 3), substring = true).assertCountEquals(1)
+        rule.onAllNodesWithContentDescription(setsDone(2, 3), substring = true).assertCountEquals(0)
         rule.onAllNodesWithText(str(R.string.plan_set_not_counted), substring = true).assertCountEquals(1)
     }
 
@@ -177,14 +179,13 @@ class CompletionScenarioTest {
             listOf(QaHarness.strengthProfileLb(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(2))),
         )
         rule.launchApp()
-        val lbFigure = Regex("""(\d+(?:\.\d+)?) lb""")
-        val loads = rule.onAllNodes(hasAnyAncestor(hasTestTag("plan-item:Back Squat")) and hasText(" lb", substring = true))
+        val lbFigure = Regex("""(\d+(?:\.\d+)?)[ \u00A0]lb""")
+        val loads = rule.onAllNodes(hasAnyAncestor(hasTestTag("plan-item:Back Squat")) and hasText("lb", substring = true))
             .fetchSemanticsNodes()
             .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
             // "Last: …" echoes the logged history set (a kg log shown in lb), not a
-            // prescribed load, and "Per side: …" lists the plates for that load
-            // (a 2.5 lb plate is not a load), so neither is held to the grid.
-            .filterNot { it.startsWith("Last") || it.startsWith("Per side") }
+            // prescribed load, so it is not held to the grid.
+            .filterNot { it.startsWith("Last") }
             .flatMap { t -> lbFigure.findAll(t).map { it.groupValues[1].toDouble() }.toList() }
         assertTrue("the anchored squat shows a pound load: $loads", loads.isNotEmpty())
         assertTrue("every shown load is a whole 5 lb step: $loads", loads.all { it % 5.0 == 0.0 })

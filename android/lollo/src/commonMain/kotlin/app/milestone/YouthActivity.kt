@@ -46,6 +46,7 @@ import app.milestone.resources.activity_logged_this_week
 import app.milestone.resources.activity_minutes_hint
 import app.milestone.resources.activity_minutes_invalid
 import app.milestone.resources.activity_remove_cd
+import app.milestone.resources.activity_overline
 import app.milestone.resources.activity_removed
 import app.milestone.resources.activity_saved
 import app.milestone.resources.activity_strength_days
@@ -130,6 +131,20 @@ internal fun YouthActivityCard(view: YouthActivityView, onLog: () -> Unit, onEve
             { WeekActivityList(view.week_entries, onEvent) }
         },
     )
+}
+
+/** Under 18: the week's line over its activity card. Only what was done has a mark on it,
+ *  the logged activities too, so nothing reads as missed. */
+@Composable
+internal fun YouthWeek(view: YouthActivityView, scope: TodayScope) {
+    val other = remember(view.week_entries) {
+        view.week_entries.groupBy { localEpochDay(it.observed_at) }.mapValues { (_, day) -> day.sumOf { it.minutes }.roundOrZero().toInt() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+        SectionTitle(stringResource(Res.string.activity_overline))
+        scope.model.this_week?.let { WeekRidge(ridgeDays(it, week = emptyList(), scope.today, other)) }
+        YouthActivityCard(view, onLog = { scope.actions.onOpenSheet(LogMode.Activity) }, onEvent = scope.actions.onEvent)
+    }
 }
 
 /** This week's logged activities, newest last, each with Delete (Undo re-logs it). */

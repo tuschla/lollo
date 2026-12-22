@@ -84,7 +84,7 @@ mkdir -p "$OUT"/{seed,probe}
 reset_app() {
   local f="${1:-$OUT/seed/basic.ndjson}"
   [[ -n "${1:-}" ]] || seed_basic "$SEED_DAY" 2 >"$f" || return 1
-  fresh_app "$RUN_DAY" "$f" && wait_text pre "${STR[main_todays_session]}" 40
+  fresh_app "$RUN_DAY" "$f" && wait_text pre "${STR[main_plan_item_track]}" 40
 }
 ui_settled() { wait_for 10 app_up; settled dump_ui >/dev/null; }
 
@@ -412,7 +412,7 @@ sc_power() {
   expect $S "battery saver on" "settings low_power=$(sh_ settings get global low_power); $(grep -m2 -i 'saver' "$OUT/logs/power-state.txt" | tr -s ' ' | tr '\n' ';')" \
     test "$(sh_ settings get global low_power)" = 1
   stop_app; launch
-  expect $S "cold launch under battery saver renders Today" "Today hero within 30 s" wait_text pre "${STR[main_todays_session]}" 30
+  expect $S "cold launch under battery saver renders Today" "Today hero within 30 s" wait_text pre "${STR[main_plan_item_track]}" 30
   evidence power-01-today
   start_feeder power
   if start_run; then
@@ -560,7 +560,7 @@ sc_update() {
   pull_log "$OUT/logs/update-after.ndjson"; m1="$(md5sum <"$OUT/logs/update-after.ndjson" | cut -c1-12)"
   expect $S "event log byte-identical across the update" "md5 $m0 → $m1 ($(grep -c . "$OUT/logs/update-after.ndjson") lines)" test "$m0" = "$m1"
   launch
-  expect $S "app boots after the update" "Today rendered" wait_text pre "${STR[main_todays_session]}" 30
+  expect $S "app boots after the update" "Today rendered" wait_text pre "${STR[main_plan_item_track]}" 30
   u="$(plan_unit)"; evidence update-01-after
   expect $S "settings survive the update (distance unit km)" "plan distance unit '$u'" test "$u" = km
 
@@ -643,7 +643,7 @@ sc_backup() {
   expect $S "import restores exactly the exported events" "diff: $(diff "$OUT/logs/backup-device.canon" "$OUT/logs/backup-imported.canon" | head -3 | tr '\n' ' ')" \
     cmp -s "$OUT/logs/backup-device.canon" "$OUT/logs/backup-imported.canon"
   tap_nav "${STR[main_dest_today]}"
-  expect $S "imported data drives Today again" "Today's session rendered" wait_text pre "${STR[main_todays_session]}" 15
+  expect $S "imported data drives Today again" "Today's session rendered" wait_text pre "${STR[main_plan_item_track]}" 15
 }
 
 FIVE="$OUT/seed/five-year.ndjson"
@@ -676,7 +676,7 @@ boot_long() {
     if [[ $i -eq 1 ]]; then rm -f "$hs" "$hs.stop"; heap_sampler "$hs" & hp=$!; fi
     t0=$(date +%s%N)
     launch
-    if wait_text pre "${STR[main_todays_session]}" 90; then
+    if wait_text pre "${STR[today_week_of]%%\%*}" 90; then
       t1=$(date +%s%N)
       wait_for 5 _displayed; ms="$(displayed_ms)"
       all="$all ${ms:-?}"
@@ -745,7 +745,7 @@ backup_cycle() {
     eval 'app_up && [[ -z "$oom" && $l1 -ge $((l0 * 98 / 100)) ]]'
   app_up || launch
   expect $S "$1: after the import attempt the app boots onto the full log" "log lines $(log_lines) (before $l0)" \
-    eval 'wait_text pre "${STR[main_todays_session]}" 60 && [[ $(log_lines) -ge $((l0 * 98 / 100)) ]]'
+    eval 'wait_text pre "${STR[today_week_of]%%\%*}" 60 && [[ $(log_lines) -ge $((l0 * 98 / 100)) ]]'
   expect $S "$1: the import leaves no temp file" "$(sh_ ls -la "$APP_FILES" | grep import)" \
     eval '[[ "$(sh_ ls -la "$APP_FILES" | grep -c "$EVENT_LOG_FILE.import")" == 0 ]]'
 }

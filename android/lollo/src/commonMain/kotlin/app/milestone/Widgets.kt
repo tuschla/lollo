@@ -845,9 +845,10 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    minHeight: Dp = ActionMinHeight,
 ) {
     ActionButton(
-        label, onClick, modifier, true, description, ActionMinHeight,
+        label, onClick, modifier, true, description, minHeight,
         AccentTint, OnBgBody, Type.BodyBold,
     )
 }

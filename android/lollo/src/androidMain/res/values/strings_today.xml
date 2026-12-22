@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Two facts on one line: "4 exercises, 14 sets", "Back squat, estimated max", "Mon, Sep 21, not logged". -->
+    <string name="today_join">%1$s, %2$s</string>
+    <plurals name="today_exercises">
+        <item quantity="one">%1$d exercise</item>
+        <item quantity="other">%1$d exercises</item>
+    </plurals>
+    <plurals name="today_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
+    <!-- Under a weight: %1$d sets, %2$s = the reps of each ("3", "8–12"). -->
+    <plurals name="today_sets_of">
+        <item quantity="one">%1$d set of %2$s</item>
+        <item quantity="other">%1$d sets of %2$s</item>
+    </plurals>
+    <!-- The word beside a rep figure: "8–12 reps". -->
+    <string name="today_unit_reps">reps</string>
+    <!-- A bodyweight exercise's place among its variants, easiest first. -->
+    <string name="today_rung">Step %1$d of %2$d</string>
+    <!-- Under the route of the last run: %1$s = its distance with the unit. -->
+    <string name="today_last_run">Last run %1$s</string>
+    <!-- A row with sets logged: %1$d of %2$d sets, %3$s = "4×3 @ 82.5 kg". -->
+    <string name="today_row_started">%1$d of %2$d · %3$s</string>
+    <string name="today_strides">Strides</string>
+
+    <string name="today_rest_title">Rest day</string>
+    <!-- %1$s = the next session ("Heavy day"), %2$s = its day ("Wed, Oct 14"). -->
+    <string name="today_rest_next">Next: %1$s, %2$s</string>
+    <!-- %1$s = the session ("Heavy day done"). -->
+    <string name="today_done_title">%1$s done</string>
+
+    <!-- The week over its line: its place in the block. -->
+    <string name="today_week_of">Week %1$d of %2$d</string>
+    <string name="today_week_of_done">Week %1$d of %2$d done</string>
+    <string name="today_week_done">This week done</string>
+
+    <!-- The finish screen. -->
+    <string name="finish_new_best">New best</string>
+    <string name="finish_more_bests">More new bests</string>
+    <!-- %1$s = how much ("2.9 kg"), %2$s = the old best ("137.1 kg on Oct 2"). -->
+    <string name="finish_gain">%1$s over %2$s</string>
+    <!-- A harder variant: %1$s = the old one ("Knee push-up on Oct 2"). -->
+    <string name="finish_before">Before: %1$s</string>
+    <!-- %1$s = the old best, %2$s = its day. -->
+    <string name="finish_prior_on">%1$s on %2$s</string>
+    <!-- Under the figures. -->
+    <plurals name="finish_sets">
+        <item quantity="one">set</item>
+        <item quantity="other">sets</item>
+    </plurals>
+    <string name="finish_lifted">lifted</string>
+    <string name="finish_held">held</string>
+    <string name="finish_minutes">first to last set</string>
+    <string name="finish_review">Review sets</string>
+    <string name="finish_close">Done</string>
+    <!-- The newcomer's line for an open-ended effort: %3$d = 4. -->
+    <string name="plan_guide_spelled_open">%1$d sets of %2$s reps, stopping with %3$d or more reps left</string>
+</resources>

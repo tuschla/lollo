@@ -270,9 +270,9 @@ class FloatingNavBarTest {
     fun logFromHistory_theSetShowsInHistory_andTodayReturnsToItsTop() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        val todayTop = hasText(str(R.string.main_todays_session))
+        val todayTop = todaysSession
         rule.waitForNode(todayTop)
-        // The hero's overline lies inside the list's viewport: Today is at its top.
+        // The session's head lies inside the list's viewport: Today is at its top.
         fun atTop(): Boolean {
             val list = rule.onAllNodes(hasScrollToIndexAction())[0].fetchSemanticsNode().boundsInRoot
             return rule.onAllNodes(todayTop).fetchSemanticsNodes().any { it.boundsInRoot.top >= list.top - 1f && it.boundsInRoot.bottom <= list.bottom }
@@ -295,7 +295,7 @@ class FloatingNavBarTest {
         rule.tapEditorPrimary()
         rule.waitForState { EventDispatcher.model.value!!.lifts.any { it.exercise == exercise } }
         rule.onNode(hasText(str(R.string.log_set_done)) and hasClickAction()).scrollClearOfChrome().performClick()
-        rule.waitForIdle()
+        rule.closeFinish()
         assertEquals("the sheet closed", 0, rule.countOf(hasTestTag("editor-primary")))
         rule.onNode(hasText(str(R.string.main_dest_history)) and isSelected()).assertExists()
         rule.waitForNode(hasText(exercise, substring = true))

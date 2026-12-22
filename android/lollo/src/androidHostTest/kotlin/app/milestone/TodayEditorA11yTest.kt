@@ -25,7 +25,7 @@ import app.milestone.MilestoneTheme
 import app.milestone.ObservedAtRow
 import app.milestone.R
 import app.milestone.SessionPlanView
-import app.milestone.ThisWeekCard
+import app.milestone.WeekSection
 import app.milestone.WeightUnit
 import app.milestone.qa.str
 import org.junit.Assert.assertEquals
@@ -57,10 +57,11 @@ class TodayEditorA11yTest {
         }
         rule.setContent {
             MilestoneTheme {
-                ThisWeekCard(
+                WeekSection(
+                    trace = WeekTraceView(monday_epoch_day = monday, days = week.map { DayTraceView(epoch_day = it.epoch_day) }),
                     consistency = null, week = week, today = monday + 3, weightUnit = WeightUnit.Kg, program = null,
-                    footnote = null, painArea = null, onRemovePlan = {}, actions = null,
-                    heroDay = -1L, selectedDay = -1L, onSelectDay = {},
+                    painArea = null, onRemovePlan = {}, actions = null,
+                    heroDay = -1L, openDay = -1L, onOpenDay = {},
                 )
             }
         }
