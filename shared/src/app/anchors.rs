@@ -806,7 +806,7 @@ pub(super) fn build_run_week_km(
         if is_undated(r.observed_at) {
             continue;
         }
-        let day = local_day(facts.started[i], utc_offset_sec);
+        let day = facts.day(i, utc_offset_sec);
         if day >= week_start_epoch_day {
             continue;
         }
@@ -841,8 +841,7 @@ const WEEKLY_VOLUME_WINDOW_DAYS: i64 = 28;
 
 /// Run-history anchors for plan synthesis ([`crate::plan::RunAnchors`]), the run twin of
 /// [`build_plan_anchors`]. The "now" is the shell-supplied `today_epoch_day`,
-/// and runs are bucketed by the LOCAL day they STARTED (`RunFacts::started`
-/// shifted by `utc_offset_sec`), so a run started earlier today counts and a
+/// and runs are bucketed by the LOCAL day they STARTED ([`RunFacts::day`]), so a run started earlier today counts and a
 /// future-dated one never does. The longest run uses the RUN-SPIKE-001 window,
 /// then tapers over [`RUN_DETRAIN_TAPER_DAYS`] (DETRAIN-001); the weekly volume
 /// feeds the RUN-LONGRUN-001 share rule. The taper is a planning-capacity
@@ -856,12 +855,9 @@ pub(super) fn build_run_anchors(
     // wins when it was longer than every in-window run. An undated run
     // (`run_started_at` 0) has no day to age from.
     let longest = longest_credited(
-        facts
-            .started
-            .iter()
-            .zip(&facts.km)
-            .filter(|(s, _)| !is_undated(**s))
-            .map(|(&s, &km)| (local_day(s, utc_offset_sec), km)),
+        (0..facts.km.len())
+            .filter(|&i| !is_undated(facts.started[i]))
+            .map(|i| (facts.day(i, utc_offset_sec), facts.km[i])),
         today_epoch_day,
     );
     crate::plan::RunAnchors {
@@ -880,12 +876,11 @@ fn recent_weekly_km(facts: &RunFacts, day: i64, utc_offset_sec: i64) -> Option<f
     let mut total_km = 0.0;
     let mut first_run_day: Option<i64> = None;
     for &i in &facts.chrono {
-        let start = facts.started[i];
-        if is_undated(start) {
+        if is_undated(facts.started[i]) {
             continue;
         }
         let km = facts.km[i];
-        let d = local_day(start, utc_offset_sec);
+        let d = facts.day(i, utc_offset_sec);
         if d <= day && day.saturating_sub(d) < WEEKLY_VOLUME_WINDOW_DAYS {
             total_km += km;
             first_run_day = Some(first_run_day.map_or(d, |f| f.min(d)));
@@ -916,14 +911,12 @@ pub(super) fn build_run_break(
     day: i64,
     utc_offset_sec: i64,
 ) -> Option<crate::plan::RunBreak> {
-    let local_day = |t: i64| crate::day::local_day(t, utc_offset_sec);
-    let mut days: Vec<i64> = runs
-        .iter()
-        .zip(&facts.started)
-        .filter(|(r, _)| !is_undated(r.observed_at))
-        .map(|(_, &start)| local_day(start))
-        .filter(|d| *d <= day)
-        .collect();
+    let dated = || {
+        (0..runs.len())
+            .filter(|&i| !is_undated(runs[i].observed_at))
+            .map(|i| (facts.day(i, utc_offset_sec), facts.km[i]))
+    };
+    let mut days: Vec<i64> = dated().map(|(d, _)| d).filter(|d| *d <= day).collect();
     days.sort_unstable();
     days.dedup();
     let (last_run, back) = latest_break(&days, day)?;
@@ -939,15 +932,7 @@ pub(super) fn build_run_break(
     }
     // Longest run since the return, credited like `build_run_anchors`' longest
     // recent run.
-    let longest = longest_credited(
-        runs.iter()
-            .zip(&facts.started)
-            .zip(&facts.km)
-            .filter(|((r, _), _)| !is_undated(r.observed_at))
-            .map(|((_, &s), &km)| (local_day(s), km))
-            .filter(|&(d, _)| d >= back),
-        day,
-    );
+    let longest = longest_credited(dated().filter(|&(d, _)| d >= back), day);
     Some(crate::plan::RunBreak {
         weeks_off,
         last_run_epoch_day: last_run,

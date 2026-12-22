@@ -1292,3 +1292,33 @@ fn a_short_stop_swallowed_by_the_jitter_gate_is_not_moving_time() {
         "20 s + 20 s of running, not the 6 s stand: {moving_sec}"
     );
 }
+
+/// A Sunday 23:20–23:50 run recorded at UTC+1 stays in Sunday's week, on the
+/// progress chart and in the plan's record, once the clock reads UTC+2.
+#[test]
+fn a_stamped_run_keeps_its_week_across_a_clock_change() {
+    let mon = monday_of(20_400);
+    let (app, mut model) = planned_on(running_profile(), [], mon);
+    let end = local_at(mon + 6, 23, 50, HOUR);
+    for ev in [
+        set_today_off_ev(mon + 6, HOUR),
+        stamped(log_run_at(5.0, 30.0, 0.0, end), HOUR),
+    ] {
+        app.update(ev, &mut model).expect_only_render();
+    }
+    for offset in [HOUR, 2 * HOUR] {
+        app.update(set_today_off_ev(mon + 8, offset), &mut model)
+            .expect_only_render();
+        let vm = app.view(&model);
+        let week = vm
+            .run_progress
+            .expect("progress")
+            .weekly
+            .iter()
+            .find(|w| w.runs == 1)
+            .map(|w| w.week_start_epoch_day);
+        assert_eq!(week, Some(mon), "at offset {offset}");
+        let record = vm.consistency.expect("card").weeks[0].clone();
+        assert_eq!((record.week_monday_epoch_day, record.done), (mon, 1));
+    }
+}

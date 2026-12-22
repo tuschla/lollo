@@ -6,7 +6,7 @@ use crate::app::format::monday_of;
 use crate::app::model::{LoggedRun, LoggedSet, Model, profile_for_day};
 use crate::app::plan_views::Discipline;
 use crate::app::run_metrics::RunFacts;
-use crate::day::{DAY_SEC, is_undated, local_day};
+use crate::day::{DAY_SEC, is_undated};
 use crate::profile::{PlanProfile, Profile, WeekShape};
 use crate::running::GoalDistance;
 use std::borrow::Cow;
@@ -55,13 +55,13 @@ pub(super) fn attribute_session_days(sets: &[LoggedSet], offset: i64) -> Vec<Opt
 }
 
 /// Per-run session day, aligned to `runs` by index: the local day of the run's
-/// START, [`RunFacts::started`] (its first QC'd fix, else its stamp minus its
-/// duration), the one start every view and coaching bucket uses. `None` for an
+/// START, [`RunFacts::day`], the one day every view and coaching bucket uses.
+/// `None` for an
 /// undated legacy run ([`is_undated`]), which never counts.
 fn attribute_run_days(runs: &[LoggedRun], facts: &RunFacts, offset: i64) -> Vec<Option<i64>> {
     runs.iter()
-        .zip(&facts.started)
-        .map(|(r, &start)| (!is_undated(r.observed_at)).then(|| local_day(start, offset)))
+        .enumerate()
+        .map(|(i, r)| (!is_undated(r.observed_at)).then(|| facts.day(i, offset)))
         .collect()
 }
 
@@ -329,7 +329,7 @@ fn plan_week_records(
             let planned = crate::plan::planned_week(&pp, index, monday, start);
             let trained = |k: Discipline| {
                 days.by_discipline[k as usize]
-                    .range(monday..monday.saturating_add(7))
+                    .range(monday.max(start)..monday.saturating_add(7))
                     .count()
             };
             let done = WeekShape {
@@ -341,12 +341,12 @@ fn plan_week_records(
                 && (partial
                     || crate::plan::lighter_week(&pp, index, monday)
                     || enough_done(done.total(), planned.total()));
-            // Every Couch to 5K week needs its runs, the partial first one
-            // included (12-adherence.md:43).
+            // Every Couch to 5K week needs two of its three runs, the partial
+            // first one included (12-adherence.md:43).
             let c25k = (pp.withheld().is_none()
                 && pp.runs()
                 && day_profile.goal_distance == GoalDistance::C25k)
-                .then(|| enough_done(done.run_days, planned.run_days));
+                .then(|| enough_done(done.run_days, pp.shape().run_days));
             let r = PlanWeekRecord {
                 monday,
                 index,

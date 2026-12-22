@@ -79,10 +79,9 @@ pub(in crate::app) fn detect_mastery(
     let today = model.today_epoch_day;
     let dated = |t: i64| so_far.admits(t);
     let calis = model.profile().is_some_and(Profile::uses_calisthenics);
-    // A run's day is the local day it STARTED (`RunFacts::started`), the day
+    // A run's day is the local day it STARTED ([`RunFacts::day`]), the day
     // plan completion credits and its card names.
-    let run_day =
-        |i: usize| dated(model.runs[i].observed_at).then(|| local_day(facts.started[i], offset));
+    let run_day = |i: usize| dated(model.runs[i].observed_at).then(|| facts.day(i, offset));
     let latest = model
         .sets
         .iter()

@@ -57,7 +57,7 @@ fn load_figures(model: &Model, facts: &RunFacts) -> Option<LoadFigures> {
         // The run's load lands on the local day it STARTED, the day plan
         // completion credits and its card names.
         *daily
-            .entry(local_day(facts.started[i], model.today_utc_offset_sec))
+            .entry(facts.day(i, model.today_utc_offset_sec))
             .or_insert(0.0) += load::lucia_trimp(zone_minutes);
         counted += 1;
     }

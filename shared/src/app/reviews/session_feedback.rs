@@ -78,8 +78,7 @@ pub(in crate::app) fn latest_run_spike(model: &Model, facts: &RunFacts) -> Optio
         baseline_km: baseline,
         // The run's day is the local day it STARTED, the plan day its run is
         // credited to (and the day the freshness window counts from).
-        day: (!is_undated(r.observed_at))
-            .then(|| local_day(facts.started[idx], model.today_utc_offset_sec)),
+        day: (!is_undated(r.observed_at)).then(|| facts.day(idx, model.today_utc_offset_sec)),
     })
 }
 
@@ -136,8 +135,7 @@ pub(in crate::app) fn feedback_track_split(model: &Model, facts: &RunFacts) -> O
         pct: card.view.split.and(card.split_pct)?,
         // The day the run STARTED, the plan day completion credits it to: the
         // pacing cue attaches only to a split measured on the judged day.
-        day: (!is_undated(r.observed_at))
-            .then(|| local_day(facts.started[i], model.today_utc_offset_sec)),
+        day: (!is_undated(r.observed_at)).then(|| facts.day(i, model.today_utc_offset_sec)),
     })
 }
 

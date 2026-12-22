@@ -189,8 +189,8 @@ pub fn lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool
 
 /// The lift and run days laid out in plan week `week_index` (Monday
 /// `week_monday`) of the plan started on `plan_start`: the profile's week shape,
-/// except that a race week and a meet taper drop sessions and are counted as
-/// synthesized. Zero while the plan is withheld.
+/// except that the days before the plan's start hold nothing and that a race week
+/// and a meet taper drop sessions; those weeks are counted as synthesized. Zero while the plan is withheld.
 pub fn planned_week(
     pp: &PlanProfile,
     week_index: u32,
@@ -203,7 +203,8 @@ pub fn planned_week(
     let race_week = pp.runs()
         && run::race_days_out(pp.profile(), Some(week_monday)).is_some_and(|days| days < 7);
     let meet_taper = meet_taper_offset(pp, Some(week_monday), || (0..7).collect()).is_some();
-    if !race_week && !meet_taper {
+    let first_day = plan_start.saturating_sub(week_monday);
+    if !race_week && !meet_taper && first_day <= 0 {
         return pp.shape();
     }
     let anchors = Anchors {
@@ -214,6 +215,7 @@ pub fn planned_week(
     for s in synthesize(pp, &anchors, week_index)
         .iter()
         .flat_map(|p| &p.mesocycle.sessions)
+        .filter(|s| i64::from(s.day) >= first_day)
     {
         match s.session_type {
             SessionType::Lift(_) => shape.lift_days += 1,

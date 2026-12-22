@@ -1,6 +1,6 @@
 use crate::app::format::{
     fmt_frac_pct_range, fmt_km_or_mi, fmt_u8_range, fmt_whole_km_or_mi, is_ratio_base_km,
-    local_week, week_monday,
+    week_monday, week_of,
 };
 use crate::app::guidance::push_guidance;
 use crate::app::lift_audit::set_intensity_pct;
@@ -21,9 +21,9 @@ struct DatedRun {
     /// Index into `model.runs`.
     idx: usize,
     observed_at: i64,
-    /// When the run started ([`run_started_at`]): the local day/week it counts
-    /// in, the day its card names and plan completion credits.
-    started_at: i64,
+    /// The local day the run started ([`RunFacts::day`]): it counts in that
+    /// day's week, the day its card names and plan completion credits.
+    day: i64,
     km: f64,
     minutes: f64,
     /// 3-zone classification of the average %HRmax; `None` without HR.
@@ -37,7 +37,7 @@ struct DatedRun {
 /// ([`RunFacts::chrono`]): the report's float sums are rounded for display, so
 /// summing in storage order would let an Undo or amend (the row moves to the
 /// tail) change a shown figure. QC-filtered for GPS tracks. A run counts in the
-/// local week it STARTED (`started_at`), like plan completion and the progress
+/// local week it STARTED (`day`), like plan completion and the progress
 /// chart, so a Sunday 23:40 run ending after midnight is never this week in one
 /// view and last week in another.
 fn dated_runs(model: &Model, facts: &RunFacts) -> Vec<DatedRun> {
@@ -50,7 +50,7 @@ fn dated_runs(model: &Model, facts: &RunFacts) -> Vec<DatedRun> {
         .map(|(r, i)| DatedRun {
             idx: i,
             observed_at: r.observed_at,
-            started_at: facts.started[i],
+            day: facts.day(i, model.today_utc_offset_sec),
             km: facts.km[i],
             minutes: facts.minutes[i],
             zone: (r.hr_pct_max > 0.0).then(|| running::classify_three_zone(r.hr_pct_max)),
@@ -71,7 +71,6 @@ fn dated_runs(model: &Model, facts: &RunFacts) -> Vec<DatedRun> {
 fn is_hard_logged_run(
     r: &DatedRun,
     workout_type: Option<&WorkoutType>,
-    offset: i64,
     planned_quality_days: &[i64],
     threshold_slow_pace_sec_per_km: Option<f64>,
 ) -> bool {
@@ -81,19 +80,15 @@ fn is_hard_logged_run(
     if workout_type.is_some_and(|t| running::tagged_hard_kind(*t) == running::HardRunKind::None) {
         return false;
     }
-    if planned_quality_days.contains(&local_day(r.started_at, offset)) {
+    if planned_quality_days.contains(&r.day) {
         return true;
     }
     threshold_slow_pace_sec_per_km
         .is_some_and(|slow| r.km > 0.0 && r.minutes > 0.0 && r.minutes * 60.0 / r.km <= slow)
 }
 
-fn week_km(runs: &[DatedRun], offset: i64, w: i64) -> f64 {
-    sum0(
-        runs.iter()
-            .filter(|r| local_week(r.started_at, offset) == w)
-            .map(|r| r.km),
-    )
+fn week_km(runs: &[DatedRun], w: i64) -> f64 {
+    sum0(runs.iter().filter(|r| week_of(r.day) == w).map(|r| r.km))
 }
 
 /// The most recent logged week's runs and the figures the weekly-report rows
@@ -126,16 +121,13 @@ impl WeekRuns {
         // Anchor "this week" on the most recent NON-future logged week, so a
         // mis-imported 2030 run can't hijack the weekly guidance until it's deleted.
         let runs = dated_runs(model, &cx.runs);
-        let cur_week = runs
-            .iter()
-            .map(|r| local_week(r.started_at, offset))
-            .max()?;
-        let weekly_km = week_km(&runs, offset, cur_week);
-        let prev_km = week_km(&runs, offset, cur_week - 1);
-        let baseline2_km = week_km(&runs, offset, cur_week - 2);
+        let cur_week = runs.iter().map(|r| week_of(r.day)).max()?;
+        let weekly_km = week_km(&runs, cur_week);
+        let prev_km = week_km(&runs, cur_week - 1);
+        let baseline2_km = week_km(&runs, cur_week - 2);
         let long_run_km = runs
             .iter()
-            .filter(|r| local_week(r.started_at, offset) == cur_week)
+            .filter(|r| week_of(r.day) == cur_week)
             .map(|r| r.km)
             .fold(0.0_f64, f64::max);
 
@@ -158,12 +150,11 @@ impl WeekRuns {
             .map(|(_, slow)| slow);
         let hard_runs: Vec<i64> = runs
             .iter()
-            .filter(|r| local_week(r.started_at, offset) == cur_week)
+            .filter(|r| week_of(r.day) == cur_week)
             .filter(|r| {
                 is_hard_logged_run(
                     r,
                     model.runs[r.idx].meta.workout_type.as_ref(),
-                    offset,
                     &planned_quality_days,
                     threshold_slow_pace,
                 )
@@ -203,7 +194,7 @@ impl WeekRuns {
     fn current(&self) -> impl Iterator<Item = &DatedRun> {
         self.runs
             .iter()
-            .filter(move |r| local_week(r.started_at, self.offset) == self.cur_week)
+            .filter(move |r| week_of(r.day) == self.cur_week)
     }
 
     /// The week-over-week ramp baseline and its label suffix, `None` without a
@@ -327,7 +318,7 @@ fn push_two_week_ramp_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
     }
     let weekly_km = week.weekly_km;
     let ramp_baseline = if week.prev_was_recovery {
-        week_km(&week.runs, week.offset, week.cur_week - 3)
+        week_km(&week.runs, week.cur_week - 3)
     } else {
         week.baseline2_km
     };

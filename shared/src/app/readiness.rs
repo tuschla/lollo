@@ -58,7 +58,7 @@ pub(super) fn is_expirable_perf_signal(input: &ReadinessInput) -> bool {
 
 /// feedback-040 provisional framing: present until ~14 distinct dated days of
 /// logged data (readiness, sets, runs) exist. A run counts on the local day it
-/// STARTED (`RunFacts::started`), the day it is credited everywhere else.
+/// STARTED ([`RunFacts::day`]), the day it is credited everywhere else.
 pub(super) fn build_provisional(model: &Model, facts: &RunFacts) -> Option<AdjustmentView> {
     use std::collections::BTreeSet;
     let offset = model.today_utc_offset_sec;
@@ -73,9 +73,9 @@ pub(super) fn build_provisional(model: &Model, facts: &RunFacts) -> Option<Adjus
             model
                 .runs
                 .iter()
-                .zip(&facts.started)
-                .filter(|(r, _)| !is_undated(r.observed_at))
-                .map(|(_, &start)| local_day(start, offset)),
+                .enumerate()
+                .filter(|(_, r)| !is_undated(r.observed_at))
+                .map(|(i, _)| facts.day(i, offset)),
         )
         .collect();
     // Count check-in days only within the derivation's reach of the NEWEST

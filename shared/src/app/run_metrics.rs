@@ -3,7 +3,7 @@
 //! baseline, the run content key and the memoized QC'd-track record.
 
 use crate::app::model::LoggedRun;
-use crate::day::{DAY_SEC, is_undated};
+use crate::day::{DAY_SEC, is_undated, local_day};
 use crate::gps::{self, GpsPoint};
 use crate::memo::{MemoId, fingerprint, memoized};
 use crate::running;
@@ -38,6 +38,8 @@ pub(super) struct RunFacts {
     /// progress chart, the weekly report, the run anchors, the training-load
     /// chain, the feedback and mastery day), the day its card names.
     pub(super) started: Vec<i64>,
+    /// The UTC offset each run was recorded at, when it stored one.
+    offsets: Vec<Option<i64>>,
     /// Run indices in chronological order (`observed_at`, then `entry_id`,
     /// the `runs` order). Float sums walk this order, never storage order:
     /// an Undo or amend moves a row to the tail, and a rounded total must not
@@ -76,8 +78,16 @@ impl RunFacts {
             km,
             minutes,
             started,
+            offsets: runs.iter().map(|r| r.meta.utc_offset_sec).collect(),
             chrono,
         }
+    }
+
+    /// The local day run `i` started on, on the clock it was recorded with, so a
+    /// later clock change or trip never moves it to another day. A run without
+    /// a stored offset reads `today_offset`, the clock's current one.
+    pub(super) fn day(&self, i: usize, today_offset: i64) -> i64 {
+        local_day(self.started[i], self.offsets[i].unwrap_or(today_offset))
     }
 }
 

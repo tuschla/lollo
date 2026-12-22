@@ -631,7 +631,9 @@ pub struct YouthActivityView {
 /// Planned vs done for the active plan (ADH-SELFMON-001).
 #[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
 pub struct ConsistencyView {
-    /// Sessions done (or done lighter) so far in the current plan week.
+    /// Sessions done so far in the current plan week, counted as `weeks` will
+    /// count them: a past day with work of a planned kind, and today's session
+    /// once it is done.
     pub this_week_done: u8,
     /// Sessions the current plan week schedules (from the plan start on).
     pub this_week_planned: u8,

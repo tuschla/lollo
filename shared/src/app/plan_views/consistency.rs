@@ -58,7 +58,7 @@ pub(in crate::app) fn build_consistency(
         .filter(|s| s.session_type != SessionType::Rest && s.epoch_day >= start)
         .collect();
     let this_week_planned = planned_rows.len();
-    let this_week_done = planned_rows.iter().filter(|s| s.status.is_done()).count();
+    let this_week_done = sessions_done(days, &planned_rows, monday_of(today).max(start), today);
     let recent = &records[records.len().saturating_sub(RECENT_WEEKS)..];
     let (done_sum, planned_sum) = recent
         .iter()
@@ -114,6 +114,30 @@ pub(in crate::app) fn build_consistency(
         repeating_week,
         notes,
     })
+}
+
+/// The planned sessions of the week done so far, counted as its record will
+/// count them once it is over ([`PlanWeekRecord::done`]): a day before today
+/// with work of a planned kind is one session of that kind, so the figure does
+/// not change when Monday comes. Today's session counts once it is done.
+fn sessions_done(days: &LoggedDays, planned: &[&SessionPlanView], from: i64, today: i64) -> usize {
+    [Discipline::Sets, Discipline::Run]
+        .into_iter()
+        .map(|kind| {
+            let logged = &days.by_discipline[kind as usize];
+            let rows = || {
+                planned
+                    .iter()
+                    .filter(|s| discipline(s.session_type) == Some(kind))
+            };
+            let before = logged.iter().filter(|d| (from..today).contains(*d)).count();
+            let today_done = logged.contains(&today)
+                && rows().any(|s| {
+                    s.status.is_done() && s.credited_from_epoch_day.unwrap_or(s.epoch_day) == today
+                });
+            (before + usize::from(today_done)).min(rows().count())
+        })
+        .sum()
 }
 
 /// What last week `r` leaves to repeat, `None` when the plan moved on. A lifter

@@ -4967,7 +4967,11 @@ data class HoldResolutionView(
 /** Planned vs done for the active plan (ADH-SELFMON-001). */
 @Serializable
 data class ConsistencyView(
-    /** Sessions done (or done lighter) so far in the current plan week. */
+    /**
+     * Sessions done so far in the current plan week, counted as `weeks` will
+     * count them: a past day with work of a planned kind, and today's session
+     * once it is done.
+     */
     val this_week_done: Int = 0,
     /** Sessions the current plan week schedules (from the plan start on). */
     val this_week_planned: Int = 0,

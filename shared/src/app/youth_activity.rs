@@ -56,11 +56,11 @@ pub(super) fn build_youth_activity(cx: &ViewCtx) -> Option<YouthActivityView> {
     let monday = monday_of(today);
     let so_far = model.up_to_today();
     // The local day of a dated entry inside this week up to today, as an index 0..7.
-    let week_day = |observed_at: i64| {
-        if !so_far.admits(observed_at) {
+    let week_day = |at: i64, day: i64| {
+        if !so_far.admits(at) {
             return None;
         }
-        let d = local_day(observed_at, offset).saturating_sub(monday);
+        let d = day.saturating_sub(monday);
         (0..7).contains(&d).then_some(d as usize)
     };
     let mut vigorous = [false; 7];
@@ -71,7 +71,7 @@ pub(super) fn build_youth_activity(cx: &ViewCtx) -> Option<YouthActivityView> {
     // counts on the day it started; `started` is 0 (undated) for an undated run.
     for &i in &cx.runs.chrono {
         let (r, min) = (&model.runs[i], cx.runs.minutes[i]);
-        let Some(d) = week_day(cx.runs.started[i]) else {
+        let Some(d) = week_day(cx.runs.started[i], cx.runs.day(i, offset)) else {
             continue;
         };
         if min.is_finite() && min > 0.0 {
@@ -86,7 +86,7 @@ pub(super) fn build_youth_activity(cx: &ViewCtx) -> Option<YouthActivityView> {
     let mut first_last: [Option<(i64, i64)>; 7] = [None; 7];
     let mut set_count = [0u32; 7];
     for s in &model.sets {
-        let Some(d) = week_day(s.observed_at) else {
+        let Some(d) = week_day(s.observed_at, local_day(s.observed_at, offset)) else {
             continue;
         };
         strengthening[d] = true;
@@ -107,7 +107,7 @@ pub(super) fn build_youth_activity(cx: &ViewCtx) -> Option<YouthActivityView> {
 
     let mut week_entries: Vec<&LoggedActivity> = Vec::new();
     for a in &model.activities {
-        let Some(d) = week_day(a.observed_at) else {
+        let Some(d) = week_day(a.observed_at, local_day(a.observed_at, offset)) else {
             continue;
         };
         vigorous[d] |= a.vigorous;

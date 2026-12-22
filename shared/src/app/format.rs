@@ -1,7 +1,6 @@
 //! Display formatting helpers: weight units, local-day/week bucketing,
 //! weekday names, session/goal titles.
 
-use crate::day::local_day;
 use crate::plates::LB_PER_KG;
 use crate::profile::DistanceUnit;
 use crate::running::{self, GoalDistance};
@@ -76,15 +75,13 @@ pub(super) fn monday_of(day: i64) -> i64 {
     day.saturating_sub(mon0_weekday(day))
 }
 
-/// Monday-anchored LOCAL week index for a UTC `observed_at`: the user's real
-/// Monday–Sunday week, the one the plan strip is dated against
-/// ([`local_day`] + [`mon0_weekday`]).
-pub(super) fn local_week(observed_at: i64, offset: i64) -> i64 {
-    let d = local_day(observed_at, offset);
+/// Monday-anchored week index of local epoch-day `d`: the user's real
+/// Monday–Sunday week, the one the plan strip is dated against.
+pub(super) fn week_of(d: i64) -> i64 {
     (d - mon0_weekday(d)).div_euclid(7)
 }
 
-/// The Monday epoch-day of local week `w`, the inverse of [`local_week`].
+/// The Monday epoch-day of local week `w`, the inverse of [`week_of`].
 pub(super) fn week_monday(w: i64) -> i64 {
     w.saturating_mul(7).saturating_add(4)
 }

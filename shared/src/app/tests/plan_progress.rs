@@ -724,3 +724,61 @@ fn a_moved_monday_session_does_not_open_sunday() {
     let targets = day_row(&app, &model, second).move_targets;
     assert!(!targets.contains(&(POS_MON + 6)), "{targets:?}");
 }
+
+/// The card counts a week the same way on its last day and after it: here one
+/// curl set on each of three training days, or a plan started mid-week.
+#[test]
+fn a_finished_week_keeps_the_count_it_ended_on() {
+    for start in [POS_MON, POS_MON + 2] {
+        let (app, mut model) = planned_on(strength_profile(), [], start);
+        let days: Vec<i64> = app
+            .view(&model)
+            .week_plan
+            .iter()
+            .filter(|s| s.session_type != SessionType::Rest && s.epoch_day >= start)
+            .map(|s| s.epoch_day)
+            .collect();
+        for &d in &days {
+            set_today(&app, &mut model, d);
+            send(
+                &app,
+                &mut model,
+                log_set("Biceps Curl", 10.0, 10, 7.0, local_at(d, 18, 0, 0)),
+            );
+        }
+        let card = |model: &Model| app.view(model).consistency.expect("card");
+        set_today(&app, &mut model, POS_MON + 6);
+        let sunday = card(&model);
+        set_today(&app, &mut model, POS_MON + 7);
+        let monday = card(&model);
+        let last = monday.weeks.last().expect("a finished week");
+        assert_eq!(
+            (sunday.this_week_done, sunday.this_week_planned),
+            (last.done, last.planned),
+            "started on {start}"
+        );
+        assert_eq!(usize::from(last.done), days.len());
+    }
+}
+
+/// A session under way is not counted before it is finished.
+#[test]
+fn todays_session_counts_once_it_is_done() {
+    let (app, mut model) = planned_on(strength_profile(), [], POS_MON);
+    let first = &day_row(&app, &model, POS_MON).items[0];
+    let set = log_set(&first.exercise, 60.0, 5, 7.0, local_at(POS_MON, 18, 0, 0));
+    send(&app, &mut model, set);
+    let c = app.view(&model).consistency.expect("card");
+    assert_eq!(c.this_week_done, 0);
+}
+
+/// One run after a Sunday start is one of the three week 1 asks for.
+#[test]
+fn one_run_after_a_sunday_start_does_not_finish_couch_to_5k_week_one() {
+    let sunday = POS_MON + 6;
+    let (app, mut model) = planned_on(c25k_profile(), [], sunday);
+    let first = runs(&app, &model)[0].clone();
+    run_on(&app, &mut model, sunday);
+    set_today(&app, &mut model, sunday + 1);
+    assert_eq!(runs(&app, &model), vec![first; 3]);
+}

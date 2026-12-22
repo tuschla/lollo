@@ -8,7 +8,7 @@ use crate::app::run_metrics::{QcTrack, RunFacts};
 use crate::app::view_types::{
     BestEffortView, EvidenceTagView, RunProgressView, RunResultView, RunWeekView,
 };
-use crate::day::{is_undated, local_day};
+use crate::day::is_undated;
 use crate::evidence::claims;
 use crate::memo::{MemoId, memoized};
 use crate::running::GoalDistance;
@@ -153,7 +153,7 @@ pub(in crate::app) fn build_run_progress(
         .iter()
         .map(|&i| (i, &model.runs[i]))
         .filter(|(_, r)| !is_undated(r.observed_at))
-        .map(|(i, r)| (i, r, local_day(facts.started[i], offset)))
+        .map(|(i, r)| (i, r, facts.day(i, offset)))
         .collect();
     let today = model
         .today_epoch_day

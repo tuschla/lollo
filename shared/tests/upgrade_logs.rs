@@ -217,6 +217,13 @@ fn diffs(path: &str, expected: &Value, got: &Value, out: &mut Vec<String>) {
         // figure, and a %1RM item's effort target comes from its plate-floored
         // load, so it can be up to one RPE lower.
         (Value::Number(_), Value::Number(_)) if path == ".run_progress.planned_weekly_km" => {}
+        // The week a plan started in counts its sessions from the start day on, as
+        // This week did while it ran; it counted a whole week's.
+        (Value::Number(a), Value::Number(b))
+            if matches!(
+                path,
+                ".consistency.weeks[0].done" | ".consistency.weeks[0].planned"
+            ) && b.as_u64() < a.as_u64() => {}
         // A row an old build logged without an id showed id 0; it now carries
         // the id its date gives (`event::entry::row_id`), which the shell edits by.
         (Value::Number(a), Value::Number(b))
