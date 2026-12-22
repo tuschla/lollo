@@ -6,7 +6,6 @@ import app.milestone.resources.track_step_cooldown
 import app.milestone.resources.track_step_left
 import app.milestone.resources.track_step_line
 import app.milestone.resources.track_step_main
-import app.milestone.resources.track_step_metres
 import app.milestone.resources.track_step_open
 import app.milestone.resources.track_step_recovery
 import app.milestone.resources.track_step_rep
@@ -46,11 +45,11 @@ internal data class RunStep(
 /**
  * The ordered steps for [s]. Run/walk bouts win over [RunStructureView.reps] when
  * both are present (a run/walk session carries its bouts in both forms). A session
- * with no reps and no bouts gets one OPEN [RunStepKind.Main] step, the continuous
- * run between the warm-up and the cool-down/strides. Empty when nothing structured
- * remains (e.g. an all-zero structure).
+ * with no reps and no bouts gets one [RunStepKind.Main] step, the continuous run
+ * between the warm-up and the cool-down/strides: [mainKm] long, or OPEN when the plan
+ * gives no distance. Empty when nothing structured remains (e.g. an all-zero structure).
  */
-internal fun buildRunSteps(s: RunStructureView): List<RunStep> {
+internal fun buildRunSteps(s: RunStructureView, mainKm: Double? = null): List<RunStep> {
     val out = ArrayList<RunStep>()
     if (s.warmup_min > 0) out += RunStep(RunStepKind.WarmUp, durationSec = s.warmup_min * 60)
     val bouts = s.run_walk.filter { it.run_sec > 0 || it.walk_sec > 0 }
@@ -75,7 +74,7 @@ internal fun buildRunSteps(s: RunStructureView): List<RunStep> {
             }
         }
     } else if (s.warmup_min > 0 || s.cooldown_min > 0 || s.strides_reps > 0) {
-        out += RunStep(RunStepKind.Main)
+        out += RunStep(RunStepKind.Main, distanceM = ((mainKm ?: 0.0) * 1000.0).roundOrZero().toInt())
     }
     if (s.cooldown_min > 0) out += RunStep(RunStepKind.CoolDown, durationSec = s.cooldown_min * 60)
     if (s.strides_reps > 0 && s.strides_sec > 0) {
@@ -88,6 +87,11 @@ internal fun buildRunSteps(s: RunStructureView): List<RunStep> {
     }
     return out
 }
+
+/** The steps a tracker following [item] walks; empty for a run without structure. The
+ *  core states [PrescriptionView.run_head_km] without the warm-up and the cool-down. */
+internal fun planSteps(item: PrescriptionView): List<RunStep> =
+    item.run_structure?.let { buildRunSteps(it, item.run_head_km) }.orEmpty()
 
 /** A snapshot of the guide: the current step (null once every step is done), its
  *  0-based [index] of [total], what is left of it, and the step after it. */
@@ -103,8 +107,11 @@ internal data class StepProgress(
 ) {
     val finished: Boolean get() = step == null
 
+    /** The current step counts down its time or its distance. */
+    val counting: Boolean get() = remainingSec != null || remainingM != null
+
     /** The current step has no length: it ends when the runner skips it. */
-    val open: Boolean get() = step != null && remainingSec == null && remainingM == null
+    val open: Boolean get() = step != null && !counting
 }
 
 /**
@@ -207,20 +214,30 @@ internal fun runStepTitle(res: PlatformResources, step: RunStep): String = when 
     RunStepKind.Walk -> res.getString(Res.string.track_step_walk, step.number, step.count)
 }
 
+/** What is left of a counting step as a figure and its unit ("2:41" and none, "320"
+ *  and "m"); null for an open or a finished one. The main run counts in the run's own
+ *  [unit]; a rep stays in the metres the plan gives it in. */
+internal fun runStepFigure(p: StepProgress, unit: DistanceUnit): Pair<String, String?>? = when {
+    p.step == null -> null
+    p.remainingSec != null -> formatElapsed(p.remainingSec.toLong()) to null
+    p.remainingM == null -> null
+    p.step.kind == RunStepKind.Main -> distanceFigure(p.remainingM / 1000.0, unit) to unit.distanceLabel
+    else -> "${p.remainingM}" to "m"
+}
+
 /** What is left of the current step: "2:41 left", "320 m left", or the open-step
  *  hint. Empty once finished. */
-internal fun runStepRemaining(res: PlatformResources, p: StepProgress): String = when {
-    p.step == null -> ""
-    p.remainingSec != null -> res.getString(Res.string.track_step_left, formatElapsed(p.remainingSec.toLong()))
-    p.remainingM != null -> res.getString(Res.string.track_step_left, res.getString(Res.string.track_step_metres, p.remainingM))
-    else -> res.getString(Res.string.track_step_open)
+internal fun runStepRemaining(res: PlatformResources, p: StepProgress, unit: DistanceUnit): String {
+    if (p.step == null) return ""
+    val (figure, label) = runStepFigure(p, unit) ?: return res.getString(Res.string.track_step_open)
+    return res.getString(Res.string.track_step_left, if (label == null) figure else "$figure $label")
 }
 
 /** The one-line guide shown in the notification and read by TalkBack:
  *  "Rep 2 of 6 · 320 m left", or the all-done line. */
-internal fun runStepLine(res: PlatformResources, p: StepProgress): String =
+internal fun runStepLine(res: PlatformResources, p: StepProgress, unit: DistanceUnit): String =
     if (p.step == null) {
         res.getString(Res.string.track_step_all_done)
     } else {
-        res.getString(Res.string.track_step_line, runStepTitle(res, p.step), runStepRemaining(res, p))
+        res.getString(Res.string.track_step_line, runStepTitle(res, p.step), runStepRemaining(res, p, unit))
     }

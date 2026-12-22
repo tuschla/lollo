@@ -152,6 +152,17 @@ class RunStepMachineTest {
     }
 
     @Test
+    fun aPlannedDistanceBoundsTheMainRun_thenTheStridesFollow() {
+        val item = PrescriptionView(run_head_km = 5.0, run_structure = RunStructureView(strides_reps = 2, strides_sec = 20))
+        val m = RunStepMachine(planSteps(item), 0L, 0.0)
+        assertFalse(m.advance(400_000L, 1_100.0, paused = false))
+        assertEquals("3.90" to "km", runStepFigure(m.progress(), DistanceUnit.Km))
+        assertEquals("2.42" to "mi", runStepFigure(m.progress(), DistanceUnit.Mi))
+        assertTrue(m.advance(1_700_000L, 5_004.0, paused = false))
+        assertEquals(RunStepKind.Stride, m.progress().step?.kind)
+    }
+
+    @Test
     fun skipOnTheLastStepFinishes_andAnAllZeroStructureHasNoSteps() {
         val m = machine(RunStructureView(reps = 1, rep_sec = 60))
         assertTrue(m.skip(1_000L, 0.0, paused = false))

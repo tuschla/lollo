@@ -59,11 +59,15 @@ import org.jetbrains.compose.resources.stringResource
  * undated row. User data and a clock reading only: no coaching judgment.
  */
 @Composable
-internal fun runTitle(r: RunResultView): String {
-    r.workout_type?.let { return stringResource(it.labels.title) }
-    if (r.started_at <= 0L) return stringResource(Res.string.main_run)
+internal fun runTitle(r: RunResultView): String = runTitle(r.workout_type, r.started_at)
+
+/** [runTitle] of a run of type [type] that started at [startedAt] (unix seconds, 0 undated). */
+@Composable
+internal fun runTitle(type: WorkoutType?, startedAt: Long): String {
+    type?.let { return stringResource(it.labels.title) }
+    if (startedAt <= 0L) return stringResource(Res.string.main_run)
     val weekday = weekdayName(
-        Instant.fromEpochSeconds(r.started_at).toLocalDateTime(TimeZone.currentSystemDefault()).dayOfWeek,
+        Instant.fromEpochSeconds(startedAt).toLocalDateTime(TimeZone.currentSystemDefault()).dayOfWeek,
         WeekdayWidth.Full,
         currentAppLocale(),
     )

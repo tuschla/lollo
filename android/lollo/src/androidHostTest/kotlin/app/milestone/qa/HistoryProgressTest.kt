@@ -109,7 +109,7 @@ class HistoryProgressTest {
         rule.scrollToText(title)
         rule.onNodeWithText(title).scrollClearOfChrome().performClick()
         rule.waitForIdle()
-        // Unrated: YOUR LOG offers "Rate this run"; no rating grid lives open on the sheet.
+        // Unrated: Your log offers "Rate this run"; no rating grid lives open on the sheet.
         rule.onAllNodesWithTag("effort-scale").assertCountEquals(0)
         rule.onNodeWithTag("run-log-effort").performScrollTo().assert(hasText(str(R.string.run_rate_title), substring = true))
         rule.onNodeWithTag("run-log-effort").performClick()

@@ -7,51 +7,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.history_findings_subject
 import app.milestone.resources.main_chip_baseline
 import app.milestone.resources.main_chip_safety
 import app.milestone.resources.main_chip_spike
-import app.milestone.resources.main_splits
-import app.milestone.resources.run_split_cd
-import app.milestone.resources.run_split_cd_fastest
-import app.milestone.resources.run_split_cd_partial
-import app.milestone.resources.run_split_cd_slowest
-import app.milestone.resources.run_split_even
-import app.milestone.resources.run_split_faster
-import app.milestone.resources.run_split_fastest
-import app.milestone.resources.run_split_slower
-import app.milestone.resources.run_split_slowest
-import app.milestone.resources.run_splits_show_all
-import app.milestone.resources.track_cd_pace_km
-import app.milestone.resources.track_cd_pace_mi
-import kotlin.math.abs
 import org.jetbrains.compose.resources.stringResource
 
 
@@ -99,7 +73,7 @@ internal fun RunCard(r: RunResultView, nowMillis: Long, selected: Boolean = fals
         RunEffortLine(r)
         // No "?" here: the card's one disclosure is its findings "?" (the detail
         // sheet explains HR zones).
-        RunHrRow(r, explain = false)
+        RunHrRow(r, detail = false)
         RunFindings(r, face = true)
         // The run's single most significant record ("Fastest 10K"): the core orders
         // the labels by distance.
@@ -109,24 +83,26 @@ internal fun RunCard(r: RunResultView, nowMillis: Long, selected: Boolean = fals
 
 /**
  * The run's HR readout: the core's label ("HR 82% · Z2", never invented) and the
- * [HrZoneBar], identical on the History card and the run detail; [explain] adds the
- * HR-zones "?" (the detail sheet). Nothing when no HR was measured, never a dead
- * "HR -" row.
+ * [HrZoneBar]. [detail]: on the run detail, which adds the HR-zones "?" and names the
+ * zone alone when the average bpm stands among its figures. Nothing when no HR was
+ * measured, never a dead "HR -" row.
  */
 @Composable
-internal fun RunHrRow(r: RunResultView, explain: Boolean) {
+internal fun RunHrRow(r: RunResultView, detail: Boolean) {
     if (r.hr_label.isBlank()) return
+    val bpmShown = detail && r.avg_hr_bpm != null
+    if (bpmShown && r.zone == null) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
         Text(
-            r.hr_label,
+            if (bpmShown) r.zone?.wire.orEmpty() else r.hr_label,
             color = if (r.zone != null) OnBgMuted else OnBgFaint,
             style = Type.Caption.merge(TabularFigures),
         )
         HrZoneBar(r.zone, Modifier.weight(1f))
-        if (explain) GlossaryInfo("hrzones")
+        if (detail) GlossaryInfo("hrzones")
     }
 }
 
@@ -156,7 +132,7 @@ internal fun HrZoneBar(zone: ThreeZone?, modifier: Modifier = Modifier) {
  * praising notes (an even split, a first-run baseline, the interval descriptor)
  * live in the detail sheet, which shows every finding, so the detail never shows
  * less than the face. SAFETY chip visibility is a hard rule on both. [showSplit]
- * false leaves the split verdict to the detail sheet's SPLITS section
+ * false leaves the split verdict to the detail sheet's pace section
  * ([RunSplitsSection]). The user's own run-type tag is the run's TITLE
  * ([runTitle]), not a chip. Renders nothing when no finding applies.
  */
@@ -236,264 +212,3 @@ internal fun RunFindings(r: RunResultView, face: Boolean, showSplit: Boolean = t
         if (hasWhy && whyOpen) ClaimMarkers(grades, contested, citations)
     }
 }
-
-/** A split bar's fill: the fastest full split, another full split, the partial one. */
-internal enum class SplitTone { Accent, Faint, Partial }
-
-/** The word beside the fastest / slowest split's delta. */
-internal enum class SplitTag { Fastest, Slowest }
-
-/** One split row's derived figures: bar [fraction] of the track, [tone], [deltaSec]
- *  versus the average full split (null for the partial one) and its [tag]. */
-internal data class SplitBar(val fraction: Float, val tone: SplitTone, val deltaSec: Int?, val tag: SplitTag?)
-
-/**
- * Bars for the SPLITS rows (spec §2.5): length is
- * speed normalised on `[SplitBarBaseline × slowest speed, fastest speed]`, so the
- * fastest split fills the track and one 5% slower reads about 75%. With 3 or more
- * full splits only the fastest is `Accent` (the rest `AccentFaint`), else every full
- * bar is; the partial split is its own tone. Fastest / Slowest tags only with 3+
- * full splits whose fastest and slowest paces read differently. A split without a
- * numeric pace gets an empty bar.
- */
-internal fun splitBars(splits: List<RunSplitView>): List<SplitBar> {
-    val timed = splits.filter { it.seconds_per_unit > 0 }
-    val full = timed.filter { !it.partial }
-    val hi = timed.maxOfOrNull { 1.0 / it.seconds_per_unit } ?: 0.0
-    val lo = SplitBarBaseline * (timed.minOfOrNull { 1.0 / it.seconds_per_unit } ?: 0.0)
-    val avg = if (full.isEmpty()) 0.0 else full.sumOf { it.seconds_per_unit }.toDouble() / full.size
-    val fastest = full.minByOrNull { it.seconds_per_unit }
-    val slowest = full.maxByOrNull { it.seconds_per_unit }
-    val tagged = full.size >= 3 && fastest != null && slowest != null && fastest.pace != slowest.pace
-    return splits.map { s ->
-        val sec = s.seconds_per_unit
-        val fraction = when {
-            sec <= 0 -> 0f
-            hi - lo <= 0.0 -> 1f
-            else -> ((1.0 / sec - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f)
-        }
-        val tone = when {
-            s.partial -> SplitTone.Partial
-            full.size < 3 || s === fastest -> SplitTone.Accent
-            else -> SplitTone.Faint
-        }
-        val delta = if (s.partial || sec <= 0 || full.isEmpty()) null else (sec - avg).roundOrZero().toInt()
-        val tag = when {
-            !tagged -> null
-            s === fastest -> SplitTag.Fastest
-            s === slowest -> SplitTag.Slowest
-            else -> null
-        }
-        SplitBar(fraction, tone, delta, tag)
-    }
-}
-
-/** "−0:04" (faster), "+0:07" (slower), "±0:00": a split's pace versus the average. */
-internal fun splitDeltaLabel(deltaSec: Int): String {
-    val sign = when {
-        deltaSec < 0 -> "\u2212"
-        deltaSec > 0 -> "+"
-        else -> "±"
-    }
-    val a = abs(deltaSec)
-    return "$sign${a / 60}:${zeroPad(a % 60)}"
-}
-
-private fun partialLength(splits: List<RunSplitView>, i: Int, unit: DistanceUnit): Double {
-    val prevKm = if (i > 0) splits[i - 1].distance_km else 0.0
-    return metersToDisplay((splits[i].distance_km - prevKm) * 1000.0, unit)
-}
-
-/** The partial split's index: "¼", "½" or "¾" when it rounds to a quarter, else "0.18". */
-internal fun partialIndexLabel(length: Double): String = when ((length * 4).roundOrZero().toInt()) {
-    1 -> "¼"
-    2 -> "½"
-    3 -> "¾"
-    else -> displayFigure(length)
-}
-
-/** Rows shown before "Show all N splits" once a run has [SplitsFoldAt] or more. */
-private const val SplitsShownFolded = 10
-private const val SplitsFoldAt = 20
-
-private val SplitRowHeight = 40.dp
-
-/** Minimum width of the split index column. */
-private val SplitIndexWidth = 24.dp
-
-/**
- * The run's SPLITS (spec §2.5): the core's pacing verdict with its "?", then one
- * row per split: index, pace, a speed bar on a full-length track ([splitBars]) and
- * the delta versus the average full split (the partial split shows its distance),
- * with Fastest / Slowest beside their deltas. [SplitsFoldAt] or more splits show the
- * first [SplitsShownFolded] and "Show all N splits". Each row is one spoken group.
- */
-@Composable
-internal fun RunSplitsSection(run: RunResultView, splits: List<RunSplitView>, unit: DistanceUnit) {
-    val res = currentResources()
-    val bars = remember(splits) { splitBars(splits) }
-    var showAll by rememberSaveable(run.entry_id, run.observed_at) { mutableStateOf(false) }
-    val indexLabels = splits.mapIndexed { i, s -> if (s.partial) partialIndexLabel(partialLength(splits, i, unit)) else "${s.index}" }
-    val deltaLabels = splits.mapIndexed { i, s ->
-        val d = bars[i].deltaSec
-        when {
-            s.partial -> "${displayFigure(partialLength(splits, i, unit))} ${unit.distanceLabel}"
-            d != null -> splitDeltaLabel(d)
-            else -> ""
-        }
-    }
-    val fastestWord = stringResource(Res.string.run_split_fastest)
-    val slowestWord = stringResource(Res.string.run_split_slowest)
-    val indexStyle = Type.Chip.merge(TabularFigures)
-    val paceStyle = Type.BodyBold.merge(TabularFigures)
-    val deltaStyle = Type.Caption.merge(TabularFigures)
-    val tagStyle = Type.Caption.copy(fontWeight = FontWeight.Bold)
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    fun widest(texts: List<String>, style: TextStyle): Dp = with(density) {
-        (texts.filter { it.isNotEmpty() }.maxOfOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0).toDp()
-    }
-    val indexW = maxOf(SplitIndexWidth, widest(indexLabels, indexStyle))
-    val paceW = widest(listOf("88:88"), paceStyle)
-    val deltaW = widest(deltaLabels, deltaStyle)
-    val tags = bars.mapNotNull { it.tag }.map { if (it == SplitTag.Fastest) fastestWord else slowestWord }
-    val tagW = widest(tags, tagStyle)
-    val shown = if (splits.size >= SplitsFoldAt && !showAll) SplitsShownFolded else splits.size
-    Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-        TileOverline(stringResource(Res.string.main_splits))
-        run.split?.let { SplitVerdictLine(it, run) }
-        Column {
-            for (i in 0 until shown) {
-                val s = splits[i]
-                val bar = bars[i]
-                val spoken = splitSpoken(res, s, bar, if (s.partial) spokenDistance(res, displayFigure(partialLength(splits, i, unit)), unit) else "", unit)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(SplitRowHeight)
-                        .clearAndSetSemantics { contentDescription = spoken },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
-                ) {
-                    Text(indexLabels[i], color = OnBgFaint, style = indexStyle, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(indexW))
-                    Text(s.pace, color = OnBgBody, style = paceStyle, maxLines = 1, modifier = Modifier.width(paceW))
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(SplitBarHeight)
-                            .clip(RoundedCornerShape(50))
-                            .background(OnBgBody.copy(alpha = HairlineAlpha.Card)),
-                    ) {
-                        if (bar.fraction > 0f) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(bar.fraction)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        when (bar.tone) {
-                                            SplitTone.Accent -> Accent
-                                            SplitTone.Faint -> AccentFaint
-                                            SplitTone.Partial -> OnBgFaint.copy(alpha = PartialBarAlpha)
-                                        },
-                                    ),
-                            )
-                        }
-                    }
-                    Text(
-                        deltaLabels[i],
-                        color = if ((bar.deltaSec ?: 0) < 0) OnBgBody else OnBgMuted,
-                        style = deltaStyle,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        modifier = Modifier.width(deltaW),
-                    )
-                    if (tagW > 0.dp) {
-                        Text(
-                            when (bar.tag) {
-                                SplitTag.Fastest -> fastestWord
-                                SplitTag.Slowest -> slowestWord
-                                null -> ""
-                            },
-                            color = if (bar.tag == SplitTag.Fastest) OnBgBody else OnBgMuted,
-                            style = tagStyle,
-                            maxLines = 1,
-                            modifier = Modifier.width(tagW),
-                        )
-                    }
-                }
-            }
-        }
-        if (shown < splits.size) {
-            TextAction(
-                stringResource(Res.string.run_splits_show_all, splits.size),
-                onClick = { showAll = true },
-                modifier = Modifier.offset(x = -TextActionInset),
-            )
-        }
-    }
-}
-
-private val SplitBarHeight = 10.dp
-
-private const val PartialBarAlpha = 0.3f
-
-/** "Split 1, 8 minutes 22 seconds per mile, 1 second faster than average,
- *  fastest"; the partial split speaks its [distance]. */
-private fun splitSpoken(res: PlatformResources, s: RunSplitView, bar: SplitBar, distance: String, unit: DistanceUnit): String {
-    val pace = if (s.seconds_per_unit > 0) {
-        res.getString(
-            if (unit == DistanceUnit.Mi) Res.string.track_cd_pace_mi else Res.string.track_cd_pace_km,
-            spokenDuration(res, s.seconds_per_unit.toLong()),
-        )
-    } else {
-        "${s.pace} ${unit.paceSuffix}"
-    }
-    if (s.partial) return res.getString(Res.string.run_split_cd_partial, pace, distance)
-    val d = bar.deltaSec
-    val delta = when {
-        d == null -> ""
-        d == 0 -> res.getString(Res.string.run_split_even)
-        else -> res.getString(if (d < 0) Res.string.run_split_faster else Res.string.run_split_slower, spokenDuration(res, abs(d).toLong()))
-    }
-    val row = res.getString(Res.string.run_split_cd, "${s.index}", pace, delta).trimEnd(',', ' ')
-    return when (bar.tag) {
-        SplitTag.Fastest -> res.getString(Res.string.run_split_cd_fastest, row)
-        SplitTag.Slowest -> res.getString(Res.string.run_split_cd_slowest, row)
-        null -> row
-    }
-}
-
-/**
- * The core's pacing verdict under SPLITS: its sentence in `Type.Body` (the verdict
- * label when the core sends none), a SAFETY chip when safety-critical (a hard rule),
- * and one "?" holding the grade, CONTESTED marker and citation.
- */
-@Composable
-private fun SplitVerdictLine(split: SplitVerdictView, run: RunResultView) {
-    val status = LocalStatusColors.current
-    val hasWhy = split.grade != null || split.citation.isNotBlank() || split.contested
-    var open by rememberSaveable(run.entry_id, run.observed_at) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-                if (split.safety_critical) Chip(stringResource(Res.string.main_chip_safety), status.danger)
-                Text(split.message.ifBlank { split.label }, color = OnBgBody, style = Type.Body)
-            }
-            if (hasWhy) {
-                DisclosureButton(open, subject = stringResource(Res.string.main_splits)) { open = !open }
-            }
-        }
-        if (hasWhy && open) {
-            ClaimMarkers(
-                grades = listOfNotNull(split.grade),
-                contested = split.contested,
-                citations = listOfNotNull(split.citation.takeIf { it.isNotBlank() }),
-            )
-        }
-    }
-}
-
-/** Floor of a split bar's domain, as a fraction of the slowest split's speed. */
-const val SplitBarBaseline = 0.85f
-

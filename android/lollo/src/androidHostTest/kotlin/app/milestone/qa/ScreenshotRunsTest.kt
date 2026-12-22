@@ -207,7 +207,7 @@ class ScreenshotRunsTest {
         seedRunsHistory()
         rule.scrollToText("Fastest 10K")
         rule.onAllNodesWithText("Fastest 10K").onFirst().scrollClearOfChrome().performClick()
-        // Rated: YOUR LOG's Effort row reads "7 of 10 · Very hard".
+        // Rated: Your log's Effort row reads "7 of 10 · Very hard".
         rule.waitForText(str(R.string.run_effort_value, 7, str(R.string.history_effort_anchor_7)))
         // The GPS route parses off the main thread (Trim appears once it has); wait
         // so the sheet's height is final before capturing.
@@ -221,10 +221,10 @@ class ScreenshotRunsTest {
         // First screen: title + record badge, start date, the 3-up stats and the whole
         // route card (maps off: the route, markers and labels on the plain card).
         rule.shot("runs-detail-rated-top-$s")
-        // Splits with the delta column, then YOUR LOG.
+        // Splits with the delta column, then Your log.
         rule.onNodeWithTag("run-log-type").performScrollTo()
         rule.shot("runs-detail-rated-splits-$s")
-        // The training-load "?" opened inside the YOUR LOG card.
+        // The training-load "?" opened inside the Your log card.
         val trainingLoad = hasContentDescription(str(R.string.history_training_load_subject), substring = true) and hasClickAction()
         rule.onNode(trainingLoad).scrollClearOfChrome().performClick()
         rule.waitForIdle()

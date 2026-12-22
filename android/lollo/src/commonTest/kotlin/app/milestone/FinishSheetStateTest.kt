@@ -31,9 +31,9 @@ class FinishSheetStateTest {
     }
 
     @Test
-    fun saveIsOnlyReachableFromTheReview() {
+    fun saveIsOnlyReachableFromTheReviewWhichStaysUpWhileItSaves() {
         assertEquals(
-            FinishTransition(FinishStep.Closed, FinishEffect.SaveRun),
+            FinishTransition(FinishStep.Review, FinishEffect.SaveRun),
             finishTransition(FinishStep.Review, FinishAction.Save),
         )
         // A stale Save tap while the sheet is closed or the discard confirm is up does nothing.

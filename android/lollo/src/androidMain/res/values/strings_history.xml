@@ -59,6 +59,11 @@
     <string name="run_stat_distance">Distance</string>
     <string name="run_stat_time">Time</string>
     <string name="run_stat_avg_pace">Avg pace</string>
+    <!-- Under a run's figures: its moving time (its time, for a run without a route), its average pace and heart rate. -->
+    <string name="run_figure_moving">moving</string>
+    <string name="run_figure_time">time</string>
+    <string name="run_figure_average">average</string>
+    <string name="run_figure_bpm_cd">average heart rate, %1$s beats per minute</string>
     <!-- Spoken stat: %1$s label, %2$s value with spoken unit, e.g. "Distance, 3.18 miles". -->
     <string name="run_stat_cd">%1$s, %2$s</string>
     <string name="run_your_log">Your log</string>
@@ -78,6 +83,18 @@
     <string name="run_delete_row">Delete run</string>
     <string name="run_delete_message">It\'s removed from your history and this week\'s progress.</string>
     <string name="run_splits_show_all">Show all %1$d splits</string>
+    <string name="run_splits_hide">Hide splits</string>
+    <!-- The pace chart of a run: its title, then its fastest split: %1$s = "5:39", %2$d = the split's number. -->
+    <string name="run_pace_by_km">Pace by km</string>
+    <string name="run_pace_by_mi">Pace by mile</string>
+    <string name="run_pace_fastest_km">fastest %1$s, km %2$d</string>
+    <string name="run_pace_fastest_mi">fastest %1$s, mile %2$d</string>
+    <!-- Its spoken form. In the range: %1$s = the count line, %2$d / %4$d = split numbers, %3$s / %5$s = spoken paces. -->
+    <plurals name="run_pace_chart_cd">
+        <item quantity="one">Pace chart, %1$d split</item>
+        <item quantity="other">Pace chart, %1$d splits</item>
+    </plurals>
+    <string name="run_pace_chart_range_cd">%1$s. Fastest: split %2$d, %3$s. Slowest: split %4$d, %5$s.</string>
     <string name="run_split_fastest">Fastest</string>
     <string name="run_split_slowest">Slowest</string>
     <!-- Spoken split row: %1$s index, %2$s spoken pace, %3$s spoken delta. -->

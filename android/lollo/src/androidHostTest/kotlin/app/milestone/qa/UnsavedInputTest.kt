@@ -171,6 +171,23 @@ class UnsavedInputTest {
         )
     }
 
+    /** The saved run opens in History only when no half-filled editor waits under the
+     *  tracker; else the editor comes back and the run is a tap away. */
+    @Test
+    fun savingARunOverASetLoopKeepsTheTypedWeight() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(1))))
+        launch()
+        rule.openLoopFor("Back Squat")
+        rule.typeWeight("122.5")
+        QaHarness.seedRecordingRun()
+        checkNotNull(activity).newIntent(openIntent(ctx, OpenDest.Track))
+        rule.stopToFinishReview()
+        rule.saveRunAndAwait()
+        rule.waitForNode(weightWell("122.5"))
+        rule.waitForNode(hasText(str(R.string.log_run_saved)))
+        assertEquals(0, rule.countOf(hasTestTag("run-delete")))
+    }
+
     private val todayStartSec get() = QaHarness.daysAgoAtMidday(0) - 43_200L
 
     private fun todaysSets(exercise: String) =
@@ -627,7 +644,7 @@ class UnsavedInputTest {
         checkNotNull(activity).newIntent(openIntent(ctx, OpenDest.Log))
         rule.waitForIdle()
         rule.waitForIdle()
-        assertEquals("on screen: ${rule.screenTexts()}", 1, rule.countOf(hasText(str(R.string.track_finish_title))))
+        assertEquals("on screen: ${rule.screenTexts()}", 1, rule.countOf(finishScreen))
     }
 
     /** Skipped on first run, then opened from Today: a setup with no profile behind it. */

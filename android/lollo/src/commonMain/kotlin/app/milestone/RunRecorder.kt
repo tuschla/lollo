@@ -42,6 +42,12 @@ internal enum class RecorderCue {
 
     /** A guided run's step changed. */
     StepChange,
+
+    /** A whole kilometer or mile passed. Off with [AppSettings.distanceCues]. */
+    DistanceMark,
+
+    /** The planned distance of a run without steps reached. Off with [AppSettings.distanceCues]. */
+    PlannedDistance,
 }
 
 /**
@@ -99,8 +105,12 @@ internal interface RecorderHost {
  * feeds accepted fixes into [RunSession] and mirrors them to [ActiveRunStore]; the
  * platform ([RecorderHost]) owns the location stream and the system surface.
  * Android: RunTrackingService; iOS: the CoreLocation tracker. Main thread only.
+ * [unit]: the user's, whose whole marks have a cue.
  */
-internal class RunRecorder(private val host: RecorderHost) {
+internal class RunRecorder(
+    private val host: RecorderHost,
+    private val unit: () -> DistanceUnit = { EventDispatcher.model.value.distanceUnit() },
+) {
     // Locate-only vs recording. Opening the tracker starts the stream to preview fix
     // quality, but records NOTHING until the user taps Start; no route point, no
     // crash-durable sidecar line. `recording` flips true on a recording start, or at
@@ -235,7 +245,10 @@ internal class RunRecorder(private val host: RecorderHost) {
             // Paused: drop the fix so the paused span records no route; the stream
             // stays up. [RunSession.setPaused] already marked the boundary.
             if (RunSession.paused.value) return
+            val beforeKm = RunSession.distanceKm.value
             record(point, fix.monoNanos)
+            // A distance step that ends on this fix has its own cue.
+            if (!tickSteps()) cueDistance(beforeKm)
             // Refresh the surface so a glance at the lock screen confirms GPS is
             // still capturing; the host re-posts only when what it shows changed.
             host.refresh()
@@ -287,6 +300,12 @@ internal class RunRecorder(private val host: RecorderHost) {
      *  session dropped as non-monotonic is not mirrored. */
     private fun record(point: GpsPoint, nanos: Long) {
         if (RunSession.add(point, nanos)) ActiveRunStore.append(point, segmentStart = RunSession.isSegmentStart(point))
+    }
+
+    private fun cueDistance(beforeKm: Double) {
+        if (!AppSettings.distanceCues.value) return
+        val planKm = RunSession.plannedRun.value?.let(::singleStepPlanKm)
+        distanceCue(beforeKm, RunSession.distanceKm.value, unit(), planKm)?.let(host::cue)
     }
 
     /** Stop the stream and clear every engine-state flag. Marks [stopped] first, so a
@@ -374,13 +393,15 @@ internal class RunRecorder(private val host: RecorderHost) {
         signalLost = false
     }
 
-    private fun tickSteps() {
+    /** Advances the step guide; true when the step changed. */
+    private fun tickSteps(): Boolean {
         stepTicker.cancel()
         if (stopped || !recording || RunSession.stepProgress.value == null) {
             stepWake.cancel()
-            return
+            return false
         }
-        if (RunSession.tickSteps(host.nowMs())) {
+        val changed = RunSession.tickSteps(host.nowMs())
+        if (changed) {
             // The pending deadline belonged to the step that just ended.
             stepWake.cancel()
             host.cue(RecorderCue.StepChange)
@@ -395,6 +416,7 @@ internal class RunRecorder(private val host: RecorderHost) {
         } else {
             stepWake.cancel()
         }
+        return changed
     }
 
     private fun clearStepTicker() {
