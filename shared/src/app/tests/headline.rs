@@ -24,12 +24,20 @@ fn headline_propagates_the_adjustments_why() {
 }
 
 #[test]
-fn headline_defaults_to_train_as_planned_with_no_evidence_claim() {
+fn headline_without_a_plan_names_none_and_makes_no_evidence_claim() {
+    // Setup skipped, one set logged: nothing is planned to train.
     let app = Engine;
-    let model = Model::default();
+    let mut model = Model::default();
+    app.update(set_today_ev(POS_MON), &mut model)
+        .expect_only_render();
+    app.update(
+        log_set("Bench press", 60.0, 8, 8.0, (POS_MON - 5) * DAY_SEC),
+        &mut model,
+    )
+    .expect_only_render();
     let vm = app.view(&model);
     assert_eq!(vm.today_headline.kind, HeadlineKind::AllClear);
-    assert!(vm.today_headline.summary.contains("Train as planned"));
+    assert_eq!(vm.today_headline.summary, "No session planned for today.");
     // The all-clear asserts the ABSENCE of a triggered rule: no evidence
     // tag may be fabricated for it (HARD RULE 1/2).
     assert!(vm.today_headline.evidence.grade.is_none());

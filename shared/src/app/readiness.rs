@@ -423,9 +423,10 @@ pub(super) fn build_headline(inputs: &HeadlineInputs<'_>) -> TodayHeadlineView {
     }
     TodayHeadlineView {
         kind: HeadlineKind::AllClear,
-        // States the absence of any triggered rule, not a graded claim, so
-        // no evidence tag is attached (empty grade; shells render no chip).
-        summary: "Train as planned today.".to_string(),
+        // Reached only with no next session, so it never points at a plan. It
+        // states the absence of any triggered rule, not a graded claim, so no
+        // evidence tag is attached (empty grade; shells render no chip).
+        summary: "No session planned for today.".to_string(),
         ..TodayHeadlineView::default()
     }
 }
