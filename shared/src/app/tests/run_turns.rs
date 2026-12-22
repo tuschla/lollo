@@ -291,6 +291,62 @@ fn a_stop_at_the_turn_keeps_the_way_back() {
     }
 }
 
+/// `route` with a fix every other second, as a phone with the screen off
+/// records.
+fn every_other_second(mut route: Route) -> Vec<GpsPoint> {
+    route.fixes = route.fixes.into_iter().step_by(2).collect();
+    let mut pts = route.recorded(
+        Gps {
+            noise_m: 0.3,
+            ..GPS_5M
+        },
+        77,
+    );
+    for (k, p) in (0..).zip(&mut pts) {
+        p.observed_at += k;
+    }
+    pts
+}
+
+/// A runner leaves the route for 20 m, turns and comes back without stopping.
+#[test]
+fn a_short_detour_and_back_is_distance() {
+    let route = Route::new()
+        .to(300.0, 0.0, 2.5)
+        .to(300.0, 20.0, 2.0)
+        .to(300.0, 0.0, 2.0)
+        .to(600.0, 0.0, 2.5);
+    let metres = route.metres;
+    let km = preview_track_figures(every_other_second(route), &[]).0;
+    assert!(
+        (km * 1000.0 - metres).abs() < 8.0,
+        "ran {metres} m, saved {:.0} m",
+        km * 1000.0
+    );
+}
+
+/// Walking to a spot, standing there and walking back: the 26 s of standing do
+/// not count, and the slow walk loses at most the 10 m nearest the spot each
+/// way.
+#[test]
+fn a_stop_at_the_end_of_a_short_walk_costs_only_its_time() {
+    let route = Route::new()
+        .to(300.0, 0.0, 2.5)
+        .to(320.0, 0.0, 1.0)
+        .stand(26)
+        .to(300.0, 0.0, 1.0)
+        .to(0.0, 0.0, 2.5);
+    let metres = route.metres;
+    let walked_sec = 2.0 * (300.0 / 2.5 + 20.0);
+    let (km, min) = preview_track_figures(every_other_second(route), &[]);
+    assert!(
+        (km * 1000.0 - metres).abs() < 20.0 && (min * 60.0 - walked_sec).abs() < 20.0,
+        "ran {metres} m in {walked_sec} s, saved {:.0} m in {:.0} s",
+        km * 1000.0,
+        min * 60.0
+    );
+}
+
 /// Laps of a pitch never leave the 60 m a file without accuracy allows for a
 /// standing runner, so the window has to close on the way covered.
 #[test]
@@ -303,6 +359,32 @@ fn laps_inside_the_standing_radius_are_running() {
     });
     let (mean, low) = pitch.error_pct(FILE_WITHOUT_ACCURACY);
     assert!(mean > -3.0 && low > -12.0, "{mean:.1}% (worst {low:.1}%)");
+}
+
+/// The first fixes after a cold start jump about at 20 to 30 m accuracy while
+/// the runner still stands. A jump that size looks like a turn at the same
+/// accuracy, so some of it is counted: a known error, here at its worst.
+#[test]
+fn a_position_settling_at_the_start_adds_a_bounded_distance() {
+    let unsettled = Gps {
+        accuracy_m: 22.0,
+        noise_m: 9.0,
+        drift_sec: 6.0,
+    };
+    let mut worst = 0.0_f64;
+    for seed in 0..10 {
+        let mut pts = Route::new().stand(26).recorded(unsettled, seed);
+        let from = pts[pts.len() - 1].observed_at + 1;
+        let run = Route::straight(600.0).recorded(GPS_5M, seed);
+        let alone = preview_track_figures(run.clone(), &[]).0;
+        pts.extend(run.into_iter().zip(from..).map(|(p, t)| GpsPoint {
+            observed_at: t,
+            ..p
+        }));
+        let extra_m = (preview_track_figures(pts, &[]).0 - alone) * 1000.0;
+        worst = worst.max(extra_m);
+    }
+    assert!(worst < 200.0, "up to {worst:.0} m added while standing");
 }
 
 /// A GPX with no `hdop`, imported and logged: the run keeps its distance, and
