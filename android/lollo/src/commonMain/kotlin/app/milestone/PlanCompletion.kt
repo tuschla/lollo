@@ -485,10 +485,10 @@ private fun CalisControls(
 }
 
 /** The "Easier" / "Harder" variants of [calis] the equipment allows, each a tap that
- *  picks it; nothing when there are none. */
+ *  picks it, on [ground]; nothing when there are none. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RungChips(calis: CalisItemView, onPick: (CalisRungView) -> Unit) {
+internal fun RungChips(calis: CalisItemView, ground: Color = BgElevated, onPick: (CalisRungView) -> Unit) {
     val chips = listOfNotNull(
         calis.easier?.takeIf { it.available }?.let { Res.string.plan_calis_easier to it },
         calis.harder?.takeIf { it.available }?.let { Res.string.plan_calis_harder to it },
@@ -509,7 +509,7 @@ internal fun RungChips(calis: CalisItemView, onPick: (CalisRungView) -> Unit) {
                 modifier = Modifier
                     .heightIn(min = ActionMinHeight)
                     .clip(AppShapes.Well)
-                    .background(BgElevated)
+                    .background(ground)
                     .clickable(role = Role.Button) { onPick(rung) }
                     // The clickable merges the label + rung name; the description
                     // reads the whole choice ("Harder: Decline push-up, 5–8 reps").
