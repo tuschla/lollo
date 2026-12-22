@@ -5218,7 +5218,8 @@ data class ImportedRun(
     val observed_at: Long = 0L,
     /**
      * Time-weighted average of the file's heart-rate samples (bpm), each
-     * weighed by the seconds to the next fix; `None` without samples.
+     * weighed by the seconds to the next fix of its segment; `None` without
+     * samples.
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val avg_hr_bpm: Double? = null,
 )

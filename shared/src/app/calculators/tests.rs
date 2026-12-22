@@ -44,7 +44,7 @@ fn miles_report(mut model: Model) -> Vec<GuidanceView> {
     for p in &mut model.profile_history {
         p.distance_unit = Some(DistanceUnit::Mi);
     }
-    build_weekly_report(&ViewCtx::new(&model), &[])
+    build_weekly_report(&ViewCtx::new(&model), &[], 0.0)
 }
 
 // The ≤2×-daily bound averages over RUN days, not calendar days, so the
@@ -62,7 +62,7 @@ fn weekly_report_uses_run_day_average() {
         ],
         ..Default::default()
     };
-    let report = build_weekly_report(&ViewCtx::new(&model), &[]);
+    let report = build_weekly_report(&ViewCtx::new(&model), &[], 0.0);
     let rows = long_run_rows(&report);
     assert!(
         rows.len() == 1 && rows[0].contains(SHARE_CAP_FROM_64KM),
@@ -87,7 +87,7 @@ fn tempo_counts_as_threshold_not_interval() {
         ],
         ..Default::default()
     };
-    let report = build_weekly_report(&ViewCtx::new(&model), &[]);
+    let report = build_weekly_report(&ViewCtx::new(&model), &[], 0.0);
     assert!(
         report.iter().any(|r| r
             .summary
@@ -109,7 +109,7 @@ fn weekly_report_flags_a_threshold_overrun_next_to_a_long_run_overrun() {
         ],
         ..Default::default()
     };
-    let report = build_weekly_report(&ViewCtx::new(&model), &[]);
+    let report = build_weekly_report(&ViewCtx::new(&model), &[], 0.0);
     assert!(
         report
             .iter()
@@ -196,7 +196,7 @@ fn low_mileage_long_run_within_2x_daily_average_is_informational() {
         ],
         ..Default::default()
     };
-    let report = build_weekly_report(&ViewCtx::new(&model()), &[]);
+    let report = build_weekly_report(&ViewCtx::new(&model()), &[], 0.0);
     let rows = long_run_rows(&report);
     assert!(
         rows.len() == 1 && rows[0].contains(SHARE_CAP_FROM_64KM),
@@ -224,7 +224,7 @@ fn hybrid_report_uses_the_capped_run_day_count() {
         ],
         ..Default::default()
     };
-    let report = build_weekly_report(&ViewCtx::new(&model), &[]);
+    let report = build_weekly_report(&ViewCtx::new(&model), &[], 0.0);
     // 30 km / 5 stated days = 6 km/day → 2× = 12 km would flag the 13 km long
     // run; capped to the 3-day hybrid concurrency count (10 km/day, 2× = 20
     // km) it does not, reading as the sub-64 km informational note instead.
@@ -239,6 +239,7 @@ fn hybrid_report_uses_the_capped_run_day_count() {
 fn run_dated_tomorrow_does_not_count_in_this_week() {
     let model = Model {
         today_epoch_day: Some(707),
+        profile_history: vec![profile_with_run_days(4, 20.0)],
         runs: vec![
             run(5.0, 30.0, 75.0, None, MON),
             run(5.0, 30.0, 75.0, None, MON + DAY),
@@ -248,7 +249,7 @@ fn run_dated_tomorrow_does_not_count_in_this_week() {
         ],
         ..Default::default()
     };
-    let report = build_weekly_report(&ViewCtx::new(&model), &[]);
+    let report = build_weekly_report(&ViewCtx::new(&model), &[], 0.0);
     assert!(
         report.iter().any(|r| r.summary.contains("20.0 km")),
         "only the four runs through today count (20 km), not the future run: {report:#?}"
@@ -284,7 +285,7 @@ fn low_mileage_long_run_over_2x_daily_average_is_one_row() {
         ],
         ..Default::default()
     };
-    let report = build_weekly_report(&ViewCtx::new(&model()), &[]);
+    let report = build_weekly_report(&ViewCtx::new(&model()), &[], 0.0);
     let rows = long_run_rows(&report);
     assert!(
         rows.len() == 1

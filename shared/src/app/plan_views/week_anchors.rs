@@ -51,18 +51,17 @@ pub(super) fn plan_week_anchors(
             &cx.days.sets,
             AnchorCtx::for_profile(
                 Some(day_profile),
-                off_day_through(model, through, offset),
+                off_day_through(model, &cx.days, through, offset),
                 lift_deload_days(model, &cx.days),
             ),
             through,
-            offset,
         ),
         run: cx.run_anchors_on(through),
         stated_longest_in_window: stated_longest_on
             .is_some_and(|d| through.saturating_sub(d) <= crate::running::SPIKE_WINDOW_DAYS),
         calisthenics: build_calisthenics_anchors(
             sets_through(&model.sets, &cx.set_index, &cx.days.sets, through)
-                .map(|(s, facts)| (s, facts.calis_tier)),
+                .map(|(s, facts, _)| (s, facts.calis_tier)),
             &calis_placements_through(model, through),
             &day_inputs,
             day_profile.lift_goal,

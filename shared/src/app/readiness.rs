@@ -445,27 +445,28 @@ pub(super) fn build_signal_groups() -> std::borrow::Cow<'static, [SignalGroupVie
     std::borrow::Cow::Borrowed(&CACHE)
 }
 
-/// Logged sets dated on or before local day `through` as performance-derivation
-/// inputs. Holds and undated legacy rows are left out (a hold has
-/// no e1RM, an undated set has no session day), and planned deload weeks are
-/// skipped ([`crate::plan::lift_deload_week`]).
+/// Logged sets of the session days (`set_days`: [`LoggedDays`]' per-set day,
+/// aligned to `sets`) on or before `through` as performance-derivation inputs.
+/// Holds and undated legacy rows are left out (a hold has no e1RM, an undated
+/// set has no session day), and planned deload weeks are skipped
+/// ([`crate::plan::lift_deload_week`]).
 pub(super) fn perf_sets<'s>(
     sets: &'s [LoggedSet],
+    set_days: &[Option<i64>],
     through: i64,
-    offset: i64,
     deloads: DeloadDays,
 ) -> Vec<autoreg::PerfSet<'s>> {
     sets.iter()
-        .filter(|s| s.hold_sec.is_none() && !is_undated(s.observed_at))
-        .filter(|s| {
-            let day = local_day(s.observed_at, offset);
-            day <= through && !deloads.contains(day)
-        })
-        .map(|s| autoreg::PerfSet {
+        .zip(set_days)
+        .filter(|(s, _)| s.hold_sec.is_none())
+        .filter_map(|(s, day)| Some((s, (*day)?)))
+        .filter(|&(_, day)| day <= through && !deloads.contains(day))
+        .map(|(s, day)| autoreg::PerfSet {
             exercise: &s.exercise,
             weight_kg: s.weight_kg,
             reps: s.reps,
             rpe: s.rpe,
+            day,
             observed_at: s.observed_at,
         })
         .collect()
@@ -640,11 +641,11 @@ impl ReadinessPicture {
 
     /// The rules' adjustments plus, with a clock, the first session after a
     /// resolved pain or illness hold (the easy session or the return check);
-    /// `days` dates each logged run by its start.
-    pub(super) fn adjustments(&self, model: &Model, days: &LoggedDays) -> Vec<AdjustmentCall> {
+    /// `runs` holds when each logged run started.
+    pub(super) fn adjustments(&self, model: &Model, runs: &RunFacts) -> Vec<AdjustmentCall> {
         let mut recs = self.readiness_calls();
         if let Some(day) = self.as_of {
-            recs.extend(return_step_on(model, days, day, self.offset));
+            recs.extend(return_step_on(model, runs, day, self.offset));
         }
         recs
     }
@@ -698,8 +699,8 @@ pub(super) fn readiness_picture(
     let perf = as_of
         .map(|day| {
             let deloads = lift_deload_days(model, days);
-            let sets = perf_sets(&model.sets, day, offset, deloads);
-            autoreg::derive_performance(&sets, day, offset)
+            let sets = perf_sets(&model.sets, &days.sets, day, deloads);
+            autoreg::derive_performance(&sets, day)
         })
         .unwrap_or_default();
     ReadinessPicture {
@@ -717,16 +718,16 @@ pub(super) fn readiness_picture(
 /// local `day`. A pain or illness hold must have ended on or before `day` (the
 /// user's dated "I'm better" / "I'm pain-free", or a newer all-clear report),
 /// no hold may be active now, and no session (a logged set or run) may have
-/// been done on a day from the end of the hold up to, but not including,
-/// `day`: one session back is easy (or the post-illness return check), then
-/// the plan resumes. A run counts on the day it STARTED (`days`, the plan
-/// completion attribution), so one begun before the hold's last day and
-/// finished after midnight is not a session back (safety first). Inputs and
-/// retractions are taken as they stood on `day`, so a later retraction never
-/// re-judges an earlier day.
+/// been done between the moment the hold ended and `day`: one session back is
+/// easy (or the post-illness return check), then the plan resumes. Training
+/// logged earlier on the day the hold ended is no session back. A run counts
+/// from when it STARTED ([`RunFacts::started`]), so one begun before the hold
+/// ended and finished after it is not a session back (safety first). Inputs
+/// and retractions are taken as they stood on `day`, so a later retraction
+/// never re-judges an earlier day.
 pub(super) fn return_step_on(
     model: &Model,
-    days: &LoggedDays,
+    runs: &RunFacts,
     day: i64,
     offset: i64,
 ) -> Option<AdjustmentCall> {
@@ -752,22 +753,15 @@ pub(super) fn return_step_on(
         )
         .collect();
     let (kind, ended_at) = autoreg::last_hold_resolution(&timeline)?;
-    let ended_day = if !is_undated(ended_at) {
-        local_day(ended_at, offset)
-    } else {
-        i64::MIN
-    };
-    if ended_day > day {
+    if !is_undated(ended_at) && local_day(ended_at, offset) > day {
         return None;
     }
     let trained_since = model
         .sets
         .iter()
         .map(|s| s.observed_at)
-        .filter(|t| !is_undated(*t))
-        .map(|t| local_day(t, offset))
-        .chain(days.run_days().iter().flatten().copied())
-        .any(|d| d >= ended_day && d < day);
+        .chain(runs.started.iter().copied())
+        .any(|t| !is_undated(t) && t > ended_at && local_day(t, offset) < day);
     (!trained_since).then(|| autoreg::return_adjustment(kind))
 }
 

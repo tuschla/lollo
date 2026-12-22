@@ -175,3 +175,93 @@ fn the_pain_hold_line_says_paused_only_when_training_is_paused() {
     assert!(blocked);
     assert!(bare.starts_with("Training is paused"), "{bare}");
 }
+
+/// Trained at 08:00, reported pain at 12:00, resolved it at 20:00: no session
+/// has followed the hold, so the next day is still the first session back.
+#[test]
+fn a_session_before_the_pain_report_is_not_a_session_back() {
+    let d = POS_MON + 7;
+    for (label, train_first) in [("no training", false), ("trained that morning", true)] {
+        let (app, mut model) = planned_on(strength_profile(), [], POS_MON);
+        app.update(set_today_ev(d), &mut model).expect_only_render();
+        if train_first {
+            app.update(
+                log_set("Back Squat", 100.0, 5, 8.0, local_at(d, 8, 0, 0)),
+                &mut model,
+            )
+            .expect_only_render();
+        }
+        app.update(
+            Event::SubmitReadiness(pain_row(
+                3.0,
+                Some(crate::schema::PainKind::SharpJoint),
+                local_at(d, 12, 0, 0),
+            )),
+            &mut model,
+        )
+        .expect_only_render();
+        app.update(
+            Event::ResolveHold {
+                signal: ReadinessSignal::Pain,
+                observed_at: local_at(d, 20, 0, 0),
+            },
+            &mut model,
+        )
+        .expect_only_render();
+        app.update(set_today_ev(d + 1), &mut model)
+            .expect_only_render();
+        let step = |m: &Model| {
+            let rtt = claims::RETURN_HOLD_001.entry().reference();
+            app.view(m)
+                .adjustments
+                .iter()
+                .any(|a| a.evidence.citation == rtt)
+        };
+        assert!(
+            step(&model),
+            "{label}: the day after the hold is the first session back"
+        );
+    }
+}
+
+/// Only training that started after the hold ended is the session back: a run
+/// under way when it ended is not, a set logged later that evening is.
+#[test]
+fn a_session_back_starts_after_the_hold_ended() {
+    let d = POS_MON + 7;
+    let resolved = local_at(d, 20, 0, 0);
+    let step = |after: Event| {
+        let (_, model) = replay(&[
+            set_today_ev(d),
+            Event::SubmitReadiness(pain_row(
+                3.0,
+                Some(crate::schema::PainKind::SharpJoint),
+                local_at(d, 12, 0, 0),
+            )),
+            Event::ResolveHold {
+                signal: ReadinessSignal::Pain,
+                observed_at: resolved,
+            },
+            after,
+            set_today_ev(d + 1),
+        ]);
+        let rtt = claims::RETURN_HOLD_001.entry().reference();
+        Engine
+            .view(&model)
+            .adjustments
+            .iter()
+            .any(|a| a.evidence.citation == rtt)
+    };
+    assert!(
+        step(log_run_at(5.0, 60.0, 70.0, resolved + 1_800)),
+        "a run started half an hour before the hold ended"
+    );
+    assert!(
+        !step(log_run_at(5.0, 30.0, 70.0, resolved + 3_600)),
+        "a run started half an hour after"
+    );
+    assert!(
+        !step(log_set("Back Squat", 60.0, 5, 7.0, resolved + 1_800)),
+        "a set logged after"
+    );
+}

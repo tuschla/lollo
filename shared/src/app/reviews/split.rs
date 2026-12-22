@@ -28,7 +28,7 @@ pub(in crate::app) fn merged_review(
 /// Days a session-execution note (manual or derived) stays current: transient
 /// coaching on ONE session expires after a week so a stale verdict stops
 /// leading. Safety signals never expire here.
-pub(super) const FEEDBACK_FRESH_DAYS: i64 = 7;
+pub(in crate::app) const FEEDBACK_FRESH_DAYS: i64 = 7;
 
 /// Whether `day` is at most `days` before `today`; true without a clock or a
 /// date.

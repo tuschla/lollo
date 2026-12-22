@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use crate::app::format::round_tenths;
 use crate::app::logged_days::{DeloadDays, LoggedDays, lift_deload_days};
 use crate::app::model::{LoggedRun, LoggedSet, Model};
+use crate::app::reviews::FEEDBACK_FRESH_DAYS;
 use crate::app::run_metrics::RunFacts;
 use crate::app::set_index::{NameFacts, SetIndex};
 use crate::day::{is_undated, local_day};
@@ -67,16 +68,36 @@ impl<'a> AnchorCtx<'a> {
     }
 }
 
-/// The local day of the current session review when it marks an off day.
-pub(super) fn off_day(model: &Model, offset: i64) -> Option<i64> {
+/// The session day the current session review marks as an off day.
+pub(super) fn off_day(model: &Model, days: &LoggedDays, offset: i64) -> Option<i64> {
     model
         .review
         .as_ref()
-        .and_then(|r| marked_off_day(r, offset))
+        .and_then(|r| marked_off_day(model, days, r, offset))
 }
 
-fn marked_off_day(r: &SessionReview, offset: i64) -> Option<i64> {
-    (r.bad_day && !is_undated(r.observed_at)).then(|| local_day(r.observed_at, offset))
+/// The session day `r` marks as an off day: the latest one logged by the time
+/// it was submitted, since the session card asks for the mark for
+/// [`FEEDBACK_FRESH_DAYS`] after the session. The review's own day when no
+/// session is that recent.
+fn marked_off_day(model: &Model, days: &LoggedDays, r: &SessionReview, offset: i64) -> Option<i64> {
+    if !r.bad_day || is_undated(r.observed_at) {
+        return None;
+    }
+    let reviewed_on = local_day(r.observed_at, offset);
+    let sets = model.sets.iter().map(|s| s.observed_at).zip(&days.sets);
+    let runs = model
+        .runs
+        .iter()
+        .map(|r| r.observed_at)
+        .zip(days.run_days());
+    let session = sets
+        .chain(runs)
+        .filter(|(at, _)| *at <= r.observed_at)
+        .filter_map(|(_, day)| *day)
+        .max()
+        .filter(|day| reviewed_on.saturating_sub(*day) <= FEEDBACK_FRESH_DAYS);
+    Some(session.unwrap_or(reviewed_on))
 }
 
 /// The off day the plan prescribing the day after local day `through` reads:
@@ -85,19 +106,24 @@ fn marked_off_day(r: &SessionReview, offset: i64) -> Option<i64> {
 /// submitted on or before `through` ([`Model::review_history`]), so a later
 /// review or a `ClearReview` never re-judges that day's anchors. An undated
 /// review cannot be placed in time and marks no past day.
-pub(super) fn off_day_through(model: &Model, through: i64, offset: i64) -> Option<i64> {
+pub(super) fn off_day_through(
+    model: &Model,
+    days: &LoggedDays,
+    through: i64,
+    offset: i64,
+) -> Option<i64> {
     if model
         .today_or_plan_start()
         .is_none_or(|today| through >= today)
     {
-        return off_day(model, offset);
+        return off_day(model, days, offset);
     }
     let in_force = model
         .review_history
         .iter()
         .rev()
         .find(|r| !is_undated(r.observed_at) && local_day(r.observed_at, offset) <= through)?;
-    marked_off_day(in_force, offset)
+    marked_off_day(model, days, in_force, offset)
 }
 
 /// The e1RM anchors per lift the plan synthesizes against
@@ -108,39 +134,45 @@ pub(super) fn lift_anchors_now(
     set_index: &SetIndex,
     days: &LoggedDays,
 ) -> crate::plan::LiftAnchors {
-    let offset = model.today_utc_offset_sec;
-    let today = model.today_epoch_day.unwrap_or_else(|| {
-        model
-            .sets
-            .iter()
-            .filter(|s| !is_undated(s.observed_at))
-            .map(|s| local_day(s.observed_at, offset))
-            .max()
-            .unwrap_or(0)
-    });
+    let today = model
+        .today_epoch_day
+        .unwrap_or_else(|| days.sets.iter().flatten().max().copied().unwrap_or(0));
     let ctx = AnchorCtx::for_profile(
         model.profile(),
-        off_day(model, offset),
+        off_day(model, days, model.today_utc_offset_sec),
         lift_deload_days(model, days),
     );
-    build_plan_anchors(set_index.with_facts(&model.sets), ctx, today, offset)
+    build_plan_anchors(session_sets(&model.sets, set_index, &days.sets), ctx, today)
 }
 
-/// `sets` with their names' facts, kept when attributed to a session day
-/// `<= through` (`set_days`: [`LoggedDays`]' per-set day, aligned to `sets`;
-/// an undated row always counts): the history a plan day after `through` is
-/// prescribed from, so the sets logged ON a day never move its own target.
+/// A logged set, its name's facts and the day of the session it belongs to
+/// (`None` for an undated legacy set).
+pub(super) type SessionSet<'a> = (&'a LoggedSet, NameFacts, Option<i64>);
+
+/// `sets` as [`SessionSet`]s; `set_days` is [`LoggedDays`]' per-set day,
+/// aligned to `sets`.
+fn session_sets<'a>(
+    sets: &'a [LoggedSet],
+    set_index: &'a SetIndex,
+    set_days: &'a [Option<i64>],
+) -> impl Iterator<Item = SessionSet<'a>> + 'a {
+    set_index
+        .with_facts(sets)
+        .zip(set_days)
+        .map(|((s, facts), &day)| (s, facts, day))
+}
+
+/// The [`SessionSet`]s of the session days `<= through` (an undated row always
+/// counts): the history a plan day after `through` is prescribed from, so the
+/// sets logged ON a day never move its own target.
 pub(super) fn sets_through<'a>(
     sets: &'a [LoggedSet],
     set_index: &'a SetIndex,
     set_days: &'a [Option<i64>],
     through: i64,
-) -> impl Iterator<Item = (&'a LoggedSet, NameFacts)> + 'a {
-    set_index
-        .with_facts(sets)
-        .zip(set_days)
-        .filter(move |(_, day)| day.is_none_or(|d| d <= through))
-        .map(|(set, _)| set)
+) -> impl Iterator<Item = SessionSet<'a>> + 'a {
+    session_sets(sets, set_index, set_days)
+        .filter(move |(_, _, day)| day.is_none_or(|d| d <= through))
 }
 
 /// The lift anchors of a plan day after `through`: [`build_plan_anchors`]
@@ -151,13 +183,11 @@ pub(super) fn lift_anchors_through(
     set_days: &[Option<i64>],
     ctx: AnchorCtx,
     through: i64,
-    offset: i64,
 ) -> crate::plan::LiftAnchors {
     build_plan_anchors(
         sets_through(sets, set_index, set_days, through),
         ctx,
         through,
-        offset,
     )
 }
 
@@ -369,16 +399,15 @@ fn score_sessions(
 /// derate per movement, never stacked: [`score_movement`] / [`finish`], and
 /// [`last_working_derates`] for lifts without an anchor. `sets` (for a plan
 /// day, [`sets_through`] the day before) come with their names' facts
-/// ([`SetIndex`]). `today_epoch_day` is the detraining and ramp reference; a
-/// set dated after it is ignored.
+/// ([`SetIndex`]) and session days. `today_epoch_day` is the detraining and
+/// ramp reference; a session after it is ignored.
 pub(super) fn build_plan_anchors<'a>(
-    sets: impl Iterator<Item = (&'a LoggedSet, NameFacts)>,
+    sets: impl Iterator<Item = SessionSet<'a>>,
     ctx: AnchorCtx,
     today_epoch_day: i64,
-    offset: i64,
 ) -> crate::plan::LiftAnchors {
-    let sets: Vec<(&LoggedSet, NameFacts)> = sets.collect();
-    let (lift_days, movements) = collect_movements(&sets, &ctx, today_epoch_day, offset);
+    let sets: Vec<SessionSet> = sets.collect();
+    let (lift_days, movements) = collect_movements(&sets, &ctx, today_epoch_day);
     // Dated training days of each movement, and movement → (eligible sets,
     // display name, latest observed_at).
     let mut trained_days: HashMap<Vec<String>, Vec<i64>> = HashMap::new();
@@ -444,7 +473,7 @@ pub(super) fn build_plan_anchors<'a>(
         }
         out.push((name, anchor, latest_at));
     }
-    let last_working = build_last_working(&sets, &ctx, today_epoch_day, offset);
+    let last_working = build_last_working(&sets, &ctx, today_epoch_day);
     derates.extend(last_working_derates(
         &last_working,
         &mut trained_days,
@@ -480,15 +509,13 @@ struct Movement<'a> {
 /// by id. A set dated after `today` is skipped; a planned deload week's set
 /// keeps its training day and its name but never anchors an e1RM.
 fn collect_movements<'a>(
-    sets: &[(&'a LoggedSet, NameFacts)],
+    sets: &[SessionSet<'a>],
     ctx: &AnchorCtx,
     today: i64,
-    offset: i64,
 ) -> (Vec<i64>, Vec<Movement<'a>>) {
     let mut movements: Vec<Movement> = Vec::new();
     let mut lift_days: Vec<i64> = Vec::new();
-    for &(s, facts) in sets {
-        let day = (!is_undated(s.observed_at)).then(|| local_day(s.observed_at, offset));
+    for &(s, facts, day) in sets {
         if day.is_some_and(|d| d > today) {
             continue;
         }
@@ -729,19 +756,18 @@ fn last_working_derates(
 /// ([`crate::plan::lift_deload_week`]). A movement untrained for more than
 /// [`WINDOW_HORIZON_DAYS`] drops out, the horizon at which an untrained e1RM
 /// anchor is dropped (DETRAIN-STR-001).
-pub(super) fn build_last_working(
-    sets: &[(&LoggedSet, NameFacts)],
+fn build_last_working(
+    sets: &[SessionSet],
     ctx: &AnchorCtx,
     today_epoch_day: i64,
-    offset: i64,
 ) -> Vec<crate::plan::LastWorking> {
     // movement → (newest day, sets on that day)
     let mut newest: HashMap<u32, (i64, Vec<&LoggedSet>)> = HashMap::new();
-    for &(s, facts) in sets {
-        if is_undated(s.observed_at) || s.hold_sec.is_some() || s.weight_kg < 0.0 || s.reps == 0 {
+    for &(s, facts, day) in sets {
+        let Some(day) = day else { continue };
+        if s.hold_sec.is_some() || s.weight_kg < 0.0 || s.reps == 0 {
             continue;
         }
-        let day = local_day(s.observed_at, offset);
         if day > today_epoch_day
             || today_epoch_day.saturating_sub(day) > WINDOW_HORIZON_DAYS
             || (ctx.calisthenics && facts.calis_tier.is_some())

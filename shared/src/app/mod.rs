@@ -221,7 +221,13 @@ impl App for Engine {
             weekly_report,
             lift_audit,
             calisthenics_ladders,
-        } = guidance_section(&cx, calc_hold.as_ref(), reds_present, &week_plan);
+        } = guidance_section(
+            &cx,
+            calc_hold.as_ref(),
+            reds_present,
+            &week_plan,
+            planned_run_km,
+        );
         let ReadinessSection {
             checked_in_today,
             weekly_checkin_present,
@@ -324,7 +330,7 @@ struct Verdicts<'a> {
 
 impl<'a> Verdicts<'a> {
     fn new(model: &Model, cx: &ViewCtx, picture: &'a ReadinessPicture) -> Self {
-        let review = review_pipeline(model, picture.adjustments(model, &cx.days));
+        let review = review_pipeline(model, picture.adjustments(model, &cx.runs));
         let safety = safety_state(model, &picture.inputs, picture.safety_tier(), &review);
         Verdicts {
             readiness_inputs: &picture.inputs,
@@ -574,7 +580,7 @@ fn working_plan_section(
         render_basis(it, weight_lb);
     }
     if let Some(hero) = plan.hero_day.and_then(|d| plan.row_mut(d)) {
-        annotate_last_time(hero, model, &cx.set_index, cx.lift_anchors_now(), weight_lb);
+        annotate_last_time(hero, cx, weight_lb);
     }
     let today_session = today.and_then(|t| plan.row(t));
     let ctx = CallCtx {
@@ -738,7 +744,7 @@ fn feedback_section(
         .as_ref()
         .is_some_and(|pp| pp.training_age() == individualization::TrainingAge::Advanced);
     let female_user = model.profile().is_some_and(|p| p.female.unwrap_or(false));
-    let mastery = detect_mastery(model, &cx.set_index, &cx.runs, week_plan);
+    let mastery = detect_mastery(cx, week_plan);
     let spike = latest_run_spike(model, &cx.runs);
     let review_recs = &v.review.review_recs;
     let feedback = build_feedback(FeedbackCtx {
@@ -840,6 +846,7 @@ fn guidance_section(
     calc_hold: Option<&AdjustmentCall>,
     reds_present: bool,
     week_plan: &[SessionPlanView],
+    planned_run_km: f64,
 ) -> GuidanceSection {
     let model = cx.model;
     let all = model
@@ -863,7 +870,7 @@ fn guidance_section(
         guidance,
         profile_guidance,
         reference: build_reference(reds_present),
-        weekly_report: build_weekly_report(cx, week_plan),
+        weekly_report: build_weekly_report(cx, week_plan, planned_run_km),
         lift_audit,
         calisthenics_ladders: build_calisthenics_ladders(cx),
     }

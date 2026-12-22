@@ -1181,6 +1181,7 @@ fn top_set_scores_its_e1rm_at_rpe_and_an_open_rating_never_drops() {
         weight_kg,
         reps,
         rpe,
+        day,
         observed_at: day * crate::day::DAY_SEC + 3_600,
     };
     let today = |perf: &[MovementPerf]| {
@@ -1191,7 +1192,7 @@ fn top_set_scores_its_e1rm_at_rpe_and_an_open_rating_never_drops() {
     };
     // 45 kg × 3 at RPE 8 after 45 kg × 5 at RPE 8: the same bar weight two
     // reps harder reads 52.5 of 55.5 kg (94.6 %), a drop cut today.
-    let perf = derive_performance(&[set(45.0, 5, 8.0, 0), set(45.0, 3, 8.0, 3)], 3, 0);
+    let perf = derive_performance(&[set(45.0, 5, 8.0, 0), set(45.0, 3, 8.0, 3)], 3);
     assert!((today(&perf).ratio - 52.5 / 55.5).abs() < 1e-12, "{perf:?}");
     let ctx = RuleContext {
         perf: &perf,
@@ -1213,12 +1214,11 @@ fn top_set_scores_its_e1rm_at_rpe_and_an_open_rating_never_drops() {
             set(45.0, 3, 10.0, 6),
         ],
         6,
-        0,
     );
     assert_eq!(today(&perf).decline_streak, 2, "{perf:?}");
     // "4+ reps left" (RPE 6) is a lower bound, never an e1RM at RPE: 37.5 kg
     // × 8 read as 8 reps to failure (47.5 kg, 86 %) is not a drop.
-    let perf = derive_performance(&[set(45.0, 5, 8.0, 0), set(37.5, 8, 6.0, 3)], 3, 0);
+    let perf = derive_performance(&[set(45.0, 5, 8.0, 0), set(37.5, 8, 6.0, 3)], 3);
     assert!(perf.iter().all(|p| !p.today), "{perf:?}");
 }
 

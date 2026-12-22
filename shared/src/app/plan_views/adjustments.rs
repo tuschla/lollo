@@ -6,7 +6,6 @@ use crate::app::evidence_views::{
     lift_work_logged, return_check_headline, to_view_in, why_from,
 };
 use crate::app::format::fmt_reps;
-use crate::app::logged_days::LoggedDays;
 use crate::app::model::{Model, profile_for_day};
 use crate::app::plan_views::adjust_fold::{
     LiftDowngrade, ONE_LEVEL_LOAD_FRAC, head_cold, lift_downgrade, reduce_percent_intensity,
@@ -20,6 +19,7 @@ use crate::app::plan_views::item_render::{
 use crate::app::plan_views::plan_item::{PlanItem, PlanRow, RunAmount};
 use crate::app::readiness::readiness_picture;
 use crate::app::review_deloads::review_deloads;
+use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
     EvidenceTagView, ItemKind, PlanIntensity, PrescriptionView, SessionStatus,
 };
@@ -152,24 +152,19 @@ pub(super) struct PastReadiness(Vec<(i64, Vec<AdjustmentCall>)>);
 impl PastReadiness {
     /// Every local day in `[week_monday, today)`, each judged with the profile
     /// in force that day.
-    pub(super) fn build(
-        model: &Model,
-        days: &LoggedDays,
-        profile: &Profile,
-        week_monday: i64,
-        today: i64,
-    ) -> Self {
+    pub(super) fn build(cx: &ViewCtx, profile: &Profile, week_monday: i64, today: i64) -> Self {
+        let model = cx.model;
         Self(
             (week_monday..today)
                 .map(|day| {
                     let dp = profile_for_day(model, day);
                     let picture = readiness_picture(
                         model,
-                        days,
+                        &cx.days,
                         Some(dp.as_deref().unwrap_or(profile)),
                         Some(day),
                     );
-                    (day, picture.adjustments(model, days))
+                    (day, picture.adjustments(model, &cx.runs))
                 })
                 .collect(),
         )
