@@ -175,6 +175,25 @@
       "entry_id": 10,
       "hold_sec": null,
       "e1rm_pr": false,
+      "best": {
+        "kind": "reps",
+        "entry_id": 10,
+        "exercise": "Push-up",
+        "measure": "most reps",
+        "value": {
+          "value": 14.0,
+          "text": "14",
+          "unit": "reps"
+        },
+        "prior": {
+          "value": 12.0,
+          "text": "12",
+          "unit": "reps"
+        },
+        "prior_observed_at": 1726509600,
+        "difference": "2 reps",
+        "set": "14 reps, 2 reps left"
+      },
       "tonnage_kg": 0.0
     },
     {
@@ -5459,6 +5478,575 @@
   "hypertrophy_figures": null,
   "today_epoch_day": 20003,
   "session_done": null,
+  "this_week": {
+    "monday_epoch_day": 20003,
+    "number": 2,
+    "attempts": 1,
+    "lighter": false,
+    "current": true,
+    "sessions_done": 0,
+    "sessions_planned": 3,
+    "done_label": "",
+    "days": [
+      {
+        "epoch_day": 20003,
+        "planned": {
+          "session_type": "Lift(Calisthenics)",
+          "title": "Calisthenics",
+          "status": "next",
+          "sets": 35,
+          "km": 0.0,
+          "minutes": 0.0,
+          "label": "35 sets"
+        }
+      },
+      {
+        "epoch_day": 20004
+      },
+      {
+        "epoch_day": 20005,
+        "planned": {
+          "session_type": "Lift(Calisthenics)",
+          "title": "Calisthenics",
+          "status": "planned",
+          "sets": 30,
+          "km": 0.0,
+          "minutes": 0.0,
+          "label": "30 sets"
+        }
+      },
+      {
+        "epoch_day": 20006
+      },
+      {
+        "epoch_day": 20007,
+        "planned": {
+          "session_type": "Lift(Calisthenics)",
+          "title": "Calisthenics",
+          "status": "planned",
+          "sets": 35,
+          "km": 0.0,
+          "minutes": 0.0,
+          "label": "35 sets"
+        }
+      },
+      {
+        "epoch_day": 20008
+      },
+      {
+        "epoch_day": 20009
+      }
+    ]
+  },
+  "block": {
+    "week": 2,
+    "weeks_total": 6,
+    "weeks": [
+      {
+        "monday_epoch_day": 19996,
+        "number": 1,
+        "attempts": 1,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 3,
+        "sessions_planned": 3,
+        "done_label": "13 sets",
+        "days": [
+          {
+            "epoch_day": 19996,
+            "done": [
+              {
+                "kind": "lift",
+                "sets": 6,
+                "km": 0.0,
+                "minutes": 0.0,
+                "label": "6 sets"
+              }
+            ]
+          },
+          {
+            "epoch_day": 19997
+          },
+          {
+            "epoch_day": 19998,
+            "done": [
+              {
+                "kind": "lift",
+                "sets": 3,
+                "km": 0.0,
+                "minutes": 0.0,
+                "label": "3 sets"
+              }
+            ]
+          },
+          {
+            "epoch_day": 19999
+          },
+          {
+            "epoch_day": 20000,
+            "done": [
+              {
+                "kind": "lift",
+                "sets": 3,
+                "km": 0.0,
+                "minutes": 0.0,
+                "label": "3 sets"
+              }
+            ]
+          },
+          {
+            "epoch_day": 20001
+          },
+          {
+            "epoch_day": 20002,
+            "done": [
+              {
+                "kind": "lift",
+                "sets": 1,
+                "km": 0.0,
+                "minutes": 0.0,
+                "label": "1 set"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20003,
+        "number": 2,
+        "attempts": 1,
+        "lighter": false,
+        "current": true,
+        "sessions_done": 0,
+        "sessions_planned": 3,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20003,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "next",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20004
+          },
+          {
+            "epoch_day": 20005,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 30,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "30 sets"
+            }
+          },
+          {
+            "epoch_day": 20006
+          },
+          {
+            "epoch_day": 20007,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20008
+          },
+          {
+            "epoch_day": 20009
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20010,
+        "number": 3,
+        "attempts": 0,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20010,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20011
+          },
+          {
+            "epoch_day": 20012,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 30,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "30 sets"
+            }
+          },
+          {
+            "epoch_day": 20013
+          },
+          {
+            "epoch_day": 20014,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20015
+          },
+          {
+            "epoch_day": 20016
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20017,
+        "number": 4,
+        "attempts": 0,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20017,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20018
+          },
+          {
+            "epoch_day": 20019,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 30,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "30 sets"
+            }
+          },
+          {
+            "epoch_day": 20020
+          },
+          {
+            "epoch_day": 20021,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20022
+          },
+          {
+            "epoch_day": 20023
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20024,
+        "number": 5,
+        "attempts": 0,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20024,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20025
+          },
+          {
+            "epoch_day": 20026,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 30,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "30 sets"
+            }
+          },
+          {
+            "epoch_day": 20027
+          },
+          {
+            "epoch_day": 20028,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics",
+              "status": "planned",
+              "sets": 35,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "35 sets"
+            }
+          },
+          {
+            "epoch_day": 20029
+          },
+          {
+            "epoch_day": 20030
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20031,
+        "number": 6,
+        "attempts": 0,
+        "lighter": true,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20031,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics (lighter week)",
+              "status": "planned",
+              "sets": 21,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "21 sets"
+            }
+          },
+          {
+            "epoch_day": 20032
+          },
+          {
+            "epoch_day": 20033,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics (lighter week)",
+              "status": "planned",
+              "sets": 18,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "18 sets"
+            }
+          },
+          {
+            "epoch_day": 20034
+          },
+          {
+            "epoch_day": 20035,
+            "planned": {
+              "session_type": "Lift(Calisthenics)",
+              "title": "Calisthenics (lighter week)",
+              "status": "planned",
+              "sets": 21,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "21 sets"
+            }
+          },
+          {
+            "epoch_day": 20036
+          },
+          {
+            "epoch_day": 20037
+          }
+        ]
+      }
+    ]
+  },
+  "lift_sessions": [
+    {
+      "epoch_day": 19982,
+      "first_at": 1726509600,
+      "last_at": 1726509600,
+      "sets": 6,
+      "exercises": [
+        {
+          "exercise": "Push-up",
+          "sets": 3
+        },
+        {
+          "exercise": "Pull-up",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 19984,
+      "first_at": 1726682400,
+      "last_at": 1726682400,
+      "sets": 3,
+      "exercises": [
+        {
+          "exercise": "Squat",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 19986,
+      "first_at": 1726855200,
+      "last_at": 1726855200,
+      "sets": 3,
+      "exercises": [
+        {
+          "exercise": "Push-up",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 19989,
+      "first_at": 1727114400,
+      "last_at": 1727114400,
+      "sets": 6,
+      "exercises": [
+        {
+          "exercise": "Push-up",
+          "sets": 3
+        },
+        {
+          "exercise": "Pull-up",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 19991,
+      "first_at": 1727287200,
+      "last_at": 1727287200,
+      "sets": 3,
+      "exercises": [
+        {
+          "exercise": "Squat",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 19993,
+      "first_at": 1727460000,
+      "last_at": 1727460000,
+      "sets": 3,
+      "exercises": [
+        {
+          "exercise": "Push-up",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 19996,
+      "first_at": 1727719200,
+      "last_at": 1727719200,
+      "sets": 6,
+      "exercises": [
+        {
+          "exercise": "Push-up",
+          "sets": 3
+        },
+        {
+          "exercise": "Pull-up",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 19998,
+      "first_at": 1727892000,
+      "last_at": 1727892000,
+      "sets": 3,
+      "exercises": [
+        {
+          "exercise": "Squat",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 20000,
+      "first_at": 1728064800,
+      "last_at": 1728064800,
+      "sets": 3,
+      "exercises": [
+        {
+          "exercise": "Push-up",
+          "sets": 3
+        }
+      ]
+    },
+    {
+      "epoch_day": 20002,
+      "first_at": 1728176400,
+      "last_at": 1728176400,
+      "sets": 1,
+      "exercises": [
+        {
+          "exercise": "Plank",
+          "sets": 1
+        }
+      ]
+    }
+  ],
   "calisthenics_ladders": [
     {
       "ladder": "HorizontalPush",

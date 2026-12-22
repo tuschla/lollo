@@ -13,7 +13,7 @@ use crate::strength::LiftGoal;
 /// The program summary card, graded with the plan's representative claim.
 /// `(week, weeks_total)` is the current program week, 1-based, of its block or
 /// race countdown (it advances with completed plan weeks, see
-/// `plan_week::program_week`); `week_index` is the block-cycle week index the
+/// `plan_week::block_position`); `week_index` is the block-cycle week index the
 /// plan was synthesized for (it locates this week's per-muscle volume
 /// targets).
 pub(super) fn build_program_summary(

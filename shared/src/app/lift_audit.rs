@@ -1,11 +1,14 @@
 //! Logged-lift views and the lift audit: per-set intensity, the memoized
 //! lift result list, and the lift-audit guidance rows.
 
+use crate::app::bests::{SetBests, best_view};
 use crate::app::format::{fmt_weight_num, round_tenths, weight_num, weight_suffix};
 use crate::app::guidance::push_guidance;
 use crate::app::model::{LoggedSet, Model};
 use crate::app::view_ctx::ViewCtx;
-use crate::app::view_types::{E1rmRangeView, EvidenceTagView, GuidanceView, LiftResultView};
+use crate::app::view_types::{
+    BestKind, E1rmRangeView, EvidenceTagView, GuidanceView, LiftResultView,
+};
 use crate::day::{DAY_SEC, UpToToday};
 use crate::memo::{MemoId, memoized};
 use crate::profile::Profile;
@@ -277,65 +280,46 @@ fn push_depth_jump_row(
     }
 }
 
-/// Every logged set in log order. `e1rm_pr` marks a set whose e1RM beats
-/// every earlier e1RM of its name chain (see the chain comment in
-/// [`lift_views_uncached`]). Memoized ([`MemoId::LiftViews`]) on `sets_fp`
+/// Every logged set in log order, each with the new best it is
+/// ([`SetBests`]). Memoized ([`MemoId::LiftViews`]) on `sets_fp`
 /// ([`crate::memo::fingerprint`] of `sets`; `model.sets` changes only on a
 /// log/amend/delete) and the display unit, so a kg↔lb toggle misses rather
 /// than serving a stale-unit summary.
-pub(super) fn lift_views(sets: &[LoggedSet], sets_fp: u64, weight_lb: bool) -> Vec<LiftResultView> {
+pub(super) fn lift_views(
+    sets: &[LoggedSet],
+    bests: &SetBests,
+    sets_fp: u64,
+    weight_lb: bool,
+) -> Vec<LiftResultView> {
     memoized(MemoId::LiftViews, &(sets_fp, weight_lb), || {
-        lift_views_uncached(sets, weight_lb)
+        lift_views_uncached(sets, bests, weight_lb)
     })
 }
 
-fn lift_views_uncached(sets: &[LoggedSet], weight_lb: bool) -> Vec<LiftResultView> {
+fn lift_views_uncached(
+    sets: &[LoggedSet],
+    bests: &SetBests,
+    weight_lb: bool,
+) -> Vec<LiftResultView> {
     // Log order: `observed_at`, then `entry_id` (an amend or Undo re-pushes a
     // row at the tail with the same id); ties (an old build's id-less pair)
     // keep their logged order through the stable sort.
-    let mut ordered: Vec<&LoggedSet> = sets.iter().collect();
-    ordered.sort_by_key(|s| (s.observed_at, s.entry_id));
-    // Per distinct exercise name, resolved once (a history repeats a handful
-    // of names thousands of times): its PR chain and isolation class.
-    // Key the chain on the folded name (`names::exercise_key`) so "Squat",
-    // "squat" and a Turkish keyboard's "İncline …" for "Incline …" share one
-    // chain. This is NOT the plan anchors' `movement_key`: "Smith
-    // machine back squat" and "Back squat" keep separate chains here. A
-    // retired catalog label ("Barbell back squat") was stored under its
-    // current name at ingest, so it shares the current name's chain.
-    let mut names: std::collections::HashMap<&str, (usize, bool)> =
-        std::collections::HashMap::new();
-    let mut chain_of: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    // Per chain: the best prior e1RM (the neutral PR marker).
-    let mut chains: Vec<Option<f64>> = Vec::new();
+    let mut ordered: Vec<usize> = (0..sets.len()).collect();
+    ordered.sort_by_key(|&i| (sets[i].observed_at, sets[i].entry_id));
+    // Isolation class per distinct exercise name: a history repeats a handful
+    // of names thousands of times.
+    let mut isolation: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
     ordered
         .into_iter()
-        .map(|s| {
-            let (chain, isolation) = *names.entry(s.exercise.as_str()).or_insert_with(|| {
-                let next = chain_of.len();
-                let chain = *chain_of
-                    .entry(crate::names::exercise_key(&s.exercise))
-                    .or_insert(next);
-                if chain == chains.len() {
-                    chains.push(None);
-                }
-                (chain, crate::exercise::is_isolation_lift(&s.exercise))
-            });
-            let best_e1rm = &mut chains[chain];
+        .map(|i| {
+            let s = &sets[i];
+            let isolation = *isolation
+                .entry(s.exercise.as_str())
+                .or_insert_with(|| crate::exercise::is_isolation_lift(&s.exercise));
             let mut view = to_lift_view(s, isolation, weight_lb);
-            // A hold carries no e1RM (its field is zeroed), so it never sets
-            // or breaks a PR.
-            if s.hold_sec.is_none() && view.e1rm_kg > 0.0 {
-                // A PR beats every PRIOR e1RM of the exercise (the first set of
-                // an exercise is not flagged: nothing to beat).
-                match *best_e1rm {
-                    Some(best) if view.e1rm_kg > best + 0.05 => {
-                        view.e1rm_pr = true;
-                        *best_e1rm = Some(view.e1rm_kg);
-                    }
-                    Some(_) => {}
-                    None => *best_e1rm = Some(view.e1rm_kg),
-                }
+            if let Some(best) = bests.get(i) {
+                view.e1rm_pr = best.kind == BestKind::EstimatedMax;
+                view.best = Some(best_view(s, best, weight_lb));
             }
             view
         })
@@ -347,8 +331,7 @@ fn lift_views_uncached(sets: &[LoggedSet], weight_lb: bool) -> Vec<LiftResultVie
 pub(super) fn to_lift_view(s: &LoggedSet, isolation: bool, weight_lb: bool) -> LiftResultView {
     // A timed hold is isometric time, not a rep-max, so it has NO e1RM / %1RM /
     // cross-check (CAL-E1RM-001). Its numeric strength fields stay zeroed, so a
-    // weighted hold ("Weighted plank") never fabricates a %1RM or an e1RM PR
-    // (the PR chain in `lift_views_uncached` skips holds too).
+    // weighted hold ("Weighted plank") never fabricates a %1RM.
     let hold = s.hold_sec.is_some();
     let e1rm_kg = if hold {
         0.0
@@ -439,6 +422,7 @@ pub(super) fn to_lift_view(s: &LoggedSet, isolation: bool, weight_lb: bool) -> L
         hold_sec: s.hold_sec,
         // Set by `lift_views`, which sees the exercise's prior history.
         e1rm_pr: false,
+        best: None,
         tonnage_kg: if hold {
             0.0
         } else {

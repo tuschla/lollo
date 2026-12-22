@@ -40,8 +40,9 @@ use crate::app::run_metrics::longest_logged_run_km;
 use crate::app::run_views::{annotate_run_views, build_run_progress, run_views};
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
-    CalisLadderView, HoldReason, HoldResolutionView, HrZoneBandView, HypertrophyFiguresView,
-    RunProgressView, SessionDoneView, SessionStatus, SrpeLoadView, TodaySurfaceView,
+    BlockView, CalisLadderView, HoldReason, HoldResolutionView, HrZoneBandView,
+    HypertrophyFiguresView, RunProgressView, SessionDoneView, SessionStatus, SrpeLoadView,
+    TodaySurfaceView, WeekTraceView,
 };
 use crate::app::youth_activity::{activity_views, build_youth_activity};
 use crate::day::{is_undated, local_day};
@@ -54,6 +55,7 @@ use crate::schema::{
 use crate::{autoreg, individualization};
 
 mod anchors;
+mod bests;
 mod calculators;
 mod calis_anchors;
 mod evidence_views;
@@ -73,17 +75,19 @@ mod run_views;
 mod set_index;
 mod text_parts;
 mod today_surface;
+mod trace;
 mod view_ctx;
 mod view_types;
 mod youth_activity;
 
 pub use model::{HrZoneInputView, HypertrophyInputView, Model, ProteinInputView};
 pub use view_types::{
-    ActivityResultView, AdjustmentView, BaselineStatusView, E1rmRangeView, FeedbackView,
-    GradeDefView, GuidanceView, HrMaxView, IntervalVerdictView, LiftResultView, PrescriptionView,
-    ProgramSummaryView, ProteinFigureView, RacePredictionView, ReadinessSignalView, RunResultView,
-    RunSplitView, SessionPlanView, SignalGroupView, SplitVerdictView, TodayHeadlineView,
-    TrainingLoadView, TrainsView, ViewModel, WhyView, YouthActivityView,
+    ActivityResultView, AdjustmentView, BaselineStatusView, BestKind, BestView, E1rmRangeView,
+    FeedbackView, GradeDefView, GuidanceView, HrMaxView, IntervalVerdictView, LiftResultView,
+    PrescriptionView, ProgramSummaryView, ProteinFigureView, RacePredictionView,
+    ReadinessSignalView, RunResultView, RunSplitView, SessionPlanView, SignalGroupView,
+    SplitVerdictView, TodayHeadlineView, TrainingLoadView, TrainsView, ViewModel, WhyView,
+    YouthActivityView,
 };
 
 // The bridge (`crate::ffi`) answers its GPX export, track-figures, relog and
@@ -164,6 +168,8 @@ impl App for Engine {
             adjustments,
             derived_exec,
             session_done,
+            mut this_week,
+            mut block,
         } = plan_section(&cx, &v, weight_lb);
 
         let FeedbackSection {
@@ -213,7 +219,7 @@ impl App for Engine {
             provisional,
             activities,
             youth_activity,
-        } = history_section(&cx, planned_run_km, weight_lb);
+        } = history_section(&cx, planned_run_km, train_blocked, weight_lb);
         let GuidanceSection {
             guidance,
             profile_guidance,
@@ -248,6 +254,14 @@ impl App for Engine {
         // ADH-SELFMON-001: planned vs done, built off the week strip before it
         // moves into the view.
         let consistency = build_consistency(model, &cx.days, &week_plan, train_blocked);
+
+        // The week's count is the consistency card's.
+        if let Some(c) = &consistency {
+            let weeks = block.iter_mut().flat_map(|b| &mut b.weeks);
+            for w in weeks.chain(&mut this_week).filter(|w| w.current) {
+                (w.sessions_done, w.sessions_planned) = (c.this_week_done, c.this_week_planned);
+            }
+        }
 
         let mut vm = ViewModel {
             safety_tier,
@@ -301,6 +315,9 @@ impl App for Engine {
             hypertrophy_figures,
             today_epoch_day: model.today_epoch_day,
             session_done,
+            this_week,
+            block,
+            lift_sessions: trace::lift_sessions(&cx, weight_lb),
             calisthenics_ladders,
             hold_resolutions,
             illness_check_prompt,
@@ -508,6 +525,8 @@ struct PlanSection {
     /// The latest completed plan day this week, judged from the logs.
     derived_exec: Option<DerivedExec>,
     session_done: Option<SessionDoneView>,
+    this_week: Option<WeekTraceView>,
+    block: Option<BlockView>,
 }
 
 /// Coach-as-planner: synthesize + date the week, then apply readiness/safety
@@ -519,7 +538,11 @@ fn plan_section(cx: &ViewCtx, v: &Verdicts, weight_lb: bool) -> PlanSection {
     let today = cx.model.today_epoch_day;
     let (plan, adjustments) = working_plan_section(cx, v, weight_lb);
     let derived_exec = today.and_then(|t| derive_session_exec(&plan.week_plan, t));
-    let session_done = build_session_done(&plan.week_plan, today);
+    let mut session_done = build_session_done(&plan.week_plan, today);
+    if let Some(done) = &mut session_done {
+        trace::complete_session_done(cx, done, weight_lb);
+    }
+    let (this_week, block) = trace::build_trace(cx, &plan);
     let next_session = plan
         .hero_day
         .and_then(|d| plan.row(d))
@@ -538,6 +561,8 @@ fn plan_section(cx: &ViewCtx, v: &Verdicts, weight_lb: bool) -> PlanSection {
         adjustments,
         derived_exec,
         session_done,
+        this_week,
+        block,
     }
 }
 
@@ -805,20 +830,45 @@ struct HistorySection {
     youth_activity: Option<YouthActivityView>,
 }
 
+/// The lift history. A best is no news while training is held, so today's sets
+/// carry none then, and an athlete under 18 sees none at all (SAFE-PEDS-001:
+/// the plan is held, and an estimated max is nothing to chase).
+fn shown_lifts(cx: &ViewCtx, held: bool, weight_lb: bool) -> Vec<LiftResultView> {
+    let model = cx.model;
+    let mut lifts = lift_views(&model.sets, &cx.bests, cx.sets_fp, weight_lb);
+    if !held {
+        return lifts;
+    }
+    let youth = model.profile().is_some_and(|p| p.health.youth);
+    let today = model.today_epoch_day;
+    for v in &mut lifts {
+        if youth || today == Some(local_day(v.observed_at, model.today_utc_offset_sec)) {
+            v.e1rm_pr = false;
+            v.best = None;
+        }
+    }
+    lifts
+}
+
 /// The run history views in chronological (observed_at) order, stable for
 /// ties and undated (0) legacy entries, so a backdated log slots into its true
 /// position and the shells' oldest→newest rendering follows log TIME, not
 /// submission order; plus the run progress layered on them, its target marker
 /// at `planned_run_km`. Every run consumer reads `cx.runs`, so each track is
 /// QC'd at most once per view.
-fn history_section(cx: &ViewCtx, planned_run_km: f64, weight_lb: bool) -> HistorySection {
+fn history_section(
+    cx: &ViewCtx,
+    planned_run_km: f64,
+    held: bool,
+    weight_lb: bool,
+) -> HistorySection {
     let model = cx.model;
     let mut runs = run_views(&model.runs, &cx.runs, model.distance_unit());
     let progress = build_run_progress(model, &cx.runs, planned_run_km);
     annotate_run_views(&mut runs, progress.as_ref().map(|p| &p.view));
     crate::memo::retain_runs(&cx.runs.keys);
     HistorySection {
-        lifts: lift_views(&model.sets, cx.sets_fp, weight_lb),
+        lifts: shown_lifts(cx, held, weight_lb),
         runs,
         training_load: build_training_load(model, &cx.runs),
         srpe_load: progress.as_ref().and_then(build_srpe_load),

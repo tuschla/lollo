@@ -24,6 +24,9 @@ use serde::ser::{self, Serialize};
 pub(crate) enum MemoId {
     /// The finished lift list, per set-history fingerprint and display unit.
     LiftViews,
+    /// The lift sessions of the history, per set-history fingerprint, clock
+    /// offset and display unit.
+    LiftSessions,
     /// The finished ordered run list, per fingerprint of the run keys.
     RunViews,
     /// One run's card, per run key.
@@ -34,6 +37,8 @@ pub(crate) enum MemoId {
     RunBestEfforts,
     /// The name index of the set history, per set-history fingerprint.
     SetIndex,
+    /// The new best each set of the history is, per set-history fingerprint.
+    SetBests,
     /// One view's plan snapshots (this week and next), per plan-input
     /// fingerprint.
     PlanSnapshots,
@@ -62,12 +67,14 @@ impl MemoId {
             // entries for an unchanged set log warm at once (the key carries
             // the unit). Each entry is a whole-history list, so the cap bounds
             // the worst-case memory directly.
-            MemoId::LiftViews | MemoId::RunViews => 8,
+            MemoId::LiftViews | MemoId::LiftSessions | MemoId::RunViews => 8,
             // Consecutive views share their inputs: the last result is the
             // only one worth keeping.
-            MemoId::SetIndex | MemoId::PlanSnapshots | MemoId::PastReadiness | MemoId::Guidance => {
-                1
-            }
+            MemoId::SetIndex
+            | MemoId::SetBests
+            | MemoId::PlanSnapshots
+            | MemoId::PastReadiness
+            | MemoId::Guidance => 1,
             // A history repeats a handful of names; plan synthesis adds the
             // catalog's.
             MemoId::ExerciseNames | MemoId::CalisthenicsNames => 1024,

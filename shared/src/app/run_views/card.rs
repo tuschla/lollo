@@ -1,6 +1,7 @@
 use crate::app::format::{fmt_mss, is_ratio_base_km, round_tenths, whole_seconds};
 use crate::app::model::LoggedRun;
 use crate::app::run_metrics::{QcTrack, RunFacts, run_started_at};
+use crate::app::run_views::route::route_thumb;
 use crate::app::view_types::{
     EvidenceTagView, IntervalVerdictView, PaceVariability, RunResultView, RunSplitView,
     SplitVerdict, SplitVerdictView, zone_label,
@@ -232,6 +233,7 @@ fn to_run_view_uncached(r: &LoggedRun, qc: Option<&QcTrack>) -> RunCard {
         // so they are filled after the per-run memo by `annotate_run_views`.
         best_effort_labels: Vec::new(),
         started_at: run_started_at(r, qc),
+        route: route_thumb(track),
     };
     RunCard {
         view,
@@ -268,6 +270,7 @@ fn unmeasurable_gps_view(r: &LoggedRun, hr_pct_max: f64) -> RunResultView {
         srpe_load_au: None,
         best_effort_labels: Vec::new(),
         started_at: run_started_at(r, None),
+        route: Vec::new(),
     }
 }
 

@@ -1,0 +1,234 @@
+//! New bests: one definition for the set, the session and the takeaway, with
+//! and without external load.
+
+use super::*;
+use crate::app::BestKind;
+
+/// Each set as `(exercise, kg, reps, hold, day)`, logged at 18:00 and a minute
+/// apart, RPE 8.
+fn logged(sets: &[(&str, f64, u32, Option<u16>, i64)]) -> (Engine, Model) {
+    let app = Engine;
+    let mut model = Model::default();
+    let last = sets.iter().map(|s| s.4).max().unwrap_or(0);
+    set_today(&app, &mut model, last);
+    for (i, &(exercise, kg, reps, hold, day)) in sets.iter().enumerate() {
+        let at = local_at(day, 18, 0, 0) + i as i64 * 60;
+        let ev = match hold {
+            Some(sec) => cal_hold(exercise, sec, 8.0, at),
+            None => log_set(exercise, kg, reps, 8.0, at),
+        };
+        app.update(with_entry_id(ev, i as u64 + 1), &mut model)
+            .expect_only_render();
+    }
+    (app, model)
+}
+
+/// The best of each logged set as `(kind, value, prior, difference)`.
+fn bests(app: &Engine, model: &Model) -> Vec<Option<(BestKind, String, String, String)>> {
+    app.view(model)
+        .lifts
+        .into_iter()
+        .map(|l| {
+            l.best
+                .map(|b| (b.kind, b.value.text, b.prior.text, b.difference))
+        })
+        .collect()
+}
+
+fn some(
+    kind: BestKind,
+    value: &str,
+    prior: &str,
+    diff: &str,
+) -> Option<(BestKind, String, String, String)> {
+    Some((kind, value.into(), prior.into(), diff.into()))
+}
+
+/// After 100 days off, a set above the last 90 days' (empty) best but under the
+/// all-time one: no surface calls it a new best.
+#[test]
+fn a_gain_on_the_last_90_days_is_no_new_best_below_the_all_time_one() {
+    let (app, model) = logged(&[
+        ("Back squat", 140.0, 5, None, 400),
+        ("Back squat", 100.0, 5, None, 590),
+        ("Back squat", 115.0, 5, None, 600),
+    ]);
+    assert_eq!(bests(&app, &model), [None, None, None]);
+    let fb = app.view(&model).feedback.expect("the gain is named");
+    assert!(fb.message.starts_with("Gain"), "{}", fb.message);
+    assert!(!fb.message.contains("New best"), "{}", fb.message);
+}
+
+/// The set card and the takeaway agree on the gain that is a best on both
+/// counts.
+#[test]
+fn an_all_time_best_is_a_new_best_on_the_set_and_in_the_takeaway() {
+    let (app, model) = logged(&[
+        ("Back squat", 100.0, 5, None, 590),
+        ("Back squat", 110.0, 5, None, 600),
+    ]);
+    assert_eq!(
+        bests(&app, &model),
+        [
+            None,
+            some(BestKind::EstimatedMax, "135.7", "123.3", "12.4 kg")
+        ]
+    );
+    let vm = app.view(&model);
+    assert!(vm.lifts[1].e1rm_pr);
+    let b = vm.lifts[1].best.as_ref().unwrap();
+    assert_eq!(b.prior_observed_at, vm.lifts[0].observed_at);
+    assert_eq!(b.set, "110 kg × 5, 2 reps left");
+    assert!(vm.feedback.unwrap().message.contains("New best"));
+}
+
+/// Isolation lifts and sets of more than 10 effective reps have no reliable
+/// max (strength-006): they are compared by weight, then by reps.
+#[test]
+fn a_lift_without_a_reliable_max_has_weight_and_rep_bests() {
+    let (app, model) = logged(&[
+        ("Biceps curl", 12.5, 10, None, 10),
+        ("Biceps curl", 12.5, 12, None, 12),
+        ("Biceps curl", 15.0, 12, None, 14),
+        ("Biceps curl", 17.5, 5, None, 16),
+        ("Biceps curl", 12.5, 12, None, 18),
+    ]);
+    assert_eq!(
+        bests(&app, &model),
+        [
+            None,
+            some(BestKind::Reps, "12", "10", "2 reps"),
+            some(BestKind::Weight, "15", "12.5", "2.5 kg"),
+            None,
+            None,
+        ]
+    );
+}
+
+/// Without external load: reps, hold time and a harder variant done for its
+/// floor. An attempt under the floor and an easier variant are none.
+#[test]
+fn bodyweight_work_has_bests() {
+    let (app, model) = logged(&[
+        ("Knee push-up", 0.0, 10, None, 10),
+        ("Push-ups", 0.0, 3, None, 12),
+        ("Push-ups", 0.0, 6, None, 14),
+        ("Full push-up", 0.0, 15, None, 16),
+        ("Knee push-up", 0.0, 30, None, 18),
+        ("Front plank", 0.0, 1, Some(40), 18),
+        ("Plank (front)", 0.0, 1, Some(50), 20),
+        ("Burpee", 0.0, 20, None, 20),
+        ("Burpee", 0.0, 22, None, 21),
+    ]);
+    assert_eq!(
+        bests(&app, &model),
+        [
+            None,
+            None,
+            some(BestKind::Variant, "Full push-up", "Knee push-up", ""),
+            some(BestKind::Reps, "15", "6", "9 reps"),
+            None,
+            None,
+            some(BestKind::Hold, "50", "40", "10 s"),
+            None,
+            some(BestKind::Reps, "22", "20", "2 reps"),
+        ]
+    );
+    let msg = app.view(&model).feedback.unwrap().message;
+    assert_eq!(
+        msg,
+        "New best on Burpee: 22 reps, 2 reps left. Up from 20 reps."
+    );
+}
+
+/// The added weight of a pull-up is not its load (CAL-E1RM-001), so it has a
+/// weight best and no estimated max, whatever the profile trains with.
+#[test]
+fn a_weighted_pull_up_has_a_weight_best_and_no_estimated_max() {
+    let (app, model) = logged(&[
+        ("Pull-up", 5.0, 5, None, 10),
+        ("Pull-up", 10.0, 5, None, 12),
+    ]);
+    assert_eq!(
+        bests(&app, &model),
+        [None, some(BestKind::Weight, "10", "5", "5 kg")]
+    );
+}
+
+/// A warm-up with more reps than any heavier set is no best.
+#[test]
+fn a_warm_up_is_no_rep_best() {
+    let (app, model) = logged(&[
+        ("Back squat", 60.0, 5, None, 10),
+        ("Back squat", 140.0, 5, None, 10),
+        ("Back squat", 60.0, 8, None, 12),
+    ]);
+    assert_eq!(bests(&app, &model)[2], None);
+}
+
+/// Training held today: today's sets carry no best, earlier ones keep theirs.
+/// Under 18 none do.
+#[test]
+fn no_best_during_a_hold_or_under_18() {
+    let sets = [
+        ("Back squat", 100.0, 5, None, 590),
+        ("Back squat", 110.0, 5, None, 598),
+        ("Back squat", 120.0, 5, None, 600),
+    ];
+    let marks = |app: &Engine, model: &Model| -> Vec<bool> {
+        let lifts = app.view(model).lifts;
+        assert!(lifts.iter().all(|l| l.e1rm_pr == l.best.is_some()));
+        lifts.iter().map(|l| l.best.is_some()).collect()
+    };
+    let (app, mut model) = logged(&sets);
+    assert_eq!(marks(&app, &model), [false, true, true]);
+    app.update(
+        Event::SubmitReadiness(ReadinessInput {
+            observed_at: local_at(600, 19, 0, 0),
+            ..input(ReadinessSignal::Illness, 2.0)
+        }),
+        &mut model,
+    )
+    .expect_only_render();
+    assert!(app.view(&model).hold_reason.is_some());
+    assert_eq!(marks(&app, &model), [false, true, false]);
+
+    let (app, mut model) = logged(&sets);
+    app.update(
+        Event::SetProfile(Profile {
+            age_years: Some(16.0),
+            ..strength_profile()
+        }),
+        &mut model,
+    )
+    .expect_only_render();
+    assert_eq!(marks(&app, &model), [false; 3]);
+}
+
+/// Pounds: figures and the gain between them read in the profile's unit.
+#[test]
+fn a_best_reads_in_pounds() {
+    let (app, mut model) = logged(&[
+        ("Back squat", 100.0, 5, None, 590),
+        ("Back squat", 110.0, 5, None, 600),
+    ]);
+    app.update(
+        Event::SetProfile(Profile {
+            weight_lb: true,
+            ..strength_profile()
+        }),
+        &mut model,
+    )
+    .expect_only_render();
+    let b = app.view(&model).lifts[1].best.clone().unwrap();
+    assert_eq!(
+        (
+            b.value.text.as_str(),
+            b.prior.text.as_str(),
+            b.difference.as_str()
+        ),
+        ("299", "272", "27 lb")
+    );
+    assert_eq!(b.value.unit, "lb");
+    assert_eq!(b.set, "242.5 lb × 5, 2 reps left");
+}

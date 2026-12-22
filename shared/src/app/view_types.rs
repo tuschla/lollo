@@ -236,15 +236,73 @@ pub struct LiftResultView {
     /// reps×load set). When `Some`, `summary` reads "`<name> - <s> s hold`" and a
     /// shell renders/exports a hold row instead of reps×load.
     pub hold_sec: Option<u16>,
-    /// `true` when this set's e1RM beats every PRIOR e1RM logged for the same
-    /// exercise (a neutral PR marker for the history card; the first set of an
-    /// exercise is never flagged).
+    /// `true` when `best` is an estimated max.
     #[serde(default)]
     pub e1rm_pr: bool,
+    /// The new best this set was when it was logged: it beat every earlier set
+    /// of the exercise. `None` for every other set, for sets logged on a day
+    /// training is held, and for an athlete under 18. There as soon as the set
+    /// is logged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best: Option<BestView>,
     /// Load × reps lifted in this set, kg; `0.0` for a timed hold. The one
     /// tonnage definition a shell sums for a session's or a week's volume.
     #[serde(default)]
     pub tonnage_kg: f64,
+}
+
+/// What a new best measures, the strongest fact first (wire: snake_case).
+#[derive(
+    Serialize, Deserialize, Wire, Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum BestKind {
+    /// The hardest variant of a calisthenics ladder done for its rep (or hold)
+    /// floor. The figures' `text` is the variant's name, `value` its step.
+    Variant,
+    /// The estimated one-rep max.
+    #[default]
+    EstimatedMax,
+    /// The heaviest weight, where no estimated max is reliable.
+    Weight,
+    /// The most reps at a weight (or at bodyweight).
+    Reps,
+    /// The longest hold.
+    Hold,
+}
+
+/// One figure in the profile's unit, in the parts a shell sets in two sizes.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct FigureView {
+    /// The number `text` shows, for a count-up.
+    pub value: f64,
+    /// `"137.1"`; a variant's name for [`BestKind::Variant`].
+    pub text: String,
+    /// `"kg"`, `"lb"`, `"reps"`, `"s"`; empty for a variant.
+    pub unit: String,
+}
+
+/// A set that beat every earlier set of its exercise.
+/// A statement about the log, not a recommendation, so it carries no evidence.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct BestView {
+    pub kind: BestKind,
+    /// The set that is the best ([`LiftResultView::entry_id`]).
+    pub entry_id: u64,
+    pub exercise: String,
+    /// What is measured, to follow the exercise: `"estimated max"`, `"most reps
+    /// at 20 kg"`, `"longest hold"`, `"heaviest weight"`, `"hardest version"`.
+    pub measure: String,
+    pub value: FigureView,
+    /// The best it beat.
+    pub prior: FigureView,
+    /// When that one was set, unix seconds; 0 when undated.
+    pub prior_observed_at: i64,
+    /// How much it beat it by: `"2.9 kg"`, `"2 reps"`, `"5 s"`. Empty for a
+    /// variant.
+    pub difference: String,
+    /// The set itself: `"120 kg × 3, 2 reps left"`.
+    pub set: String,
 }
 
 /// The strength-006 multi-formula e1RM cross-check, flattened for shells.
@@ -509,6 +567,15 @@ pub struct ViewModel {
     /// matching coaching takeaway is `feedback`. `None` until today's planned
     /// session is complete.
     pub session_done: Option<SessionDoneView>,
+    /// The week today is in, as days with their planned and logged work. With
+    /// a plan it is the block's current row. `None` until `SetToday`.
+    pub this_week: Option<WeekTraceView>,
+    /// The training block, a row per week. `None` without a plan, and so for an
+    /// athlete under 18.
+    pub block: Option<BlockView>,
+    /// Every lift session, oldest first.
+    #[serde(default)]
+    pub lift_sessions: Vec<LiftSessionView>,
     /// Every calisthenics ladder with its rungs, for a `Calisthenics` profile
     /// (empty otherwise): the shell's rung picker in setup (starting rung →
     /// `Event::SetCalisthenicsRung`) and the Log chooser grouped by movement.
@@ -761,6 +828,176 @@ pub struct SessionDoneView {
     /// The session title, e.g. "Heavy day".
     pub title: String,
     pub items: Vec<SessionDoneItemView>,
+    /// The work sets done and planned over the lift items ("9 of 14 sets");
+    /// both 0 for a run day.
+    pub sets_done: u16,
+    pub sets_planned: u16,
+    /// The weight moved over every set logged that day, warm-ups and extra
+    /// exercises included. `None` without any (a run, bodyweight work).
+    pub lifted: Option<FigureView>,
+    /// Whole minutes from the first to the last set logged that day. `None`
+    /// under two sets, or when they are not a minute apart.
+    pub minutes: Option<u32>,
+    /// The session's new bests, at most one per exercise, the strongest first.
+    /// A figure beaten twice shows its last value over the best from before
+    /// the session.
+    pub bests: Vec<SessionBestView>,
+}
+
+/// A new best of today's finished session with what a finish screen draws.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct SessionBestView {
+    #[serde(flatten)]
+    pub best: BestView,
+    /// The figure's best per training day, oldest first, at most 8 days with
+    /// this session's last. Empty for a variant and with nothing to connect.
+    #[serde(default)]
+    pub series: Vec<BestPointView>,
+    /// How far an estimated max can be trusted. `None` for a figure that was
+    /// lifted, not estimated.
+    pub evidence: Option<EvidenceTagView>,
+    pub why: Option<WhyView>,
+}
+
+/// One point of a best's trend line, in the unit of the best's `value`.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct BestPointView {
+    pub epoch_day: i64,
+    pub value: f64,
+}
+
+/// What a logged piece of work is (wire: snake_case).
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkKind {
+    /// Sets: lifting or calisthenics.
+    #[default]
+    Lift,
+    Run,
+}
+
+/// One day's logged work of one kind.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct WorkView {
+    pub kind: WorkKind,
+    /// Sets logged; 0 for a run.
+    #[serde(default)]
+    pub sets: u16,
+    /// Kilometers run, one decimal; 0 for sets.
+    #[serde(default)]
+    pub km: f64,
+    /// Whole minutes run; 0 for sets.
+    #[serde(default)]
+    pub minutes: f64,
+    /// The size in the profile's unit: `"14 sets"`, `"8 km"`, `"5 mi"`.
+    pub label: String,
+}
+
+/// The session planned on one day.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct PlannedSessionView {
+    /// Tells lift from run (`discipline`).
+    #[serde(with = "session_type_wire")]
+    pub session_type: SessionType,
+    pub title: String,
+    pub status: SessionStatus,
+    /// Work sets; 0 for a run.
+    #[serde(default)]
+    pub sets: u16,
+    /// Kilometers, for a run planned by distance in this or next week.
+    #[serde(default)]
+    pub km: f64,
+    /// Minutes, for a run planned by time in this or next week.
+    #[serde(default)]
+    pub minutes: f64,
+    /// The size in the profile's unit. Empty when the plan does not know it: a
+    /// run in a later week follows from runs not run yet.
+    pub label: String,
+    /// The day the work that finished this session was logged, when it was
+    /// another day of the week.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credited_from_epoch_day: Option<i64>,
+}
+
+/// One day of a week: what is planned and what was logged.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct DayTraceView {
+    pub epoch_day: i64,
+    /// `None` on a rest day, before the plan started, on a held day, without
+    /// a plan, and in a finished week of the block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planned: Option<PlannedSessionView>,
+    /// Sets first, then the day's runs together. Empty when nothing was logged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub done: Vec<WorkView>,
+}
+
+/// One Monday-to-Sunday week as a line of days.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct WeekTraceView {
+    pub monday_epoch_day: i64,
+    /// Its place in the block, from 1; `None` without a plan.
+    pub number: Option<u8>,
+    /// The calendar weeks this block week has taken: 2 or more when it was
+    /// repeated. 0 for a week ahead and without a plan.
+    #[serde(default)]
+    pub attempts: u8,
+    /// A planned lighter week.
+    #[serde(default)]
+    pub lighter: bool,
+    /// The week today is in.
+    #[serde(default)]
+    pub current: bool,
+    /// Sessions done and planned; both 0 for a week ahead and without a plan.
+    #[serde(default)]
+    pub sessions_done: u8,
+    #[serde(default)]
+    pub sessions_planned: u8,
+    /// The week's logged total: its distance, else its sets; empty for none.
+    pub done_label: String,
+    /// Monday to Sunday.
+    pub days: Vec<DayTraceView>,
+}
+
+/// The training block around this week.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct BlockView {
+    /// This week's place, from 1, and the block's length
+    /// ([`ProgramSummaryView::week`]).
+    pub week: u8,
+    pub weeks_total: u8,
+    /// One row per block week, in order. A repeated week has one row, the
+    /// calendar week that finished it. A race plan longer than 25 weeks shows
+    /// the 12 on either side of this one.
+    pub weeks: Vec<WeekTraceView>,
+}
+
+/// One lift session of the history.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct LiftSessionView {
+    /// The day the session started: a set after midnight stays with it.
+    pub epoch_day: i64,
+    /// The first and the last set's log time, unix seconds: the sets of
+    /// [`ViewModel::lifts`] between them are the session's.
+    pub first_at: i64,
+    pub last_at: i64,
+    pub sets: u16,
+    /// Whole minutes from the first to the last set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes: Option<u32>,
+    /// The weight moved; `None` for bodyweight work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifted: Option<FigureView>,
+    /// In the order first done.
+    pub exercises: Vec<SessionExerciseView>,
+}
+
+/// One exercise of a lift session.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct SessionExerciseView {
+    pub exercise: String,
+    /// Every set logged, warm-ups included.
+    pub sets: u16,
 }
 
 /// One exercise (or the run) of a completed session.
@@ -787,6 +1024,9 @@ pub struct SessionDoneItemView {
     /// Run items: the planned time in minutes, when the run was planned by
     /// time.
     pub run_planned_min: Option<f64>,
+    /// Lift items: the work sets done and planned (0 for a run).
+    pub sets_done: u8,
+    pub sets_planned: u8,
 }
 
 /// One check-in channel still collecting its baseline (`app/mod.rs` `baseline_status`):
@@ -1925,6 +2165,12 @@ pub struct RunResultView {
     /// A shell names, titles and captions a run by this.
     #[serde(default)]
     pub started_at: i64,
+    /// The route as a small drawing: `[x0, y0, x1, y1, …]` in a 1000 × 1000
+    /// box, at most 40 points, north up and y down, the longer side filling the
+    /// box. The shape alone: no position and no scale. Empty for a hand-entered
+    /// or unmeasurable run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub route: Vec<u16>,
 }
 
 /// Running progress over time (self-monitoring against the plan,

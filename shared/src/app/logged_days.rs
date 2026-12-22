@@ -171,9 +171,9 @@ const MAX_TRACKED_WEEKS: i64 = 1_040;
 pub(super) struct PlanWeekRecord {
     pub(super) monday: i64,
     /// The plan's block position that week: the earlier weeks that advanced it.
-    index: u32,
+    pub(super) index: u32,
     /// The Couch to 5K weeks finished before this one.
-    c25k_weeks: u32,
+    pub(super) c25k_weeks: u32,
     pub(super) done: WeekShape,
     pub(super) planned: WeekShape,
     /// The plan started mid-way through this week.

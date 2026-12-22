@@ -26,6 +26,15 @@ pub(super) fn fmt_reps(n: i64) -> String {
     }
 }
 
+/// A set count: "1 set", "14 sets"; empty for none.
+pub(super) fn fmt_sets(n: u16) -> String {
+    match n {
+        0 => String::new(),
+        1 => "1 set".into(),
+        n => format!("{n} sets"),
+    }
+}
+
 /// A Daniels training band's name ("Threshold").
 pub(super) fn vdot_band_name(b: VdotBand) -> &'static str {
     match b {

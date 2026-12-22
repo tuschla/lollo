@@ -85,6 +85,8 @@ fn tier_by_name_matches_names_and_aliases() {
         ("Push-ups", Some((HorizontalPush, 4))),
         ("pushup", Some((HorizontalPush, 4))),
         ("Dips", Some((Dip, 3))),
+        ("Bar dip", Some((Dip, 3))),
+        ("Bar pull-ups", Some((VerticalPull, 4))),
         ("Pistol", Some((Squat, 5))),
         ("Front lever tuck", Some((FrontLever, 0))),
         ("Archer push-ups", Some((HorizontalPush, 7))),

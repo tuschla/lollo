@@ -1778,68 +1778,7 @@
     "safety_critical": false,
     "contested": false
   },
-  "weekly_report": [
-    {
-      "section": "Weekly volume",
-      "summary": "The shares below count time in each heart-rate zone, from each run's average heart rate",
-      "subject": "The shares below count time in each heart-rate zone, from ea",
-      "grade": "Moderate",
-      "citation": "Silva Oliveira, Boppre & Fonseca 2024, Sports Med 54(8):2071-2095 (intensity-distribution meta-analysis)",
-      "confidence": 0.65,
-      "safety_critical": false,
-      "contested": true,
-      "why": {
-        "basis": [
-          "Effective mixes of easy and hard training share about 80% easy running.",
-          "A polarized mix (mostly easy plus some very hard work, little in between) gave a small edge in aerobic capacity (VO2max) only to highly trained athletes over blocks shorter than 12 weeks, and no time-trial advantage over other common mixes.",
-          "The best mix changes with the training phase."
-        ],
-        "grade_note": "Moderate evidence: some good studies support it, but it isn't settled yet. Contested: no agreement yet on how runners should split their training between easy and hard. The plan's default: mostly easy with some moderate and a little hard work in base training, shifting to mostly easy plus hard near the race. Another view: Trained runners do best with almost only easy or very hard running, and little in between (Stoggl & Sperlich 2014; Seiler).",
-        "improves": null
-      },
-      "training_age": ""
-    },
-    {
-      "section": "Weekly volume",
-      "summary": "Long run 6.0 km is 100% of the week and more than twice your average daily distance (2.0 km).",
-      "subject": "Long run 6.0 km is 100% of the week and more than twice your",
-      "prose": true,
-      "grade": "ExpertOpinion",
-      "citation": "Daniels 2022, Daniels' Running Formula (4th ed., Human Kinetics)",
-      "confidence": 0.3,
-      "safety_critical": false,
-      "contested": false,
-      "why": {
-        "basis": [
-          "Long runs: easy to steady pace (10–20% slower than marathon pace), 65–80% of your max heart rate, effort 3–5 out of 10.",
-          "A long run is 25–30% of your weekly distance (Daniels caps a single run at 25%), about 2–2.5 hours at most, and when your weekly distance is low, no more than twice your average daily run."
-        ],
-        "grade_note": "Expert opinion: what experienced coaches do; not yet tested in trials.",
-        "improves": null
-      },
-      "training_age": ""
-    },
-    {
-      "section": "Intensity",
-      "summary": "Easy (Z1) share 100% of run time: meets the 80% easy floor",
-      "subject": "Easy (Z1) share 100% of run time: meets the 80% easy floor",
-      "grade": "Moderate",
-      "citation": "Silva Oliveira, Boppre & Fonseca 2024, Sports Med 54(8):2071-2095 (intensity-distribution meta-analysis)",
-      "confidence": 0.65,
-      "safety_critical": false,
-      "contested": true,
-      "why": {
-        "basis": [
-          "Effective mixes of easy and hard training share about 80% easy running.",
-          "A polarized mix (mostly easy plus some very hard work, little in between) gave a small edge in aerobic capacity (VO2max) only to highly trained athletes over blocks shorter than 12 weeks, and no time-trial advantage over other common mixes.",
-          "The best mix changes with the training phase."
-        ],
-        "grade_note": "Moderate evidence: some good studies support it, but it isn't settled yet. Contested: no agreement yet on how runners should split their training between easy and hard. The plan's default: mostly easy with some moderate and a little hard work in base training, shifting to mostly easy plus hard near the race. Another view: Trained runners do best with almost only easy or very hard running, and little in between (Stoggl & Sperlich 2014; Seiler).",
-        "improves": null
-      },
-      "training_age": ""
-    }
-  ],
+  "weekly_report": [],
   "run_progress": {
     "weekly": [
       {
@@ -4075,6 +4014,730 @@
   "hypertrophy_figures": null,
   "today_epoch_day": 20003,
   "session_done": null,
+  "this_week": {
+    "monday_epoch_day": 20003,
+    "number": 1,
+    "attempts": 1,
+    "lighter": false,
+    "current": true,
+    "sessions_done": 0,
+    "sessions_planned": 5,
+    "done_label": "",
+    "days": [
+      {
+        "epoch_day": 20003,
+        "planned": {
+          "session_type": "Lift(MaxEffort)",
+          "title": "Heavy day",
+          "status": "adjusted",
+          "sets": 14,
+          "km": 0.0,
+          "minutes": 0.0,
+          "label": "14 sets"
+        }
+      },
+      {
+        "epoch_day": 20004,
+        "planned": {
+          "session_type": "Run(Easy)",
+          "title": "Easy run",
+          "status": "planned",
+          "sets": 0,
+          "km": 6.5,
+          "minutes": 0.0,
+          "label": "6.5 km"
+        }
+      },
+      {
+        "epoch_day": 20005,
+        "planned": {
+          "session_type": "Lift(MaxEffort)",
+          "title": "Heavy volume day",
+          "status": "planned",
+          "sets": 15,
+          "km": 0.0,
+          "minutes": 0.0,
+          "label": "15 sets"
+        }
+      },
+      {
+        "epoch_day": 20006
+      },
+      {
+        "epoch_day": 20007,
+        "planned": {
+          "session_type": "Run(Tempo)",
+          "title": "Tempo run",
+          "status": "planned",
+          "sets": 0,
+          "km": 3.0,
+          "minutes": 0.0,
+          "label": "3 km"
+        }
+      },
+      {
+        "epoch_day": 20008
+      },
+      {
+        "epoch_day": 20009,
+        "planned": {
+          "session_type": "Run(LongRun)",
+          "title": "Long run",
+          "status": "planned",
+          "sets": 0,
+          "km": 6.5,
+          "minutes": 0.0,
+          "label": "6.5 km"
+        }
+      }
+    ]
+  },
+  "block": {
+    "week": 1,
+    "weeks_total": 6,
+    "weeks": [
+      {
+        "monday_epoch_day": 20003,
+        "number": 1,
+        "attempts": 1,
+        "lighter": false,
+        "current": true,
+        "sessions_done": 0,
+        "sessions_planned": 5,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20003,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy day",
+              "status": "adjusted",
+              "sets": 14,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "14 sets"
+            }
+          },
+          {
+            "epoch_day": 20004,
+            "planned": {
+              "session_type": "Run(Easy)",
+              "title": "Easy run",
+              "status": "planned",
+              "sets": 0,
+              "km": 6.5,
+              "minutes": 0.0,
+              "label": "6.5 km"
+            }
+          },
+          {
+            "epoch_day": 20005,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy volume day",
+              "status": "planned",
+              "sets": 15,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "15 sets"
+            }
+          },
+          {
+            "epoch_day": 20006
+          },
+          {
+            "epoch_day": 20007,
+            "planned": {
+              "session_type": "Run(Tempo)",
+              "title": "Tempo run",
+              "status": "planned",
+              "sets": 0,
+              "km": 3.0,
+              "minutes": 0.0,
+              "label": "3 km"
+            }
+          },
+          {
+            "epoch_day": 20008
+          },
+          {
+            "epoch_day": 20009,
+            "planned": {
+              "session_type": "Run(LongRun)",
+              "title": "Long run",
+              "status": "planned",
+              "sets": 0,
+              "km": 6.5,
+              "minutes": 0.0,
+              "label": "6.5 km"
+            }
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20010,
+        "number": 2,
+        "attempts": 0,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20010,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy day",
+              "status": "planned",
+              "sets": 14,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "14 sets"
+            }
+          },
+          {
+            "epoch_day": 20011,
+            "planned": {
+              "session_type": "Run(Easy)",
+              "title": "Easy run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20012,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy volume day",
+              "status": "planned",
+              "sets": 15,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "15 sets"
+            }
+          },
+          {
+            "epoch_day": 20013
+          },
+          {
+            "epoch_day": 20014,
+            "planned": {
+              "session_type": "Run(Tempo)",
+              "title": "Tempo run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20015
+          },
+          {
+            "epoch_day": 20016,
+            "planned": {
+              "session_type": "Run(LongRun)",
+              "title": "Long run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20017,
+        "number": 3,
+        "attempts": 0,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20017,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy day",
+              "status": "planned",
+              "sets": 14,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "14 sets"
+            }
+          },
+          {
+            "epoch_day": 20018,
+            "planned": {
+              "session_type": "Run(Easy)",
+              "title": "Easy run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20019,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy volume day",
+              "status": "planned",
+              "sets": 15,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "15 sets"
+            }
+          },
+          {
+            "epoch_day": 20020
+          },
+          {
+            "epoch_day": 20021,
+            "planned": {
+              "session_type": "Run(Tempo)",
+              "title": "Tempo run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20022
+          },
+          {
+            "epoch_day": 20023,
+            "planned": {
+              "session_type": "Run(LongRun)",
+              "title": "Long run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20024,
+        "number": 4,
+        "attempts": 0,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20024,
+            "planned": {
+              "session_type": "Run(Easy)",
+              "title": "Easy run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20025,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy day",
+              "status": "planned",
+              "sets": 14,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "14 sets"
+            }
+          },
+          {
+            "epoch_day": 20026
+          },
+          {
+            "epoch_day": 20027,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy volume day",
+              "status": "planned",
+              "sets": 15,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "15 sets"
+            }
+          },
+          {
+            "epoch_day": 20028,
+            "planned": {
+              "session_type": "Run(Easy)",
+              "title": "Easy run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20029
+          },
+          {
+            "epoch_day": 20030,
+            "planned": {
+              "session_type": "Run(LongRun)",
+              "title": "Long run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20031,
+        "number": 5,
+        "attempts": 0,
+        "lighter": false,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20031,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy day",
+              "status": "planned",
+              "sets": 14,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "14 sets"
+            }
+          },
+          {
+            "epoch_day": 20032,
+            "planned": {
+              "session_type": "Run(Easy)",
+              "title": "Easy run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20033,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy volume day",
+              "status": "planned",
+              "sets": 15,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "15 sets"
+            }
+          },
+          {
+            "epoch_day": 20034
+          },
+          {
+            "epoch_day": 20035,
+            "planned": {
+              "session_type": "Run(Tempo)",
+              "title": "Tempo run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20036
+          },
+          {
+            "epoch_day": 20037,
+            "planned": {
+              "session_type": "Run(LongRun)",
+              "title": "Long run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          }
+        ]
+      },
+      {
+        "monday_epoch_day": 20038,
+        "number": 6,
+        "attempts": 0,
+        "lighter": true,
+        "current": false,
+        "sessions_done": 0,
+        "sessions_planned": 0,
+        "done_label": "",
+        "days": [
+          {
+            "epoch_day": 20038,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy day (lighter week)",
+              "status": "planned",
+              "sets": 9,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "9 sets"
+            }
+          },
+          {
+            "epoch_day": 20039,
+            "planned": {
+              "session_type": "Run(Easy)",
+              "title": "Easy run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20040,
+            "planned": {
+              "session_type": "Lift(MaxEffort)",
+              "title": "Heavy volume day (lighter week)",
+              "status": "planned",
+              "sets": 9,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": "9 sets"
+            }
+          },
+          {
+            "epoch_day": 20041
+          },
+          {
+            "epoch_day": 20042,
+            "planned": {
+              "session_type": "Run(Tempo)",
+              "title": "Tempo run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          },
+          {
+            "epoch_day": 20043
+          },
+          {
+            "epoch_day": 20044,
+            "planned": {
+              "session_type": "Run(LongRun)",
+              "title": "Long run",
+              "status": "planned",
+              "sets": 0,
+              "km": 0.0,
+              "minutes": 0.0,
+              "label": ""
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "lift_sessions": [
+    {
+      "epoch_day": 19993,
+      "first_at": 1727460000,
+      "last_at": 1727460000,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 19994,
+      "first_at": 1727546400,
+      "last_at": 1727546400,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 19995,
+      "first_at": 1727632800,
+      "last_at": 1727632800,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 19996,
+      "first_at": 1727719200,
+      "last_at": 1727719200,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 19997,
+      "first_at": 1727805600,
+      "last_at": 1727805600,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 19998,
+      "first_at": 1727892000,
+      "last_at": 1727892000,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 19999,
+      "first_at": 1727978400,
+      "last_at": 1727978400,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 20000,
+      "first_at": 1728064800,
+      "last_at": 1728064800,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 20001,
+      "first_at": 1728151200,
+      "last_at": 1728151200,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    },
+    {
+      "epoch_day": 20002,
+      "first_at": 1728237600,
+      "last_at": 1728237600,
+      "sets": 1,
+      "lifted": {
+        "value": 360.0,
+        "text": "360",
+        "unit": "kg"
+      },
+      "exercises": [
+        {
+          "exercise": "Back Squat",
+          "sets": 1
+        }
+      ]
+    }
+  ],
   "calisthenics_ladders": [],
   "hold_resolutions": [],
   "illness_check_prompt": false,

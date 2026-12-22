@@ -2664,6 +2664,18 @@ data class ViewModel(
      */
     val session_done: SessionDoneView? = null,
     /**
+     * The week today is in, as days with their planned and logged work. With
+     * a plan it is the block's current row. `None` until `SetToday`.
+     */
+    val this_week: WeekTraceView? = null,
+    /**
+     * The training block, a row per week. `None` without a plan, and so for an
+     * athlete under 18.
+     */
+    val block: BlockView? = null,
+    /** Every lift session, oldest first. */
+    val lift_sessions: List<LiftSessionView> = emptyList(),
+    /**
      * Every calisthenics ladder with its rungs, for a `Calisthenics` profile
      * (empty otherwise): the shell's rung picker in setup (starting rung →
      * `Event::SetCalisthenicsRung`) and the Log chooser grouped by movement.
@@ -3063,12 +3075,15 @@ data class LiftResultView(
      * shell renders/exports a hold row instead of reps×load.
      */
     val hold_sec: Int? = null,
-    /**
-     * `true` when this set's e1RM beats every PRIOR e1RM logged for the same
-     * exercise (a neutral PR marker for the history card; the first set of an
-     * exercise is never flagged).
-     */
+    /** `true` when `best` is an estimated max. */
     val e1rm_pr: Boolean = false,
+    /**
+     * The new best this set was when it was logged: it beat every earlier set
+     * of the exercise. `None` for every other set, for sets logged on a day
+     * training is held, and for an athlete under 18. There as soon as the set
+     * is logged.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val best: BestView? = null,
     /**
      * Load × reps lifted in this set, kg; `0.0` for a timed hold. The one
      * tonnage definition a shell sums for a session's or a week's volume.
@@ -3097,6 +3112,80 @@ data class E1rmRangeView(
     val evidence: EvidenceTagView
         get() = EvidenceTagView(grade, citation, confidence, safety_critical, contested)
 }
+
+/**
+ * A set that beat every earlier set of its exercise.
+ * A statement about the log, not a recommendation, so it carries no evidence.
+ */
+@Serializable
+data class BestView(
+    val kind: BestKind = BestKind.EstimatedMax,
+    /** The set that is the best ([`LiftResultView::entry_id`]). */
+    val entry_id: Long = 0L,
+    val exercise: String = "",
+    /**
+     * What is measured, to follow the exercise: `"estimated max"`, `"most reps
+     * at 20 kg"`, `"longest hold"`, `"heaviest weight"`, `"hardest version"`.
+     */
+    val measure: String = "",
+    val value: FigureView = FigureView(),
+    /** The best it beat. */
+    val prior: FigureView = FigureView(),
+    /** When that one was set, unix seconds; 0 when undated. */
+    val prior_observed_at: Long = 0L,
+    /**
+     * How much it beat it by: `"2.9 kg"`, `"2 reps"`, `"5 s"`. Empty for a
+     * variant.
+     */
+    val difference: String = "",
+    /** The set itself: `"120 kg × 3, 2 reps left"`. */
+    val set: String = "",
+)
+
+/** What a new best measures, the strongest fact first (wire: snake_case). */
+@Serializable
+enum class BestKind {
+    /**
+     * The hardest variant of a calisthenics ladder done for its rep (or hold)
+     * floor. The figures' `text` is the variant's name, `value` its step.
+     */
+    @SerialName("variant")
+    Variant,
+    /** The estimated one-rep max. */
+    @SerialName("estimated_max")
+    EstimatedMax,
+    /** The heaviest weight, where no estimated max is reliable. */
+    @SerialName("weight")
+    Weight,
+    /** The most reps at a weight (or at bodyweight). */
+    @SerialName("reps")
+    Reps,
+    /** The longest hold. */
+    @SerialName("hold")
+    Hold,
+    ;
+
+    /** The wire string. */
+    val wire: String
+        get() = when (this) {
+            Variant -> "variant"
+            EstimatedMax -> "estimated_max"
+            Weight -> "weight"
+            Reps -> "reps"
+            Hold -> "hold"
+        }
+}
+
+/** One figure in the profile's unit, in the parts a shell sets in two sizes. */
+@Serializable
+data class FigureView(
+    /** The number `text` shows, for a count-up. */
+    val value: Double = 0.0,
+    /** `"137.1"`; a variant's name for [`BestKind::Variant`]. */
+    val text: String = "",
+    /** `"kg"`, `"lb"`, `"reps"`, `"s"`; empty for a variant. */
+    val unit: String = "",
+)
 
 /** One logged run with derived zone / pace / spike flag, flattened for shells. */
 @Serializable
@@ -3232,6 +3321,13 @@ data class RunResultView(
      * A shell names, titles and captions a run by this.
      */
     val started_at: Long = 0L,
+    /**
+     * The route as a small drawing: `[x0, y0, x1, y1, …]` in a 1000 × 1000
+     * box, at most 40 points, north up and y down, the longer side filling the
+     * box. The shape alone: no position and no scale. Empty for a hand-entered
+     * or unmeasurable run.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val route: List<Int> = emptyList(),
 ) {
     val evidence: EvidenceTagView
         get() = EvidenceTagView(grade, citation, confidence, safety_critical, contested)
@@ -4875,6 +4971,28 @@ data class SessionDoneView(
     /** The session title, e.g. "Heavy day". */
     val title: String = "",
     val items: List<SessionDoneItemView> = emptyList(),
+    /**
+     * The work sets done and planned over the lift items ("9 of 14 sets");
+     * both 0 for a run day.
+     */
+    val sets_done: Int = 0,
+    val sets_planned: Int = 0,
+    /**
+     * The weight moved over every set logged that day, warm-ups and extra
+     * exercises included. `None` without any (a run, bodyweight work).
+     */
+    val lifted: FigureView? = null,
+    /**
+     * Whole minutes from the first to the last set logged that day. `None`
+     * under two sets, or when they are not a minute apart.
+     */
+    val minutes: Int? = null,
+    /**
+     * The session's new bests, at most one per exercise, the strongest first.
+     * A figure beaten twice shows its last value over the best from before
+     * the session.
+     */
+    val bests: List<SessionBestView> = emptyList(),
 )
 
 /** One exercise (or the run) of a completed session. */
@@ -4908,6 +5026,195 @@ data class SessionDoneItemView(
      * time.
      */
     val run_planned_min: Double? = null,
+    /** Lift items: the work sets done and planned (0 for a run). */
+    val sets_done: Int = 0,
+    val sets_planned: Int = 0,
+)
+
+/** A new best of today's finished session with what a finish screen draws. */
+@Serializable
+data class SessionBestView(
+    val kind: BestKind = BestKind.EstimatedMax,
+    /** The set that is the best ([`LiftResultView::entry_id`]). */
+    val entry_id: Long = 0L,
+    val exercise: String = "",
+    /**
+     * What is measured, to follow the exercise: `"estimated max"`, `"most reps
+     * at 20 kg"`, `"longest hold"`, `"heaviest weight"`, `"hardest version"`.
+     */
+    val measure: String = "",
+    val value: FigureView = FigureView(),
+    /** The best it beat. */
+    val prior: FigureView = FigureView(),
+    /** When that one was set, unix seconds; 0 when undated. */
+    val prior_observed_at: Long = 0L,
+    /**
+     * How much it beat it by: `"2.9 kg"`, `"2 reps"`, `"5 s"`. Empty for a
+     * variant.
+     */
+    val difference: String = "",
+    /** The set itself: `"120 kg × 3, 2 reps left"`. */
+    val set: String = "",
+    /**
+     * The figure's best per training day, oldest first, at most 8 days with
+     * this session's last. Empty for a variant and with nothing to connect.
+     */
+    val series: List<BestPointView> = emptyList(),
+    /**
+     * How far an estimated max can be trusted. `None` for a figure that was
+     * lifted, not estimated.
+     */
+    val evidence: EvidenceTagView? = null,
+    val why: WhyView? = null,
+) {
+    val best: BestView
+        get() = BestView(kind, entry_id, exercise, measure, value, prior, prior_observed_at, difference, set)
+}
+
+/** One point of a best's trend line, in the unit of the best's `value`. */
+@Serializable
+data class BestPointView(
+    val epoch_day: Long = 0L,
+    val value: Double = 0.0,
+)
+
+/** One Monday-to-Sunday week as a line of days. */
+@Serializable
+data class WeekTraceView(
+    val monday_epoch_day: Long = 0L,
+    /** Its place in the block, from 1; `None` without a plan. */
+    val number: Int? = null,
+    /**
+     * The calendar weeks this block week has taken: 2 or more when it was
+     * repeated. 0 for a week ahead and without a plan.
+     */
+    val attempts: Int = 0,
+    /** A planned lighter week. */
+    val lighter: Boolean = false,
+    /** The week today is in. */
+    val current: Boolean = false,
+    /** Sessions done and planned; both 0 for a week ahead and without a plan. */
+    val sessions_done: Int = 0,
+    val sessions_planned: Int = 0,
+    /** The week's logged total: its distance, else its sets; empty for none. */
+    val done_label: String = "",
+    /** Monday to Sunday. */
+    val days: List<DayTraceView> = emptyList(),
+)
+
+/** One day of a week: what is planned and what was logged. */
+@Serializable
+data class DayTraceView(
+    val epoch_day: Long = 0L,
+    /**
+     * `None` on a rest day, before the plan started, on a held day, without
+     * a plan, and in a finished week of the block.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val planned: PlannedSessionView? = null,
+    /** Sets first, then the day's runs together. Empty when nothing was logged. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val done: List<WorkView> = emptyList(),
+)
+
+/** The session planned on one day. */
+@Serializable
+data class PlannedSessionView(
+    /** Tells lift from run (`discipline`). */
+    val session_type: SessionType = SessionType.Rest,
+    val title: String = "",
+    val status: SessionStatus = SessionStatus.Planned,
+    /** Work sets; 0 for a run. */
+    val sets: Int = 0,
+    /** Kilometers, for a run planned by distance in this or next week. */
+    val km: Double = 0.0,
+    /** Minutes, for a run planned by time in this or next week. */
+    val minutes: Double = 0.0,
+    /**
+     * The size in the profile's unit. Empty when the plan does not know it: a
+     * run in a later week follows from runs not run yet.
+     */
+    val label: String = "",
+    /**
+     * The day the work that finished this session was logged, when it was
+     * another day of the week.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val credited_from_epoch_day: Long? = null,
+)
+
+/** One day's logged work of one kind. */
+@Serializable
+data class WorkView(
+    val kind: WorkKind = WorkKind.Lift,
+    /** Sets logged; 0 for a run. */
+    val sets: Int = 0,
+    /** Kilometers run, one decimal; 0 for sets. */
+    val km: Double = 0.0,
+    /** Whole minutes run; 0 for sets. */
+    val minutes: Double = 0.0,
+    /** The size in the profile's unit: `"14 sets"`, `"8 km"`, `"5 mi"`. */
+    val label: String = "",
+)
+
+/** What a logged piece of work is (wire: snake_case). */
+@Serializable
+enum class WorkKind {
+    /** Sets: lifting or calisthenics. */
+    @SerialName("lift")
+    Lift,
+    @SerialName("run")
+    Run,
+    ;
+
+    /** The wire string. */
+    val wire: String
+        get() = when (this) {
+            Lift -> "lift"
+            Run -> "run"
+        }
+}
+
+/** The training block around this week. */
+@Serializable
+data class BlockView(
+    /**
+     * This week's place, from 1, and the block's length
+     * ([`ProgramSummaryView::week`]).
+     */
+    val week: Int = 0,
+    val weeks_total: Int = 0,
+    /**
+     * One row per block week, in order. A repeated week has one row, the
+     * calendar week that finished it. A race plan longer than 25 weeks shows
+     * the 12 on either side of this one.
+     */
+    val weeks: List<WeekTraceView> = emptyList(),
+)
+
+/** One lift session of the history. */
+@Serializable
+data class LiftSessionView(
+    /** The day the session started: a set after midnight stays with it. */
+    val epoch_day: Long = 0L,
+    /**
+     * The first and the last set's log time, unix seconds: the sets of
+     * [`ViewModel::lifts`] between them are the session's.
+     */
+    val first_at: Long = 0L,
+    val last_at: Long = 0L,
+    val sets: Int = 0,
+    /** Whole minutes from the first to the last set. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val minutes: Int? = null,
+    /** The weight moved; `None` for bodyweight work. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val lifted: FigureView? = null,
+    /** In the order first done. */
+    val exercises: List<SessionExerciseView> = emptyList(),
+)
+
+/** One exercise of a lift session. */
+@Serializable
+data class SessionExerciseView(
+    val exercise: String = "",
+    /** Every set logged, warm-ups included. */
+    val sets: Int = 0,
 )
 
 /** One calisthenics ladder for pickers. */

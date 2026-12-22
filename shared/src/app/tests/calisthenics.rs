@@ -257,6 +257,69 @@ fn calisthenics_layoff_steps_rung_down_and_cites_reentry() {
     );
 }
 
+/// One wall push-up set and one push-up set in a session, the only push-up work
+/// in 12 weeks. The ladder steps back from the harder rung, not from the wall.
+#[test]
+fn a_tied_session_steps_back_from_the_harder_rung_that_met_its_floor() {
+    let (app, mut model) = planned_on(calisthenics_profile(), [], MON);
+    log_sets(&app, &mut model, "Wall push-up", 1, 16, 9.0, MON - 64);
+    log_sets(&app, &mut model, "Push ups", 1, 15, 9.0, MON - 64);
+    let it = push_item(&app, &model);
+    assert_eq!(it.exercise, "Incline push-up (low)");
+    assert!(it.why.basis.contains("2 steps easier"), "{}", it.why.basis);
+}
+
+/// A tied harder rung under its band floor is an attempt, and a harder
+/// straight-arm hold waits for its tendon window.
+#[test]
+fn a_tied_session_keeps_the_easier_rung_without_a_harder_floor() {
+    let (app, mut model) = planned_on(calisthenics_profile(), [], MON);
+    log_sets(&app, &mut model, "Knee push-up", 1, 7, 8.0, MON - 2);
+    log_sets(&app, &mut model, "Full push-up", 1, 3, 10.0, MON - 2);
+    assert_eq!(push_item(&app, &model).exercise, "Knee push-up");
+    for lever in ["Tuck front lever", "Advanced tuck front lever"] {
+        app.update(cal_hold(lever, 8, 8.0, (MON - 2) * DAY_SEC), &mut model)
+            .expect_only_render();
+    }
+    let fl = cal_item(&app.view(&model), Lad::FrontLever).unwrap();
+    assert_eq!(fl.exercise, "Tuck front lever");
+}
+
+/// The card after a long break asks for one max-reps test set first. That set
+/// moves the ladder back up although the working sets after it stay in the
+/// band; a session without a break needs every set over the threshold.
+#[test]
+fn one_test_set_after_a_long_break_moves_back_up() {
+    for (last, want) in [(64, "Full push-up"), (9, "Incline push-up (low)")] {
+        let (app, mut model) = planned_on(calisthenics_profile(), [], MON);
+        let from = if last > 56 {
+            "Full push-up"
+        } else {
+            "Incline push-up (low)"
+        };
+        log_sets(&app, &mut model, from, 3, 6, 8.0, MON - last);
+        let low = "Incline push-up (low)";
+        log_sets(&app, &mut model, low, 1, 20, 9.0, MON - 1);
+        log_sets(&app, &mut model, low, 2, 7, 8.0, MON - 1);
+        assert_eq!(push_item(&app, &model).exercise, want, "{last} days");
+    }
+}
+
+/// At the easiest version there is nothing to step down to, and the card does
+/// not claim a step.
+#[test]
+fn a_break_at_the_easiest_version_claims_no_step_down() {
+    let (app, mut model) = planned_on(calisthenics_profile(), [], MON);
+    log_sets(&app, &mut model, "Wall push-up", 2, 10, 8.0, MON - 64);
+    let it = push_item(&app, &model);
+    assert_eq!(it.exercise, "Wall push-up");
+    assert!(
+        it.why.basis.contains("haven't trained this for a while."),
+        "{}",
+        it.why.basis
+    );
+}
+
 #[test]
 fn straight_arm_layoff_resets_acclimation_window() {
     let (app, mut model) = planned_on(calisthenics_profile(), [], MON);

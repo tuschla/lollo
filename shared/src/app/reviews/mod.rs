@@ -14,12 +14,12 @@ mod trend;
 
 pub(super) use exec::{DerivedExec, build_session_done, derive_session_exec};
 pub(super) use last_time::annotate_last_time;
-pub(super) use mastery::detect_mastery;
+pub(super) use mastery::{detect_mastery, pr_e1rm};
 pub(super) use rows::{
     ReviewCtx, next_time_add_superseded, remaining_sets_call_spent, review_views,
 };
 pub(super) use session_feedback::{
-    FeedbackCtx, build_feedback, feedback_track_split, latest_run_spike, link_win_advice,
+    FeedbackCtx, build_feedback, feedback_track_split, latest_run_spike, link_win_advice, reserve,
 };
 pub(super) use split::{
     FEEDBACK_FRESH_DAYS, merged_review, review_adjustment_expired, review_age_days,

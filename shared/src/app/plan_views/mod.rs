@@ -6,6 +6,7 @@
 mod adjust_fold;
 mod adjustments;
 mod basis;
+mod block;
 mod calis_views;
 mod completion;
 mod consistency;
@@ -22,6 +23,7 @@ mod week_anchors;
 mod week_moves;
 
 pub(super) use basis::render_basis;
+pub(super) use block::{BlockPlan, BlockWeek};
 pub(super) use calis_views::build_calisthenics_ladders;
 pub(super) use completion::{finished_status, last_top_set};
 pub(super) use consistency::{Discipline, build_consistency};
