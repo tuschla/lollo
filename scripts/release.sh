@@ -6,7 +6,9 @@
 #
 #   scripts/release.sh 0.2.0
 #
-# Run it on an up-to-date main whose CI is green.
+# Run it on an up-to-date main. The commit needs a finished, successful CI run, and
+# every other workflow that ran on it must have passed too: release.yml runs no
+# tests. Needs a logged-in gh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,10 +22,20 @@ git fetch -q origin main --tags
 [[ $(git rev-parse HEAD) == $(git rev-parse origin/main) ]] || { echo "main isn't origin/main" >&2; exit 1; }
 ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "$TAG exists" >&2; exit 1; }
 
+# "<workflow><TAB><result>" of each workflow's latest run on this commit of main.
+RUNS=$(gh run list --branch main --commit "$(git rev-parse HEAD)" --limit 100 \
+  --json workflowName,status,conclusion,createdAt \
+  --jq 'group_by(.workflowName)[] | max_by(.createdAt)
+        | [.workflowName, if .status == "completed" then .conclusion else .status end] | @tsv')
+FAILED=$(grep -v $'\tsuccess$' <<<"$RUNS" || true)
+[[ -z $FAILED ]] || { printf 'CI is not green on this commit:\n%s\n' "$FAILED" >&2; exit 1; }
+grep -qx $'CI\tsuccess' <<<"$RUNS" || { echo "CI has not run on this commit: gh workflow run ci.yml --ref main" >&2; exit 1; }
+
 BUILD=$(( $(sed -n 's/^CURRENT_PROJECT_VERSION *= *//p' app-version.xcconfig) + 1 ))
 sed -i -e "s/^MARKETING_VERSION *=.*/MARKETING_VERSION = $VERSION/" \
        -e "s/^CURRENT_PROJECT_VERSION *=.*/CURRENT_PROJECT_VERSION = $BUILD/" app-version.xcconfig
 git commit -q -m "Release $VERSION" app-version.xcconfig
 git tag -a "$TAG" -m "lollo $VERSION"
-git push -q origin main "$TAG"
+# Atomic: the tag must not start a release from a commit main refused.
+git push -q --atomic origin main "$TAG"
 echo "pushed $TAG (build $BUILD): https://github.com/tuschla/lollo/actions/workflows/release.yml"
