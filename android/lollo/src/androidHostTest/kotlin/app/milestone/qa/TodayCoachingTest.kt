@@ -27,10 +27,12 @@ import app.milestone.R
 import app.milestone.ReadinessSignal
 import app.milestone.SessionStatus
 import app.milestone.planDateLabel
+import app.milestone.todayEpochDay
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -171,7 +173,11 @@ class TodayCoachingTest {
 
     @Test
     fun moveSession_movesTodaysSessionOffToday() {
-        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
+        // One lift day a week, on today's weekday: every later day of the week keeps
+        // its distance from it and from next week's. Sunday has no later day.
+        val weekday = Math.floorMod(todayEpochDay() + 3, 7L).toInt()
+        assumeTrue("a day is left this week", weekday < 6)
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile().copy(trainingWeekdays = 1 shl weekday)))
         rule.launchApp()
         rule.assertCountEventually(hasText(str(R.string.main_todays_session).uppercase(Locale.US)), 1)
         rule.onNode(hasClickAction() and hasContentDescription(str(R.string.main_move_session), substring = true)).performClick()
