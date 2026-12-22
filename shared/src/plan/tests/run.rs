@@ -1434,6 +1434,14 @@ fn strides_attached_to_easy_day_after_base_week_2() {
     }
 }
 
+/// Anchors with `weeks` Couch to 5K weeks finished.
+fn c25k_done(weeks: u32) -> Anchors {
+    Anchors {
+        c25k_weeks_done: weeks,
+        ..Anchors::default()
+    }
+}
+
 #[test]
 fn c25k_week_one_prescribes_8x60s_90s_run_walk_and_no_long_run() {
     let p = runner(GoalDistance::C25k, 3, 15.0);
@@ -1460,7 +1468,7 @@ fn c25k_week_one_prescribes_8x60s_90s_run_walk_and_no_long_run() {
 #[test]
 fn c25k_week_nine_is_30_min_continuous() {
     let p = runner(GoalDistance::C25k, 3, 15.0);
-    let prog = synthesize(&PlanProfile::new(&p), &Anchors::default(), 8).unwrap();
+    let prog = synthesize(&PlanProfile::new(&p), &c25k_done(8), 0).unwrap();
     let continuous = prog
         .mesocycle
         .sessions
@@ -1474,7 +1482,7 @@ fn c25k_week_nine_is_30_min_continuous() {
 #[test]
 fn c25k_week_five_runs_follow_the_nhs_bouts_in_order() {
     let p = runner(GoalDistance::C25k, 3, 15.0);
-    let (plan, sessions) = week(&p, &Anchors::default(), 4);
+    let (plan, sessions) = week(&p, &c25k_done(4), 0);
     assert_eq!(plan.programme, RunProgramme::C25k { week: 5 });
     let bouts: Vec<Vec<(u16, u16)>> = sessions
         .iter()
@@ -1511,7 +1519,7 @@ fn c25k_never_skips_the_bridge_run_with_fewer_run_days() {
         training_weekdays: Some(0b000_0101),
         ..p
     };
-    let (_, sessions) = week(&p, &Anchors::default(), 4);
+    let (_, sessions) = week(&p, &c25k_done(4), 0);
     let bouts: Vec<Vec<(u16, u16)>> = sessions
         .iter()
         .map(|s| {

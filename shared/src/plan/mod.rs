@@ -26,7 +26,7 @@ mod volume;
 use crate::evidence::claims;
 use crate::hybrid;
 use crate::individualization::TrainingAge;
-use crate::profile::{HybridLead, PlanProfile};
+use crate::profile::{HybridLead, PlanProfile, WeekShape};
 use crate::running::{self, GoalDistance};
 use crate::schema::{Goal, MesoPhase, Mesocycle, Program, Recommended, Session, SessionType};
 use crate::strength::{self, LiftGoal};
@@ -48,8 +48,8 @@ pub(crate) use hypertrophy::{
 pub(crate) use regions::{DayRegion, lift_template};
 pub use run::prescribed_run_km;
 pub(crate) use schedule::{
-    DayLoad, MoveBlock, MoveConflict, SAME_MUSCLE_GAP_H, SpacingRule, move_conflict, move_options,
-    session_load,
+    DayLoad, MoveBlock, MoveConflict, SAME_MUSCLE_GAP_H, SpacingRule, WeekLoads, move_conflict,
+    move_options, session_load,
 };
 
 /// Lifting accumulation block length: 5 load weeks before a deload week
@@ -175,6 +175,53 @@ pub fn lift_deload_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> 
         placement.lifts.iter().map(|(d, _)| *d).collect()
     });
     is_lift_deload(pp, true, taper_offset)
+}
+
+/// Whether plan week `week_index` is a planned lighter week of the lifting block
+/// or of the rolling run cycle. Such a week lasts one calendar week however much
+/// of it was trained (HYP-DELOAD-RX-001, 03-hypertrophy.md:394 "Execute a deload
+/// as one week"), so it never repeats. The two sides are never lighter in
+/// consecutive plan weeks, so a break moves the plan on by one week at most.
+pub fn lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool {
+    (pp.lifts() && lift_block_position(pp, week_index).recovery)
+        || run::rolling_recovery_week(pp, week_index, Some(week_monday))
+}
+
+/// The lift and run days laid out in plan week `week_index` (Monday
+/// `week_monday`) of the plan started on `plan_start`: the profile's week shape,
+/// except that a race week and a meet taper drop sessions and are counted as
+/// synthesized. Zero while the plan is withheld.
+pub fn planned_week(
+    pp: &PlanProfile,
+    week_index: u32,
+    week_monday: i64,
+    plan_start: i64,
+) -> WeekShape {
+    if pp.withheld().is_some() {
+        return WeekShape::default();
+    }
+    let race_week = pp.runs()
+        && run::race_days_out(pp.profile(), Some(week_monday)).is_some_and(|days| days < 7);
+    let meet_taper = meet_taper_offset(pp, Some(week_monday), || (0..7).collect()).is_some();
+    if !race_week && !meet_taper {
+        return pp.shape();
+    }
+    let anchors = Anchors {
+        plan_start_epoch_day: Some(plan_start),
+        ..Anchors::profile_only(Some(week_monday), None)
+    };
+    let mut shape = WeekShape::default();
+    for s in synthesize(pp, &anchors, week_index)
+        .iter()
+        .flat_map(|p| &p.mesocycle.sessions)
+    {
+        match s.session_type {
+            SessionType::Lift(_) => shape.lift_days += 1,
+            SessionType::Run(_) => shape.run_days += 1,
+            SessionType::Rest => {}
+        }
+    }
+    shape
 }
 
 /// The run-week request for this profile's week. Hybrid dosing:
@@ -572,7 +619,9 @@ fn fill_rest_days(sessions: &mut Vec<Session>) {
 
 /// The program's phase and block length (the summary's "week N of M"): the
 /// lifting block for anyone who lifts (Deload in its deload week, else the run
-/// phase, else Build), otherwise the run block.
+/// phase, else Build), otherwise the run block. A run recovery week reads Deload
+/// only when running leads: a lifting-led hybrid's lifts keep their full sets
+/// that week.
 fn program_phase_weeks(
     pp: &PlanProfile,
     lift_deload: bool,
@@ -582,7 +631,13 @@ fn program_phase_weeks(
         let phase = if lift_deload {
             MesoPhase::Deload
         } else {
-            run_plan.map_or(MesoPhase::Build, |p| p.phase)
+            run_plan.map_or(MesoPhase::Build, |p| {
+                if pp.hybrid_lead() == Some(HybridLead::Lifting) {
+                    p.cycle_phase
+                } else {
+                    p.phase
+                }
+            })
         };
         return (phase, lift_cycle_len(pp));
     }

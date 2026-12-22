@@ -15,6 +15,31 @@ fn move_session(app: &Engine, model: &mut Model, from: i64, to: i64) {
     .expect_only_render();
 }
 
+/// A lifter with two full-body days a week.
+fn two_day_lifter() -> Profile {
+    Profile {
+        lift_days_per_week: Some(2),
+        ..strength_profile()
+    }
+}
+
+/// A full-body day three times a week leaves no make-up day: every free day is
+/// next to one of them, Sunday to next Monday's.
+#[test]
+fn a_missed_monday_of_three_full_body_days_has_no_make_up_day() {
+    let (app, mut model) = planned_strength_model(true);
+    set_today(&app, &mut model, MON + 1);
+    let monday = day_row(&app, &model, MON);
+    assert!(monday.move_targets.is_empty(), "{:?}", monday.move_targets);
+    let c = app.view(&model).consistency.expect("consistency view");
+    assert!(
+        c.notes
+            .iter()
+            .any(|n| n.summary.starts_with("Missed Monday's")
+                && n.summary.ends_with(". Carry on with the plan."))
+    );
+}
+
 /// A hybrid (`sample_profile`) week restarted on the first of two adjacent
 /// planned days, so no earlier missed day competes for swapped work; today
 /// is that first day. `pick` maps the session types of days `d` and `d + 1`
@@ -43,15 +68,17 @@ fn hybrid_pair(
 
 #[test]
 fn move_session_moves_todays_session_and_blocks_a_spacing_violation() {
-    // Pure lifter, full-body Mon/Wed/Fri; today is Monday.
-    let (app, mut model) = planned_strength_model(true);
+    // Pure lifter, full-body Mon/Wed; today is Monday.
+    let (app, mut model) = planned_on(two_day_lifter(), [], MON);
     let monday = day_row(&app, &model, MON);
     assert!(!monday.items.is_empty(), "Monday is a lift day");
-    // Only Sunday keeps ~48 h from the Wednesday/Friday full-body days.
-    assert_eq!(monday.move_targets, vec![MON + 6]);
+    // Friday and Saturday keep ~48 h from Wednesday's full-body day and from
+    // next Monday's; Sunday is the day before that one.
+    assert_eq!(monday.move_targets, vec![MON + 4, MON + 5]);
 
-    // Saturday sits the day after Friday's full-body day: refused, with a reason.
-    move_session(&app, &mut model, MON, MON + 5);
+    // Thursday sits the day after Wednesday's full-body day: refused, with a
+    // reason.
+    move_session(&app, &mut model, MON, MON + 3);
     let monday = day_row(&app, &model, MON);
     assert!(
         !monday.items.is_empty(),
@@ -59,26 +86,26 @@ fn move_session_moves_todays_session_and_blocks_a_spacing_violation() {
     );
     let note = monday.move_note.expect("the refusal is explained");
     assert!(note.contains("back-to-back"), "{note}");
-    assert!(day_row(&app, &model, MON + 5).items.is_empty());
+    assert!(day_row(&app, &model, MON + 3).items.is_empty());
 
-    // Sunday is fine: the session moves, Monday becomes a rest day.
-    move_session(&app, &mut model, MON, MON + 6);
+    // Friday is fine: the session moves, Monday becomes a rest day.
+    move_session(&app, &mut model, MON, MON + 4);
     let vm = app.view(&model);
     let monday = vm.week_plan.iter().find(|s| s.epoch_day == MON).unwrap();
     assert_eq!(monday.session_type, SessionType::Rest);
     assert_eq!(monday.move_note, None);
-    let sunday = vm
+    let friday = vm
         .week_plan
         .iter()
-        .find(|s| s.epoch_day == MON + 6)
+        .find(|s| s.epoch_day == MON + 4)
         .unwrap();
-    assert!(!sunday.items.is_empty(), "the session now lands on Sunday");
-    assert_eq!(sunday.moved_from_epoch_day, Some(MON));
-    // The next session is Wednesday's (Monday is rest now, Sunday is later).
+    assert!(!friday.items.is_empty(), "the session now lands on Friday");
+    assert_eq!(friday.moved_from_epoch_day, Some(MON));
+    // The next session is Wednesday's (Monday is rest now, Friday is later).
     assert_eq!(vm.next_session.expect("next").epoch_day, MON + 2);
 
     // ClearPlan drops the moves with the plan: a new plan has Monday's session
-    // back on Monday and nothing moved to Sunday.
+    // back on Monday and nothing moved to Friday.
     app.update(Event::ClearPlan, &mut model)
         .expect_only_render();
     app.update(
@@ -89,7 +116,7 @@ fn move_session_moves_todays_session_and_blocks_a_spacing_violation() {
     )
     .expect_only_render();
     assert!(!day_row(&app, &model, MON).items.is_empty());
-    assert_eq!(day_row(&app, &model, MON + 6).moved_from_epoch_day, None);
+    assert_eq!(day_row(&app, &model, MON + 4).moved_from_epoch_day, None);
 }
 
 /// "Remove plan" is a fact of the log: the view says so until the next
@@ -176,12 +203,16 @@ fn consistency_counts_done_vs_planned_with_no_streak_or_loss_copy() {
 
 #[test]
 fn missed_key_session_emits_reschedule_guidance_without_guilt() {
-    let (app, mut model) = planned_strength_model(true);
+    let (app, mut model) = planned_on(two_day_lifter(), [], MON);
     set_today(&app, &mut model, MON + 1);
     let vm = app.view(&model);
     let monday = day_row(&app, &model, MON);
     assert_eq!(monday.status, SessionStatus::Missed);
-    assert_eq!(monday.move_targets, vec![MON + 6], "make it up on Sunday");
+    assert_eq!(
+        monday.move_targets,
+        vec![MON + 4, MON + 5],
+        "make it up on Friday"
+    );
     let c = vm.consistency.expect("consistency view");
     let note = c
         .notes
@@ -189,7 +220,7 @@ fn missed_key_session_emits_reschedule_guidance_without_guilt() {
         .find(|n| n.summary.starts_with("Missed Monday's"))
         .expect("missed-session coaching");
     assert!(
-        note.summary.contains("Move it to Sunday"),
+        note.summary.contains("Move it to Friday"),
         "{}",
         note.summary
     );
@@ -555,9 +586,14 @@ fn a_session_credited_from_a_lighter_day_reads_done_lighter() {
 
 #[test]
 fn a_session_on_the_last_day_of_the_week_has_no_day_left_to_move_to() {
-    // Monday's session moved to Sunday; on Sunday nothing is left this week.
-    let (app, mut model) = planned_strength_model(true);
-    move_session(&app, &mut model, MON, MON + 6);
+    // Full-body Tuesday and Thursday, so next Monday rests. Thursday's session
+    // moved to Sunday; on Sunday nothing is left this week.
+    let p = Profile {
+        training_weekdays: Some(0b000_1010),
+        ..two_day_lifter()
+    };
+    let (app, mut model) = planned_on(p, [], MON);
+    move_session(&app, &mut model, MON + 3, MON + 6);
     set_today(&app, &mut model, MON + 6);
     let sunday = day_row(&app, &model, MON + 6);
     assert!(!sunday.items.is_empty(), "the moved session is today");

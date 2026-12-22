@@ -59,6 +59,22 @@ pub fn illness_plan_recs(inputs: &[ReadinessInput]) -> Vec<AdjustmentCall> {
     }
 }
 
+/// The adjustments that govern every planned day until the user clears the
+/// report behind them, not only the day it was made: a sharp or joint pain that
+/// stops the movements loading it (autoreg-043, SAFE-PAIN-STRUCT-001), then
+/// illness ([`illness_plan_recs`]). A pain report that blocks training is left
+/// out: it holds the next session through the day's own gate. So is tendon
+/// pain, whose response is judged again each morning (SAFE-TENDON-001).
+pub fn standing_plan_recs(inputs: &[ReadinessInput]) -> Vec<AdjustmentCall> {
+    let mut out = match pain_gate(inputs) {
+        PainGate::Block(_) => Vec::new(),
+        _ => active_pain_responses(inputs),
+    };
+    out.retain(|r| matches!(r.kind(), AdjustmentKind::PainScoped(_)));
+    out.extend(illness_plan_recs(inputs));
+    out
+}
+
 /// The individual resting-HR noise picture the check-in derivation computed
 /// for its newest `RestingHr` input (ready-upd-002,
 /// AUTOREG-RHR-NOISE-001): resting HR varies ~10 % day to day, so the bands

@@ -79,6 +79,7 @@ mod onboarding;
 mod overtraining;
 mod pain_readiness;
 mod parser_fuzz;
+mod plan_progress;
 mod readiness_checkin;
 mod readiness_feedback;
 mod review_ledger;

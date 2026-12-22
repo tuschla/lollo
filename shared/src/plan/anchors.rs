@@ -43,6 +43,10 @@ pub struct Anchors {
     /// cycles (RUN-VOLUME-001): the next cycle starts from the load the
     /// athlete actually reached.
     pub(crate) run_week_km: Vec<f64>,
+    /// Couch to 5K programme weeks finished so far (each one had enough of its
+    /// runs done, ADH-PROGRESS-001). The programme moves on by its runs alone,
+    /// so this can trail the plan week a lifter who also runs has reached.
+    pub(crate) c25k_weeks_done: u32,
     /// Local epoch day the plan started (`GeneratePlan`). In the start week
     /// that weekday holds a session when the athlete can train on it, so a new
     /// plan never opens on a rest day.
@@ -79,6 +83,7 @@ impl Anchors {
             run_vdot: None,
             week_start_epoch_day,
             run_week_km: Vec::new(),
+            c25k_weeks_done: 0,
             plan_start_epoch_day: None,
             run_break: None,
         }
@@ -99,6 +104,7 @@ impl Anchors {
                 .get(back as usize..)
                 .unwrap_or_default()
                 .to_vec(),
+            c25k_weeks_done: self.c25k_weeks_done,
             plan_start_epoch_day: self.plan_start_epoch_day,
             run_break: self.run_break,
         }

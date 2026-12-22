@@ -5,7 +5,7 @@ use crate::app::anchors::{
     AnchorCtx, build_run_break, lift_anchors_through, off_day_through, sets_through,
 };
 use crate::app::calis_anchors::{build_calisthenics_anchors, calis_placements_through};
-use crate::app::logged_days::lift_deload_days;
+use crate::app::logged_days::{c25k_weeks_done, lift_deload_days};
 use crate::app::model::stated_since;
 use crate::app::readiness::manual_inputs_on;
 use crate::app::view_ctx::ViewCtx;
@@ -76,6 +76,7 @@ pub(super) fn plan_week_anchors(
         // carry reads whole calendar weeks before it (RUN-VOLUME-001).
         week_start_epoch_day: Some(monday),
         run_week_km: run_week_km.to_vec(),
+        c25k_weeks_done: c25k_weeks_done(model, &cx.days, monday),
         plan_start_epoch_day: Some(plan_start),
         run_break,
     }

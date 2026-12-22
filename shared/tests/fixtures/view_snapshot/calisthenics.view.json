@@ -2327,12 +2327,10 @@
       }
     ],
     "adjustment": null,
-    "move_targets": [
-      20009
-    ],
+    "move_targets": [],
     "moved_from_epoch_day": null,
     "move_note": null,
-    "move_blocked_reason": null,
+    "move_blocked_reason": "No other day this week works. On Tuesday, the same muscles would be trained on back-to-back days (keep about 48 hours between them). If you can't train on the planned day, skip it. One missed session costs little.",
     "credited_from_epoch_day": null
   },
   "week_plan": [
@@ -2852,12 +2850,10 @@
         }
       ],
       "adjustment": null,
-      "move_targets": [
-        20009
-      ],
+      "move_targets": [],
       "moved_from_epoch_day": null,
       "move_note": null,
-      "move_blocked_reason": null,
+      "move_blocked_reason": "No other day this week works. On Tuesday, the same muscles would be trained on back-to-back days (keep about 48 hours between them). If you can't train on the planned day, skip it. One missed session costs little.",
       "credited_from_epoch_day": null
     },
     {
@@ -4404,12 +4400,10 @@
         }
       ],
       "adjustment": null,
-      "move_targets": [
-        20016
-      ],
+      "move_targets": [],
       "moved_from_epoch_day": null,
       "move_note": null,
-      "move_blocked_reason": null,
+      "move_blocked_reason": "No other day this week works. On Tuesday, the same muscles would be trained on back-to-back days (keep about 48 hours between them). If you can't train on the planned day, skip it. One missed session costs little.",
       "credited_from_epoch_day": null
     },
     {

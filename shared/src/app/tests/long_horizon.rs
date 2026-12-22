@@ -35,7 +35,9 @@
 //! - view build time stays bounded as the history grows.
 
 use super::*;
+use crate::app::logged_days::{LoggedDays, plan_week_index};
 use crate::app::view_types::ItemKind;
+use crate::profile::PlanProfile;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
@@ -274,6 +276,17 @@ fn item_km(it: &PrescriptionView) -> f64 {
         &it.run_head
     };
     minutes_lead(text).map_or(3.0, |m| m / 6.5)
+}
+
+/// Everything a run item plans, km: [`item_km`] plus the warm-up and cool-down
+/// a stated distance leaves out, which the plan counts in its weekly volume.
+fn session_km(it: &PrescriptionView) -> f64 {
+    let around = it
+        .run_structure
+        .as_ref()
+        .filter(|_| it.run_head_km.is_some())
+        .map_or(0.0, |rs| f64::from(rs.warmup_min + rs.cooldown_min) / 6.5);
+    item_km(it) + around
 }
 
 /// The minutes a run line leads with: "30 min", "10–20 min" (midpoint).
@@ -1334,7 +1347,8 @@ impl Sim {
         } else if !self.runs.is_empty() {
             bad.push("runs logged but no run progress".into());
         }
-        // The consistency card's finished weeks count distinct logged days.
+        // The consistency card's finished weeks count the logged days of each
+        // kind of session, up to the number planned.
         if let (Some(c), Some(start)) = (&vm.consistency, self.plan_start) {
             for w in &c.weeks {
                 // ADH-SELFMON-001 / ADH-GAMIFY-001 (no loss framing): a week a
@@ -1353,21 +1367,24 @@ impl Sim {
                 {
                     continue;
                 }
-                let days: BTreeSet<i64> = self
-                    .sets
-                    .iter()
-                    .map(|s| s.day)
-                    .chain(self.runs.iter().map(|r| r.day))
-                    .filter(|d| (w.week_monday_epoch_day..w.week_monday_epoch_day + 7).contains(d))
-                    .collect();
-                let want = days.len().min(usize::from(w.planned)) as u8;
-                if w.done != want {
+                let in_week = |d: &i64| (m..m + 7).contains(d);
+                let lifts: BTreeSet<i64> =
+                    self.sets.iter().map(|s| s.day).filter(in_week).collect();
+                let runs: BTreeSet<i64> = self.runs.iter().map(|r| r.day).filter(in_week).collect();
+                let shape = PlanProfile::new(&self.profile).shape();
+                // A race week plans fewer runs than the profile's week.
+                if usize::from(w.planned) != shape.total() {
+                    continue;
+                }
+                let want = lifts.len().min(shape.lift_days) + runs.len().min(shape.run_days);
+                if usize::from(w.done) != want {
                     bad.push(format!(
-                        "consistency week {}: done {} of {} vs {} logged days",
-                        w.week_monday_epoch_day - DAY0,
+                        "consistency week {}: done {} of {} vs {} lift and {} run days",
+                        m - DAY0,
                         w.done,
                         w.planned,
-                        days.len()
+                        lifts.len(),
+                        runs.len()
                     ));
                 }
             }
@@ -1375,8 +1392,10 @@ impl Sim {
                 && last.week_monday_epoch_day >= start
                 && last.week_monday_epoch_day + 7 == monday_of(self.today)
             {
-                // ADH-PROGRESS-001: a week under two-thirds done repeats.
-                let repeat = u32::from(last.done) * 3 < u32::from(last.planned) * 2;
+                // ADH-PROGRESS-001: a week under two-thirds done repeats,
+                // unless it was a lighter week or a health gate cut it short.
+                let short = u32::from(last.done) * 3 < u32::from(last.planned) * 2;
+                let repeat = short && !self.lighter_or_held(last.week_monday_epoch_day);
                 if c.repeating_week != repeat {
                     bad.push(format!(
                         "repeating_week {} after {} of {}",
@@ -1388,6 +1407,16 @@ impl Sim {
         for b in bad {
             self.fail("history", b);
         }
+    }
+
+    /// Whether the plan week of `monday` was a planned lighter week, or a health
+    /// gate held one of its days.
+    fn lighter_or_held(&self, monday: i64) -> bool {
+        let days = LoggedDays::new(&self.model, &RunFacts::new(&self.model.runs));
+        (monday..monday + 7).any(|d| self.gated.contains(&d))
+            || plan_week_index(&self.model, &days, monday).is_some_and(|week| {
+                crate::plan::lighter_week(&PlanProfile::new(&self.profile), week, monday)
+            })
     }
 
     fn logged_on(&self, day: i64, run: bool) -> bool {
@@ -1852,7 +1881,7 @@ impl Sim {
             .iter()
             .flat_map(|s| &s.items)
             .filter(|i| i.is_run())
-            .map(item_km)
+            .map(session_km)
             .sum();
         let lift_sets: u32 = vm
             .week_plan

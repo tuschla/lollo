@@ -18,12 +18,14 @@ use crate::app::plan_views::plan_item::PlanRow;
 use crate::app::plan_views::program_summary::build_program_summary;
 use crate::app::plan_views::week_anchors::plan_week_anchors;
 use crate::app::plan_views::week_moves::{
-    arranged_loads, fill_move_options, idle_days, movable, week_arrangement,
+    WeekEdges, arranged_loads, fill_move_options, idle_days, movable, planned_load,
+    week_arrangement,
 };
 use crate::app::readiness::{manual_inputs_on, return_step_on};
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{ProgramSummaryView, SessionStatus};
 use crate::memo::{MemoId, fingerprint, memoized};
+use crate::plan::DayLoad;
 use crate::profile::{PlanProfile, Profile};
 use crate::schema::{
     AdjustmentCall, AdjustmentKind, Mesocycle, Prescription, Program, ReadinessInput, Session,
@@ -191,10 +193,11 @@ struct WeekRecs {
     /// Today's readiness recs first, so they win the single displayed
     /// `adjustment` slot on the hero; then the non-blocking review recs.
     today: Vec<AdjustmentCall>,
-    /// An active illness report governs EVERY upcoming day until the user
-    /// reports recovery, not only today's session (autoreg-045/046): a head
-    /// cold folds into each future day like today; flu or fever blanks them.
-    illness: Vec<AdjustmentCall>,
+    /// Reports that govern EVERY upcoming day until the user clears them, not
+    /// only today's session: a head cold (autoreg-045) and a sharp or joint
+    /// pain that stops some movements (autoreg-043) fold into each future day
+    /// like today; flu or fever (autoreg-046) blanks them.
+    standing: Vec<AdjustmentCall>,
     /// Flu or fever: every upcoming day is held.
     illness_stop: bool,
     past: Rc<PastReadiness>,
@@ -202,20 +205,20 @@ struct WeekRecs {
 }
 
 impl WeekRecs {
-    /// The adjustments in force on a judged day (an active illness for a
+    /// The adjustments in force on a judged day (the standing ones for a
     /// future day).
     fn on(&self, day: i64, today: i64) -> std::borrow::Cow<'_, [AdjustmentCall]> {
         if day > today {
-            std::borrow::Cow::Borrowed(&self.illness)
+            std::borrow::Cow::Borrowed(&self.standing)
         } else {
             completion_recs_for_day(day, today, &self.past, &self.today, &self.windows)
         }
     }
 
-    /// Fold an active head cold into a future, non-rest day's row.
-    fn fold_illness_into(&self, row: &mut PlanRow, weight_lb: bool) {
-        if !self.illness_stop && !self.illness.is_empty() && !row.items.is_empty() {
-            annotate_adjustments(row, &self.illness, None, weight_lb);
+    /// Fold the standing adjustments into a future, non-rest day's row.
+    fn fold_standing_into(&self, row: &mut PlanRow, weight_lb: bool) {
+        if !self.illness_stop && !self.standing.is_empty() && !row.items.is_empty() {
+            annotate_adjustments(row, &self.standing, None, weight_lb);
         }
     }
 }
@@ -257,7 +260,8 @@ impl PlanViews {
 /// blanks the hero session (status "blocked", no load numbers); the other
 /// days keep their planned items, except under an active illness report,
 /// which governs every upcoming day until the user reports recovery (flu or
-/// fever blanks them, a head cold makes each one easy with short easy runs).
+/// fever blanks them, a head cold makes each one easy with short easy runs) or
+/// a pain report that stops some movements.
 /// Otherwise the active readiness + non-blocking review adjustments are folded
 /// into today's items, and the first session after a resolved hold is the easy
 /// return session even when it falls after today. Empty when no plan is set or
@@ -301,17 +305,34 @@ pub(in crate::app) fn build_plan_views(
     };
     let mut today_recs: Vec<AdjustmentCall> = recommended.to_vec();
     today_recs.extend(review_recs.iter().cloned());
-    let illness = crate::autoreg::illness_plan_recs(&manual_inputs_on(model, today, today, offset));
+    let standing =
+        crate::autoreg::standing_plan_recs(&manual_inputs_on(model, today, today, offset));
     let recs = WeekRecs {
         today: today_recs,
-        illness_stop: illness
+        illness_stop: standing
             .iter()
             .any(|r| r.kind() == AdjustmentKind::IllnessStop),
-        illness,
+        standing,
         past,
         windows: review_windows(model, today, offset),
     };
-    let mut week = week_rows(&f, &snapshots.this, &recs);
+    let this_sessions = &snapshots.this.current.1.mesocycle.sessions;
+    let last_sunday = week_monday.saturating_sub(1);
+    let edges = WeekEdges {
+        before: if cx.days.active.contains(&last_sunday) && last_sunday >= start {
+            planned_load(this_sessions, 6)
+        } else {
+            DayLoad::Rest
+        },
+        after: planned_load(
+            snapshots
+                .next
+                .as_ref()
+                .map_or(this_sessions, |n| &n.current.1.mesocycle.sessions),
+            0,
+        ),
+    };
+    let mut week = week_rows(&f, &snapshots.this, &recs, edges);
     let mut next_week = snapshots
         .next
         .as_ref()
@@ -321,7 +342,11 @@ pub(in crate::app) fn build_plan_views(
                 week_index: next.week_index,
                 ..f
             };
-            week_rows(&next_frame, next, &recs)
+            let edges = WeekEdges {
+                before: planned_load(this_sessions, 6),
+                ..edges
+            };
+            week_rows(&next_frame, next, &recs, edges)
         })
         .unwrap_or_default();
     let hero_day = resolve_hero(&f, &recs, train_blocked, wording, &mut week, &mut next_week);
@@ -365,7 +390,7 @@ pub(in crate::app) fn build_plan_views(
     let program_view = Some(build_program_summary(
         &PlanProfile::new(f.today_profile),
         cur_program,
-        program_week(&f, &cur_program.mesocycle),
+        program_week(&f, cur_anchors, &cur_program.mesocycle),
         f.week_index,
     ));
     let run_walk = cur_program
@@ -455,9 +480,14 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
 /// The week strip of the week starting `f.week_monday`: each weekday's session
 /// under that week's arrangement, judged against its own day's logs and
 /// adjustments. A past/today day keeps its own morning's snapshot from
-/// `snaps.past`; a later day shares `snaps.current` and carries an active
-/// illness.
-fn week_rows(f: &PlanFrame, snaps: &WeekSnapshots, recs: &WeekRecs) -> Vec<PlanRow> {
+/// `snaps.past`; a later day shares `snaps.current` and carries the standing
+/// adjustments. `edges`: the days either side, for the session moves.
+fn week_rows(
+    f: &PlanFrame,
+    snaps: &WeekSnapshots,
+    recs: &WeekRecs,
+    edges: WeekEdges,
+) -> Vec<PlanRow> {
     let PlanFrame {
         cx,
         model,
@@ -473,8 +503,8 @@ fn week_rows(f: &PlanFrame, snaps: &WeekSnapshots, recs: &WeekRecs) -> Vec<PlanR
     // is the plan day whose session shows on weekday `d`.
     let cur_sessions = &cur_program.mesocycle.sessions;
     let idle = idle_days(&cx.days, week_monday, today, start);
-    let (source, move_notes) = week_arrangement(model, week_monday, cur_sessions, idle);
-    let loads = arranged_loads(&source, cur_sessions);
+    let (source, move_notes) = week_arrangement(model, week_monday, cur_sessions, idle, edges);
+    let loads = arranged_loads(&source, cur_sessions, edges);
     // Each weekday's session. `synthesize` fills all 7 days (Rest included), so
     // the lookup always hits.
     let plan_days: Vec<Option<(&crate::plan::Anchors, &Session)>> = (0..7usize)
@@ -548,7 +578,7 @@ fn week_rows(f: &PlanFrame, snaps: &WeekSnapshots, recs: &WeekRecs) -> Vec<PlanR
             }
         }
         if epoch_day > today {
-            recs.fold_illness_into(&mut row, weight_lb);
+            recs.fold_standing_into(&mut row, weight_lb);
         }
         let src = source[d];
         if usize::from(src) != d && !matches!(s.session_type, SessionType::Rest) {
@@ -560,7 +590,7 @@ fn week_rows(f: &PlanFrame, snaps: &WeekSnapshots, recs: &WeekRecs) -> Vec<PlanR
             row.items.clear();
             row.adjustment = None;
         } else if movable(row.status) {
-            fill_move_options(&mut row, loads, idle, d, week_monday, earliest_move);
+            fill_move_options(&mut row, &loads, idle, d, week_monday, earliest_move);
         }
         week.push(row);
     }
@@ -591,7 +621,7 @@ fn resolve_hero(
         .iter_mut()
         .chain(next_week.iter_mut())
         .find(|s| s.epoch_day >= today && !s.items.is_empty() && !s.status.is_done())?;
-    // A future day already carrying an illness adjustment stays "adjusted",
+    // A future day already carrying a standing adjustment stays "adjusted",
     // like today's adjusted session.
     if hero.adjustment.is_none() {
         hero.status = SessionStatus::Next;
@@ -629,8 +659,9 @@ fn blank_row(row: &mut PlanRow) {
 /// `meso.weeks` is the cycle length the synthesizer periodized on. A dated race
 /// plan instead counts calendar weeks from the plan's first week to the race
 /// week (RUN-PERIOD-001: its cycles are aligned backward from the race, so a
-/// 4-week block position would not match the weeks).
-fn program_week(f: &PlanFrame, meso: &Mesocycle) -> (u8, u8) {
+/// 4-week block position would not match the weeks). Couch to 5K alone counts
+/// its programme weeks and stays on the last one once the programme is done.
+fn program_week(f: &PlanFrame, anchors: &crate::plan::Anchors, meso: &Mesocycle) -> (u8, u8) {
     let PlanFrame {
         today_profile,
         start,
@@ -650,6 +681,10 @@ fn program_week(f: &PlanFrame, meso: &Mesocycle) -> (u8, u8) {
             let week = (week_monday.saturating_sub(start_monday) / 7).max(0) + 1;
             let clamp = |w: i64| w.clamp(1, i64::from(u8::MAX)) as u8;
             (clamp(week), clamp(week.saturating_add(out)))
+        }
+        None if PlanProfile::new(today_profile).is_c25k_alone() => {
+            let week = anchors.c25k_weeks_done.saturating_add(1);
+            (week.min(u32::from(meso.weeks)) as u8, meso.weeks)
         }
         None => {
             let cycle_len = (meso.weeks as i64).max(1);

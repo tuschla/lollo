@@ -344,7 +344,7 @@ fn repetition_set((reps, rep_m): (u8, u16)) -> QualitySet {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct RunWeekRequest {
     /// Plan block index (completion-gated by the scheduler: a week with too
-    /// little done does not advance). C25K reads it as the programme week.
+    /// little done does not advance).
     pub(super) week_index: u32,
     /// Run days the scheduler will actually place.
     pub(super) n_run_days: usize,
@@ -365,6 +365,9 @@ pub(super) struct RunWeekRequest {
 pub(super) struct RunWeekPlan {
     /// Base / Build / Peak / Taper, or Deload on a planned recovery week.
     pub(super) phase: MesoPhase,
+    /// The phase of the cycle the week belongs to: `phase`, except that a
+    /// recovery week keeps its cycle's phase.
+    pub(super) cycle_phase: MesoPhase,
     /// Planned recovery week (volume −30 %, no quality). Never set in a taper.
     pub(super) recovery: bool,
     /// Run block length (load weeks + 1 recovery week; C25K: the 9 programme
@@ -403,7 +406,8 @@ pub(super) enum RunProgramme {
 
 /// Where a week sits in the run cycle.
 struct CyclePos {
-    phase: MesoPhase,
+    /// The phase of the cycle, recovery week included.
+    cycle_phase: MesoPhase,
     recovery: bool,
     /// 0-based load-week position (ramp step); `load_weeks − 1` in a taper.
     pos: u32,
@@ -414,6 +418,40 @@ struct CyclePos {
     race_day: Option<u16>,
 }
 
+impl CyclePos {
+    /// The week's own phase: Deload in a recovery week.
+    fn phase(&self) -> MesoPhase {
+        if self.recovery {
+            MesoPhase::Deload
+        } else {
+            self.cycle_phase
+        }
+    }
+}
+
+/// Days from the week's Monday to the race the cycles are aligned to: a dated
+/// race of a goal that tapers, not yet past. `None` runs the rolling cycle.
+pub(super) fn race_days_out(profile: &Profile, week_start: Option<i64>) -> Option<i64> {
+    let (race, week_start) = profile.goal_race_epoch_day.zip(week_start)?;
+    (race >= week_start && running::taper_weeks(profile.goal_distance) > 0)
+        .then(|| race.saturating_sub(week_start))
+}
+
+/// Whether plan week `week_index` is the recovery week of the rolling cycle.
+/// Couch to 5K has none, and a dated race places its recovery weeks by the
+/// calendar.
+pub(super) fn rolling_recovery_week(
+    pp: &PlanProfile,
+    week_index: u32,
+    week_start: Option<i64>,
+) -> bool {
+    let load_weeks = pp.run_load_weeks();
+    pp.runs()
+        && pp.profile().goal_distance != GoalDistance::C25k
+        && race_days_out(pp.profile(), week_start).is_none()
+        && week_index % (load_weeks + 1) == load_weeks
+}
+
 /// The run cycle position. With a race date ahead (race goals only) the
 /// cycles are aligned BACKWARD from the taper so the last pre-taper week is the
 /// top load week and recovery weeks never sit right before the taper; the phase
@@ -422,13 +460,7 @@ struct CyclePos {
 fn cycle_pos(profile: &Profile, anchors: &Anchors, week_index: u32, load_weeks: u32) -> CyclePos {
     let goal = profile.goal_distance;
     let cycle_len = load_weeks + 1;
-    let race = match (profile.goal_race_epoch_day, anchors.week_start_epoch_day) {
-        (Some(race), Some(week_start)) if race >= week_start && running::taper_weeks(goal) > 0 => {
-            Some(race.saturating_sub(week_start))
-        }
-        _ => None,
-    };
-    if let Some(days_out) = race {
+    if let Some(days_out) = race_days_out(profile, anchors.week_start_epoch_day) {
         let wtr = (days_out / 7).min(u32::MAX as i64) as u32;
         let race_day = (days_out < 7).then_some(days_out as u16);
         let taper_n = running::taper_weeks(goal);
@@ -438,7 +470,7 @@ fn cycle_pos(profile: &Profile, anchors: &Anchors, week_index: u32, load_weeks: 
         if wtr < taper_n {
             let elapsed = taper_n - 1 - wtr;
             return CyclePos {
-                phase: MesoPhase::Taper,
+                cycle_phase: MesoPhase::Taper,
                 recovery: false,
                 pos: load_weeks.saturating_sub(1),
                 cycle_offset: load_weeks + elapsed,
@@ -475,7 +507,7 @@ fn cycle_pos(profile: &Profile, anchors: &Anchors, week_index: u32, load_weeks: 
             pos -= held;
         }
         return CyclePos {
-            phase: if recovery { MesoPhase::Deload } else { phase },
+            cycle_phase: phase,
             recovery,
             pos,
             cycle_offset: offset,
@@ -486,15 +518,13 @@ fn cycle_pos(profile: &Profile, anchors: &Anchors, week_index: u32, load_weeks: 
     let pos = week_index % cycle_len;
     let recovery = pos == load_weeks;
     let cycle_index = week_index / cycle_len;
-    let phase = if recovery {
-        MesoPhase::Deload
-    } else if goal == GoalDistance::General || cycle_index.is_multiple_of(2) {
+    let cycle_phase = if goal == GoalDistance::General || cycle_index.is_multiple_of(2) {
         MesoPhase::Base
     } else {
         MesoPhase::Build
     };
     CyclePos {
-        phase,
+        cycle_phase,
         recovery,
         pos: pos.min(load_weeks.saturating_sub(1)),
         cycle_offset: pos,
@@ -528,7 +558,7 @@ pub(super) fn run_week_plan(
     let goal = profile.goal_distance;
     let n_days = req.n_run_days.max(1);
     if goal == GoalDistance::C25k {
-        return c25k_week_plan(profile, req, n_days);
+        return c25k_week_plan(profile, anchors, req, n_days);
     }
 
     let load_weeks = pp.run_load_weeks();
@@ -593,10 +623,11 @@ pub(super) fn run_week_plan(
 
     // Strides from a few weeks into base (running-020: "introduced a few
     // weeks into base"; the third base week), never on a recovery week.
-    let strides = !cy.recovery && (cy.phase != MesoPhase::Base || req.week_index >= 2);
+    let strides = !cy.recovery && (cy.cycle_phase != MesoPhase::Base || req.week_index >= 2);
 
     RunWeekPlan {
-        phase: cy.phase,
+        phase: cy.phase(),
+        cycle_phase: cy.cycle_phase,
         recovery: cy.recovery,
         cycle_len,
         weekly_km,
@@ -610,13 +641,19 @@ pub(super) fn run_week_plan(
     }
 }
 
-/// NHS Couch to 5K (running-025): three run/walk sessions a week; the
-/// scheduler's completion-gated block index is the programme week, so a week
-/// with too few runs done repeats (RUN-C25K-002, ADH-PROGRESS-001).
-fn c25k_week_plan(profile: &Profile, req: &RunWeekRequest, n_days: usize) -> RunWeekPlan {
+/// NHS Couch to 5K (running-025): three run/walk sessions a week. The
+/// programme week follows the weeks whose runs were done
+/// ([`Anchors::c25k_weeks_done`]), so a week with too few runs repeats
+/// whatever lifting was done in it (RUN-C25K-002, ADH-PROGRESS-001).
+fn c25k_week_plan(
+    profile: &Profile,
+    anchors: &Anchors,
+    req: &RunWeekRequest,
+    n_days: usize,
+) -> RunWeekPlan {
     let c25k = running::c25k_plan().value;
     let cy = CyclePos {
-        phase: MesoPhase::Base,
+        cycle_phase: MesoPhase::Base,
         recovery: false,
         pos: 0,
         cycle_offset: 0,
@@ -625,7 +662,8 @@ fn c25k_week_plan(profile: &Profile, req: &RunWeekRequest, n_days: usize) -> Run
     };
     let n = n_days.min(usize::from(c25k.runs_per_week));
     RunWeekPlan {
-        phase: cy.phase,
+        phase: cy.phase(),
+        cycle_phase: cy.cycle_phase,
         recovery: cy.recovery,
         cycle_len: u32::from(c25k.weeks.0),
         weekly_km: 0.0,
@@ -633,7 +671,10 @@ fn c25k_week_plan(profile: &Profile, req: &RunWeekRequest, n_days: usize) -> Run
         race_day: cy.race_day,
         taper_week: cy.taper,
         programme: RunProgramme::C25k {
-            week: req.week_index.saturating_add(1).min(u32::from(u8::MAX)) as u8,
+            week: anchors
+                .c25k_weeks_done
+                .saturating_add(1)
+                .min(u32::from(u8::MAX)) as u8,
         },
     }
 }
@@ -701,7 +742,7 @@ fn week_kinds(
     if cy.recovery {
         q = 0;
     }
-    let mix = running::quality_mix(profile.goal_distance, cy.phase).value;
+    let mix = running::quality_mix(profile.goal_distance, cy.phase()).value;
     let mut kinds: Vec<RunSessionType> = Vec::with_capacity(n);
     if !race_week && n > 0 && gwp.long_run_share.1 > 0.0 {
         kinds.push(RunSessionType::LongRun);

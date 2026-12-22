@@ -245,7 +245,7 @@ pub(in crate::app) fn annotate_and_rejudge(
 }
 
 /// Fold the active (non-blocking) readiness adjustments INTO today's session,
-/// or an active head cold into an upcoming day's session: a load cut, an RPE
+/// or an active head cold or pain stop into an upcoming day's session: a load cut, an RPE
 /// cap, or a downgrade modifies the shown items so the plan never renders a
 /// top-end above what readiness allows. Blocking holds never reach here
 /// (handled upstream by `train_blocked`). Each applied adjustment carries its
@@ -806,12 +806,12 @@ fn clear_anchored_on(it: &mut PlanItem) {
 fn stop_item_for_pain(it: &mut PlanItem, location: &str, r: &AdjustmentCall) {
     it.load_kg = None;
     it.intensity = PlanIntensity::Prose;
-    it.intensity_label = "Skip today, or swap for a movement that doesn't hurt".into();
+    it.intensity_label = "Skip it, or swap for a movement that doesn't hurt".into();
     if !it.is_lift() {
-        let line = format!("Run: skip today ({location} pain)");
+        let line = format!("Run: skip ({location} pain)");
         set_run_summary(it, None, None, &line, &line);
     } else {
-        let lead = FaceClause::plain(format!("skip today ({location} pain)"));
+        let lead = FaceClause::plain(format!("skip ({location} pain)"));
         set_named_summary(it, &[lead], &[]);
     }
     clear_run_reps(it);

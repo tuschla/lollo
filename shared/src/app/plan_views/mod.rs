@@ -24,7 +24,7 @@ mod week_moves;
 pub(super) use basis::render_basis;
 pub(super) use calis_views::build_calisthenics_ladders;
 pub(super) use completion::{finished_status, last_top_set};
-pub(super) use consistency::build_consistency;
+pub(super) use consistency::{Discipline, build_consistency};
 pub(super) use first_set::{ItemCue, apply_first_set_autoreg};
 pub(super) use item_render::run_planned;
 pub(super) use plan_item::{PlanItem, PlanRow};

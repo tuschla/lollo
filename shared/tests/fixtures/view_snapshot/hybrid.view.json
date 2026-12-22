@@ -6688,7 +6688,7 @@
     "weeks": [
       {
         "week_monday_epoch_day": 19989,
-        "done": 6,
+        "done": 5,
         "planned": 6
       },
       {
@@ -6697,7 +6697,7 @@
         "planned": 6
       }
     ],
-    "share_pct": 100,
+    "share_pct": 91,
     "repeating_week": false,
     "notes": [
       {

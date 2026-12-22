@@ -271,7 +271,7 @@ fn describe_rec(r: &AdjustmentCall, ctx: &CallCtx) -> String {
             "Resting HR has been well above your normal 2 mornings in a row (or with illness symptoms): take a rest day and check whether you're getting ill.".into()
         }
         (Adjustment::StopItems { location }, _) => format!(
-            "Pain ({location}): skip the exercises that load it today. The rest of the session goes ahead without adding weight."
+            "Pain ({location}): skip the exercises that load it. The rest of the session goes ahead without adding weight."
         ),
         (Adjustment::ModifyAndMonitor { location }, AdjustmentKind::TendonModify(region)) => {
             let call = match region {

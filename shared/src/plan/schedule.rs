@@ -439,6 +439,18 @@ pub(crate) enum MoveConflict {
     Spacing(SpacingRule),
 }
 
+/// The loads a session move is judged against: this week's, as arranged, and
+/// the days either side of it. A move inside the week leaves both as they are:
+/// when Monday's session goes to Sunday, next Monday still holds its own.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct WeekLoads {
+    pub(crate) days: [DayLoad; 7],
+    /// Last Sunday.
+    pub(crate) before: DayLoad,
+    /// Next Monday.
+    pub(crate) after: DayLoad,
+}
+
 /// Why moving the session on weekday `from` to weekday `to` would break a
 /// spacing rule (ADH-RESCHED-001: the move must leave ~48 h before the next
 /// hard session and keep long/hard runs ≥24 h from heavy leg work), or `None`
@@ -446,7 +458,7 @@ pub(crate) enum MoveConflict {
 /// day, never doubling up (ADH-MISSED-001). `idle[d]`: weekday `d` passed
 /// with nothing trained, so its planned session loads nothing for spacing.
 pub(crate) fn move_conflict(
-    loads: [DayLoad; 7],
+    loads: &WeekLoads,
     idle: [bool; 7],
     from: usize,
     to: usize,
@@ -454,28 +466,23 @@ pub(crate) fn move_conflict(
     if from > 6 || to > 6 || from == to {
         return Some(MoveConflict::NotAnotherDay);
     }
-    if loads[from] == DayLoad::Rest {
+    if loads.days[from] == DayLoad::Rest {
         return Some(MoveConflict::NothingToMove);
     }
-    if loads[to] != DayLoad::Rest {
+    if loads.days[to] != DayLoad::Rest {
         return Some(MoveConflict::DayTaken);
     }
-    let mut after = loads;
-    after[to] = loads[from];
-    after[from] = DayLoad::Rest;
-    // The week repeats, so Sunday's next day is the coming Monday and
-    // Monday's previous day last Sunday: `idle` (this week's days) never
-    // speaks for them.
-    let spaced = |d: usize, wraps: bool| {
-        if idle[d] && !wraps {
+    let moved = loads.days[from];
+    let load = |d: usize| {
+        if d == from || idle[d] {
             DayLoad::Rest
         } else {
-            after[d]
+            loads.days[d]
         }
     };
-    let prev = spaced((to + 6) % 7, to == 0);
-    let next = spaced((to + 1) % 7, to == 6);
-    [(prev, after[to]), (after[to], next)]
+    let prev = if to == 0 { loads.before } else { load(to - 1) };
+    let next = if to == 6 { loads.after } else { load(to + 1) };
+    [(prev, moved), (moved, next)]
         .into_iter()
         .find_map(|(a, b)| adjacent_cost(a, b).1)
         .map(MoveConflict::Spacing)
@@ -499,7 +506,7 @@ pub(crate) enum MoveBlock {
 /// under [`move_conflict`], in the order given; `Err` with the reason when
 /// none can. `from` itself is never a candidate.
 pub(crate) fn move_options(
-    loads: [DayLoad; 7],
+    loads: &WeekLoads,
     idle: [bool; 7],
     from: usize,
     candidates: impl IntoIterator<Item = usize>,
@@ -514,7 +521,7 @@ pub(crate) fn move_options(
         any = true;
         match move_conflict(loads, idle, from, to) {
             None => targets.push(to),
-            Some(conflict) if loads[to] == DayLoad::Rest && spacing.is_none() => {
+            Some(conflict) if loads.days[to] == DayLoad::Rest && spacing.is_none() => {
                 spacing = Some(MoveBlock::Spacing { day: to, conflict });
             }
             Some(_) => {}
@@ -627,6 +634,15 @@ mod tests {
         assert_eq!(days, vec![5, 6]);
     }
 
+    /// A week that repeats: last Sunday and next Monday as in `days`.
+    fn repeating(days: [DayLoad; 7]) -> WeekLoads {
+        WeekLoads {
+            days,
+            before: days[6],
+            after: days[0],
+        }
+    }
+
     #[test]
     fn move_next_to_heavy_legs_is_refused_with_a_reason() {
         let mut loads = [DayLoad::Rest; 7];
@@ -635,25 +651,26 @@ mod tests {
             heavy_legs: true,
         };
         loads[3] = DayLoad::Run { hard: true };
+        let loads = repeating(loads);
         let busy = [false; 7];
         assert!(
-            move_conflict(loads, busy, 3, 1).is_some(),
+            move_conflict(&loads, busy, 3, 1).is_some(),
             "tempo the day after heavy squats"
         );
         assert!(
-            move_conflict(loads, busy, 3, 2).is_none(),
+            move_conflict(&loads, busy, 3, 2).is_none(),
             "48 h later is fine"
         );
         assert!(
-            move_conflict(loads, busy, 3, 0).is_some(),
+            move_conflict(&loads, busy, 3, 0).is_some(),
             "never double up"
         );
         // Monday's heavy legs never happened: Tuesday is fine for spacing,
         // but Monday itself still holds its (missed) session.
         let mut idle = [false; 7];
         idle[0] = true;
-        assert!(move_conflict(loads, idle, 3, 1).is_none());
-        assert!(move_conflict(loads, idle, 3, 0).is_some());
+        assert!(move_conflict(&loads, idle, 3, 1).is_none());
+        assert!(move_conflict(&loads, idle, 3, 0).is_some());
     }
 
     #[test]
@@ -665,19 +682,20 @@ mod tests {
         let mut loads = [DayLoad::Rest; 7];
         loads[0] = heavy;
         loads[3] = DayLoad::Run { hard: true };
+        let loads = repeating(loads);
         let busy = [false; 7];
-        assert_eq!(move_options(loads, busy, 3, 1..7), Ok(vec![2, 4, 5]));
+        assert_eq!(move_options(&loads, busy, 3, 1..7), Ok(vec![2, 4, 5]));
         assert_eq!(
-            move_options(loads, busy, 3, std::iter::empty()),
+            move_options(&loads, busy, 3, std::iter::empty()),
             Err(MoveBlock::NoDaysLeft)
         );
         assert_eq!(
-            move_options(loads, busy, 3, [0, 3]),
+            move_options(&loads, busy, 3, [0, 3]),
             Err(MoveBlock::AllTaken)
         );
         assert!(
             matches!(
-                move_options(loads, busy, 3, [1]),
+                move_options(&loads, busy, 3, [1]),
                 Err(MoveBlock::Spacing { day: 1, .. })
             ),
             "the day after heavy legs is refused with its reason"

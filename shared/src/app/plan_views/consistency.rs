@@ -3,7 +3,7 @@
 
 use crate::app::format::{monday_of, weekday_name};
 use crate::app::guidance::{push_guidance, push_guidance_basis};
-use crate::app::logged_days::LoggedDays;
+use crate::app::logged_days::{LoggedDays, PlanWeekRecord};
 use crate::app::model::Model;
 use crate::app::plan_views::week_moves::MISSED_SESSION_COSTS_LITTLE;
 use crate::app::view_types::{
@@ -18,7 +18,7 @@ const RECENT_WEEKS: usize = 8;
 /// What a session trains, for crediting swapped sessions: logged sets
 /// (lifting or calisthenics) or a run. Indexes the per-discipline tables.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Discipline {
+pub(in crate::app) enum Discipline {
     Sets = 0,
     Run = 1,
 }
@@ -62,11 +62,14 @@ pub(in crate::app) fn build_consistency(
     let recent = &records[records.len().saturating_sub(RECENT_WEEKS)..];
     let (done_sum, planned_sum) = recent
         .iter()
-        .filter(|r| !r.partial)
-        .fold((0usize, 0usize), |(d, p), r| (d + r.done, p + r.planned));
+        .filter(|r| r.scored())
+        .fold((0usize, 0usize), |(d, p), r| {
+            (d + r.done.total(), p + r.planned.total())
+        });
     let share_pct = (planned_sum > 0).then(|| ((100 * done_sum) / planned_sum).min(100) as u8);
-    let last = records.last().filter(|r| !r.partial);
-    let repeating_week = last.is_some_and(|r| !r.advanced);
+    let last = records.last().filter(|r| r.scored());
+    let repeat = last.and_then(repeat_note);
+    let repeating_week = repeat.is_some();
 
     let mut notes: Vec<GuidanceView> = Vec::new();
     let selfmon = Recommended::new((), claims::ADH_SELFMON_001);
@@ -77,26 +80,19 @@ pub(in crate::app) fn build_consistency(
     };
     push_guidance(&mut notes, "Consistency", summary, &selfmon);
 
-    if let Some(r) = last.filter(|_| repeating_week) {
+    if let Some(summary) = repeat {
         let prog = Recommended::new((), claims::ADH_PROGRESS_001);
+        push_guidance(&mut notes, "Consistency", summary, &prog);
+    }
+    let idle_week = last.is_some_and(|r| r.done.total() == 0 && r.planned.total() > 0);
+    if idle_week && profile.weeks_off.is_none_or(|w| w <= 0.0) {
+        let re = Recommended::new((), claims::REENTRY_001);
         push_guidance(
             &mut notes,
             "Consistency",
-            format!(
-                "Repeating this plan week: last week had {} of {} sessions.",
-                r.done, r.planned
-            ),
-            &prog,
+            "No sessions last week. If you were away a week or more, enter the break in your profile so the plan restarts lighter.".to_string(),
+            &re,
         );
-        if r.done == 0 && r.planned > 0 && profile.weeks_off.is_none_or(|w| w <= 0.0) {
-            let re = Recommended::new((), claims::REENTRY_001);
-            push_guidance(
-                &mut notes,
-                "Consistency",
-                "No sessions last week. If you were away a week or more, enter the break in your profile so the plan restarts lighter.".to_string(),
-                &re,
-            );
-        }
     }
 
     if !hold {
@@ -110,14 +106,38 @@ pub(in crate::app) fn build_consistency(
             .iter()
             .map(|r| ConsistencyWeekView {
                 week_monday_epoch_day: r.monday,
-                done: r.done.min(u8::MAX as usize) as u8,
-                planned: r.planned.min(u8::MAX as usize) as u8,
+                done: r.done.total().min(u8::MAX as usize) as u8,
+                planned: r.planned.total().min(u8::MAX as usize) as u8,
             })
             .collect(),
         share_pct,
         repeating_week,
         notes,
     })
+}
+
+/// What last week `r` leaves to repeat, `None` when the plan moved on. A lifter
+/// on Couch to 5K has two counts, so the note names the one that stands still.
+fn repeat_note(r: &PlanWeekRecord) -> Option<String> {
+    let (what, done, planned, unit) = match (r.advanced, r.c25k) {
+        (true, Some(false)) => (
+            "Couch to 5K week",
+            r.done.run_days,
+            r.planned.run_days,
+            "runs",
+        ),
+        (true, _) => return None,
+        (false, Some(true)) => (
+            "lifting week",
+            r.done.total(),
+            r.planned.total(),
+            "sessions",
+        ),
+        (false, _) => ("plan week", r.done.total(), r.planned.total(), "sessions"),
+    };
+    Some(format!(
+        "Repeating this {what}: last week had {done} of {planned} {unit}."
+    ))
 }
 
 /// A missed session this week: make it up on a later free day only if the

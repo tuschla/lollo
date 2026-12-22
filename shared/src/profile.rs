@@ -394,10 +394,16 @@ pub enum HybridLead {
 
 /// How many lift and run days a week holds once fitted into the athlete's
 /// available weekdays (one session per day: never doubling up).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WeekShape {
     pub lift_days: usize,
     pub run_days: usize,
+}
+
+impl WeekShape {
+    pub fn total(self) -> usize {
+        self.lift_days + self.run_days
+    }
 }
 
 /// The programming facts of one [`Profile`], derived once and handed to the
@@ -476,6 +482,11 @@ impl<'a> PlanProfile<'a> {
         self.runner_strength
     }
 
+    /// A run-only athlete on Couch to 5K: the plan is that programme.
+    pub fn is_c25k_alone(&self) -> bool {
+        self.runs && !self.lifts && self.profile.goal_distance == GoalDistance::C25k
+    }
+
     /// A lifting profile that trains bodyweight ladders instead of weights:
     /// its lift days are calisthenics days.
     pub fn plans_calisthenics(&self) -> bool {
@@ -548,15 +559,6 @@ impl<'a> PlanProfile<'a> {
     /// else a profile that describes neither lifting nor running.
     pub fn withheld(&self) -> Option<PlanWithheld> {
         self.withheld
-    }
-
-    /// Training sessions the plan schedules in a normal week (the "planned"
-    /// side of planned-vs-done, ADH-SELFMON-001 / ADH-PROGRESS-001).
-    pub fn planned_training_days(&self) -> usize {
-        if self.withheld.is_some() {
-            return 0;
-        }
-        self.shape.lift_days + self.shape.run_days
     }
 
     /// Load weeks of the running deload cadence (3:1, or 2:1 when

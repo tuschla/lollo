@@ -6,6 +6,7 @@ use crate::app::logged_days::LoggedDays;
 use crate::app::model::Model;
 use crate::app::plan_views::plan_item::PlanRow;
 use crate::app::view_types::SessionStatus;
+use crate::plan::{DayLoad, WeekLoads};
 use crate::schema::Session;
 
 /// The one wording for "skipping a session is fine" (ADH-MISSED-001), shared
@@ -24,6 +25,7 @@ pub(super) fn week_arrangement(
     week_monday: i64,
     sessions: &[Session],
     idle: [bool; 7],
+    edges: WeekEdges,
 ) -> ([u16; 7], [Option<String>; 7]) {
     let mut source: [u16; 7] = [0, 1, 2, 3, 4, 5, 6];
     let mut notes: [Option<String>; 7] = Default::default();
@@ -34,8 +36,8 @@ pub(super) fn week_arrangement(
             continue;
         }
         let (from, to) = (from as usize, to as usize);
-        let loads = arranged_loads(&source, sessions);
-        match crate::plan::move_conflict(loads, idle, from, to) {
+        let loads = arranged_loads(&source, sessions, edges);
+        match crate::plan::move_conflict(&loads, idle, from, to) {
             None => {
                 source.swap(from, to);
                 notes[from] = None;
@@ -53,14 +55,35 @@ pub(super) fn week_arrangement(
     (source, notes)
 }
 
-/// Each weekday's load under an arrangement, for the move spacing check.
-pub(super) fn arranged_loads(source: &[u16; 7], sessions: &[Session]) -> [crate::plan::DayLoad; 7] {
-    std::array::from_fn(|d| {
-        sessions
-            .iter()
-            .find(|s| s.day == source[d])
-            .map_or(crate::plan::DayLoad::Rest, crate::plan::session_load)
-    })
+/// What the plan puts on the days either side of a week, for the move spacing
+/// check.
+#[derive(Clone, Copy)]
+pub(super) struct WeekEdges {
+    /// The Sunday before.
+    pub(super) before: DayLoad,
+    /// The Monday after.
+    pub(super) after: DayLoad,
+}
+
+/// The load of the session planned on weekday `day`.
+pub(super) fn planned_load(sessions: &[Session], day: u16) -> DayLoad {
+    sessions
+        .iter()
+        .find(|s| s.day == day)
+        .map_or(DayLoad::Rest, crate::plan::session_load)
+}
+
+/// The week's loads under an arrangement, for the move spacing check.
+pub(super) fn arranged_loads(
+    source: &[u16; 7],
+    sessions: &[Session],
+    WeekEdges { before, after }: WeekEdges,
+) -> WeekLoads {
+    WeekLoads {
+        days: source.map(|day| planned_load(sessions, day)),
+        before,
+        after,
+    }
 }
 
 /// The weekdays of the week starting `week_monday` that loaded nothing for
@@ -93,7 +116,7 @@ pub(super) fn movable(status: SessionStatus) -> bool {
 /// [`idle_days`].
 pub(super) fn fill_move_options(
     row: &mut PlanRow,
-    loads: [crate::plan::DayLoad; 7],
+    loads: &WeekLoads,
     idle: [bool; 7],
     from: usize,
     week_monday: i64,

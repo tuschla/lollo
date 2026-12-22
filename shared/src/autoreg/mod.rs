@@ -60,6 +60,7 @@ pub use rules::{
     RhrNoise, RuleContext, adjustments_in, bone_stress_referral, failed_set_stop,
     first_set_rpe_adjust, hrv_below_swc, illness_active, illness_plan_recs, illness_stop,
     increase_hold, reds_defer, reds_referral, rhr_neck_check_due, safety_tier_of,
+    standing_plan_recs,
 };
 pub use signals::{
     SignalGroup, SignalState, signal_group, signal_states_in, signals_in_summary_order,
