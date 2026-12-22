@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -138,6 +139,9 @@ class TraceDrawingsTest {
     fun block_offersItsDoneDaysAsActions() {
         val opened = mutableListOf<Pair<Int, Int>>()
         show { BlockRows(listOf(week)) { w, d -> opened += w to d } }
+        // The days take taps without a click action, so the accessibility crawl's size check
+        // does not see them.
+        rule.onNodeWithContentDescription("Week 1").assertHeightIsAtLeast(48.dp)
         val actions = rule.onNodeWithContentDescription("Week 1").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         assertEquals(listOf("Open Monday", "Open Sunday"), actions.map { it.label })
         rule.runOnIdle { actions.last().action() }

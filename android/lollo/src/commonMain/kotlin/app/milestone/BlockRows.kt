@@ -62,6 +62,7 @@ data class BlockWeek(
     val current: Boolean = false,
 )
 
+/** A week that opens nothing; one with days to tap is [ActionMinHeight] high. */
 private val RowHeight = 34.dp
 /** A narrower day would let the marks, or the weekday initials, touch: the week's label
  *  then takes its own line. */
@@ -189,7 +190,7 @@ private fun WeekMarks(week: BlockWeek, ink: TraceInk, modifier: Modifier, onDay:
             }
         }
     }
-    Canvas(modifier.height(RowHeight).then(tap)) { drawWeek(week, ink, rtl) }
+    Canvas(modifier.height(if (onDay == null) RowHeight else ActionMinHeight).then(tap)) { drawWeek(week, ink, rtl) }
 }
 
 private fun DrawScope.drawWeek(week: BlockWeek, ink: TraceInk, rtl: Boolean) {

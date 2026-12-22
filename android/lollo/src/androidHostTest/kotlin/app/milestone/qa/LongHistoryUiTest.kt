@@ -500,6 +500,7 @@ class LongHistoryUiTest {
         assertNoUnitLeak("run sheet", "km", "kilomet")
         closeTopSheet()
 
+        historyList().performScrollToNode(hasText(str(R.string.main_segment_lifts)))
         rule.selectTab(str(R.string.main_segment_lifts))
         historyList().performScrollToIndex(0)
         rule.waitForIdle()

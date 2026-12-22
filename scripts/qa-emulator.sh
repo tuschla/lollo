@@ -43,12 +43,12 @@ capture_screens() {
 
 # The owner's gym-floor flow on a real runtime: log the first prescribed set from
 # Today, keep the editor open for the next set, then back on Today the item shows
-# its first slot filled.
+# its first set done. Each step waits for what TalkBack hears there.
 log_set_flow() {
   stop_app
   launch || return 1
   tap_node pre "$(fmt plan_log_set_n_of_n 1 '')" 30 || return 1
-  wait_text eq "${STR[log_field_exercise]}" 10 || return 1
+  wait_text re "$EDITOR_RX" 10 || return 1
   shot set-loop
   # The editor's pinned primary carries the same "Log set 1 of N" label; the sheet
   # is its own window, so the dump only sees the editor's copy.
@@ -62,7 +62,7 @@ log_set_flow() {
   else
     tap_node eq "${STR[log_primary_finish_session]}" || return 1
   fi
-  wait_gone eq "${STR[log_field_exercise]}" 10 || return 1
+  wait_gone re "$EDITOR_RX" 10 || return 1
   # Leaving the loop opens the finish screen, once per session.
   wait_text eq "${STR[finish_close]}" 10 || return 1
   shot finish
@@ -70,7 +70,7 @@ log_set_flow() {
   wait_text eq "${STR[main_dest_today]}" 10 || return 1
   shot today-after-set
   # The session's line speaks its sets: "1 of 12 sets done, Back squat 1 of 3, …".
-  has_text re "^$(fmt trace_session_cd.other 1 '[0-9]+'), "
+  wait_text re "^$(fmt trace_session_cd.other 1 '[0-9]+'), $(fmt trace_exercise_cd '.+' 1 '[0-9]+')(, |\$)" 10
 }
 
 trap session_cleanup EXIT
