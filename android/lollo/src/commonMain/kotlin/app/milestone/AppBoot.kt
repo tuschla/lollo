@@ -144,6 +144,10 @@ internal fun showSetupOnBoot(fresh: Boolean, view: ViewModel, store: KeyValueSto
  *  dead (a stale resume would let one Stop&save write a garbage multi-hour run). */
 internal const val RESUME_STALE_SEC = 3L * 60L * 60L
 
+/** Whether [view], replayed from the log, already holds the [recovered] run. */
+internal fun savedAlready(recovered: RecoveredTrack, view: ViewModel): Boolean =
+    recovered.entryId != 0L && view.runs.any { it.entry_id == recovered.entryId }
+
 /** Whether an interrupted run's [recovered] fixes are worth offering at [nowSec]:
  *  at least two fixes, the newest no older than [RESUME_STALE_SEC]. */
 internal fun resumable(recovered: RecoveredTrack, nowSec: Long): Boolean {
