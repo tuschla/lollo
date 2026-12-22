@@ -221,7 +221,13 @@ impl App for Engine {
             weekly_report,
             lift_audit,
             calisthenics_ladders,
-        } = guidance_section(&cx, calc_hold.as_ref(), reds_present, &week_plan);
+        } = guidance_section(
+            &cx,
+            calc_hold.as_ref(),
+            reds_present,
+            &week_plan,
+            planned_run_km,
+        );
         let ReadinessSection {
             checked_in_today,
             weekly_checkin_present,
@@ -839,6 +845,7 @@ fn guidance_section(
     calc_hold: Option<&AdjustmentCall>,
     reds_present: bool,
     week_plan: &[SessionPlanView],
+    planned_run_km: f64,
 ) -> GuidanceSection {
     let model = cx.model;
     let all = model
@@ -862,7 +869,7 @@ fn guidance_section(
         guidance,
         profile_guidance,
         reference: build_reference(reds_present),
-        weekly_report: build_weekly_report(cx, week_plan),
+        weekly_report: build_weekly_report(cx, week_plan, planned_run_km),
         lift_audit,
         calisthenics_ladders: build_calisthenics_ladders(cx),
     }

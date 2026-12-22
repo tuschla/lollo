@@ -108,6 +108,7 @@ mod training_load;
 mod view_equivalence;
 mod view_wire;
 mod why_disclosure;
+mod weekly_report;
 mod youth_activity;
 
 // The `LogRun`/`LogRunTrack`/`AmendRun` struct-enum variants have no

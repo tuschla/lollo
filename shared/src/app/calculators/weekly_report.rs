@@ -1,8 +1,8 @@
 use crate::app::format::{
     fmt_frac_pct_range, fmt_km_or_mi, fmt_u8_range, fmt_whole_km_or_mi, is_ratio_base_km,
-    local_week, week_monday,
+    local_week, monday_of, week_monday,
 };
-use crate::app::guidance::push_guidance;
+use crate::app::guidance::{push_guidance, stated_or_measured_weekly_km};
 use crate::app::lift_audit::set_intensity_pct;
 use crate::app::logged_days::plan_week_index;
 use crate::app::model::Model;
@@ -96,6 +96,31 @@ fn week_km(runs: &[DatedRun], offset: i64, w: i64) -> f64 {
     )
 }
 
+/// Which week the report judges.
+#[derive(Clone, Copy, PartialEq)]
+enum ReportWeek {
+    /// This week, with days still to run: its total is not known yet.
+    Open,
+    /// Last week, or, without a clock, the last week with a run.
+    Finished { last_week: bool },
+}
+
+impl ReportWeek {
+    fn name(self) -> &'static str {
+        match self {
+            ReportWeek::Finished { last_week: true } => "last week",
+            _ => "this week",
+        }
+    }
+}
+
+/// The distance the shares of the week are taken from.
+struct ShareBasis {
+    km: f64,
+    /// How a row names it after "of": "the week" once the week is over.
+    of: String,
+}
+
 /// The most recent logged week's runs and the figures the weekly-report rows
 /// share.
 struct WeekRuns {
@@ -105,13 +130,21 @@ struct WeekRuns {
     offset: i64,
     /// The most recent NON-future logged week.
     cur_week: i64,
+    state: ReportWeek,
     weekly_km: f64,
+    /// What this week's shares are judged against: its own distance once it is
+    /// over or past what was expected, else the distance expected of it. `None`
+    /// for an open week nothing is known about.
+    shares: Option<ShareBasis>,
     prev_km: f64,
     baseline2_km: f64,
     long_run_km: f64,
-    /// `observed_at` of this week's HARD runs ([`is_hard_logged_run`]),
+    /// Indices into `runs` of this week's HARD runs ([`is_hard_logged_run`]),
     /// chronological.
-    hard_runs: Vec<i64>,
+    hard_runs: Vec<usize>,
+    /// The last hard run before this week: the spacing rule does not end on
+    /// Sunday.
+    hard_before: Option<usize>,
     recovery_this_week: bool,
     prev_was_recovery: bool,
     /// The unit every row's distances read in.
@@ -119,8 +152,10 @@ struct WeekRuns {
 }
 
 impl WeekRuns {
-    /// `None` until a dated, non-future run exists.
-    fn new(cx: &ViewCtx, week_plan: &[SessionPlanView]) -> Option<Self> {
+    /// `None` until a dated, non-future run exists, and once the last one is
+    /// older than last week: its rows would describe a week long over.
+    /// `planned_run_km` is the distance this week's plan prescribes (0: none).
+    fn new(cx: &ViewCtx, week_plan: &[SessionPlanView], planned_run_km: f64) -> Option<Self> {
         let model = cx.model;
         let offset = model.today_utc_offset_sec;
         // Anchor "this week" on the most recent NON-future logged week, so a
@@ -130,6 +165,15 @@ impl WeekRuns {
             .iter()
             .map(|r| local_week(r.started_at, offset))
             .max()?;
+        let weeks_ago = model
+            .today_epoch_day
+            .map(|t| (monday_of(t) - week_monday(cur_week)) / 7);
+        let state = match weeks_ago {
+            Some(0) => ReportWeek::Open,
+            Some(1) => ReportWeek::Finished { last_week: true },
+            None => ReportWeek::Finished { last_week: false },
+            Some(_) => return None,
+        };
         let weekly_km = week_km(&runs, offset, cur_week);
         let prev_km = week_km(&runs, offset, cur_week - 1);
         let baseline2_km = week_km(&runs, offset, cur_week - 2);
@@ -156,20 +200,22 @@ impl WeekRuns {
             .and_then(|p| p.pace_anchor_vdot(pace_day))
             .and_then(|v| running::vdot_band_pace_sec_per_km(v, crate::schema::VdotBand::Threshold))
             .map(|(_, slow)| slow);
-        let hard_runs: Vec<i64> = runs
-            .iter()
-            .filter(|r| local_week(r.started_at, offset) == cur_week)
-            .filter(|r| {
-                is_hard_logged_run(
-                    r,
-                    model.runs[r.idx].meta.workout_type.as_ref(),
-                    offset,
-                    &planned_quality_days,
-                    threshold_slow_pace,
-                )
-            })
-            .map(|r| r.observed_at)
+        let hard = |r: &DatedRun| {
+            is_hard_logged_run(
+                r,
+                model.runs[r.idx].meta.workout_type.as_ref(),
+                offset,
+                &planned_quality_days,
+                threshold_slow_pace,
+            )
+        };
+        let week_of = |i: usize| local_week(runs[i].started_at, offset);
+        let hard_runs: Vec<usize> = (0..runs.len())
+            .filter(|&i| week_of(i) == cur_week && hard(&runs[i]))
             .collect();
+        let hard_before = (0..runs.len())
+            .rev()
+            .find(|&i| week_of(i) < cur_week && hard(&runs[i]));
 
         // Plan-awareness: a recovery week is a PLANNED cut, so the athlete's own logged
         // reduction must not be flagged, and the week AFTER a recovery week must ratio
@@ -183,19 +229,23 @@ impl WeekRuns {
         };
         let recovery_this_week = is_recovery(cur_week);
         let prev_was_recovery = is_recovery(cur_week - 1);
+        let unit = model.distance_unit();
 
         Some(Self {
             runs,
             offset,
             cur_week,
+            state,
             weekly_km,
+            shares: share_basis(cx, state, cur_week, weekly_km, planned_run_km),
             prev_km,
             baseline2_km,
             long_run_km,
             hard_runs,
+            hard_before,
             recovery_this_week,
             prev_was_recovery,
-            unit: model.distance_unit(),
+            unit,
         })
     }
 
@@ -216,11 +266,55 @@ impl WeekRuns {
         if self.prev_was_recovery && is_ratio_base_km(self.baseline2_km) {
             Some((
                 self.baseline2_km,
-                " vs your last full week; last week was the planned lighter week",
+                match self.state {
+                    ReportWeek::Finished { last_week: true } => {
+                        " vs your last full week before it; the week between was the planned lighter week"
+                    }
+                    _ => " vs your last full week; last week was the planned lighter week",
+                },
             ))
         } else {
             is_ratio_base_km(self.prev_km).then_some((self.prev_km, ""))
         }
+    }
+}
+
+/// [`WeekRuns::shares`]. The first run of a week is all of the distance so far,
+/// so an open week is judged against the distance expected of it: the plan's,
+/// else the larger of the stated and the measured weekly distance
+/// ([`stated_or_measured_weekly_km`]).
+fn share_basis(
+    cx: &ViewCtx,
+    state: ReportWeek,
+    cur_week: i64,
+    weekly_km: f64,
+    planned_run_km: f64,
+) -> Option<ShareBasis> {
+    let unit = cx.model.distance_unit();
+    let expected = (state == ReportWeek::Open).then(|| {
+        if planned_run_km > 0.0 {
+            let of = format!(
+                "the {} planned this week",
+                fmt_km_or_mi(planned_run_km, unit)
+            );
+            return (planned_run_km, of);
+        }
+        let measured = cx
+            .run_anchors_on(week_monday(cur_week) - 1)
+            .recent_weekly_km;
+        let km = cx.model.profile().map_or_else(
+            || measured.unwrap_or(0.0),
+            |p| stated_or_measured_weekly_km(p, measured).0,
+        );
+        (km, format!("your usual {} week", fmt_km_or_mi(km, unit)))
+    });
+    match expected {
+        Some((km, of)) if km > weekly_km => Some(ShareBasis { km, of }),
+        Some((km, _)) if km <= 0.0 => None,
+        _ => (weekly_km > 0.0).then(|| ShareBasis {
+            km: weekly_km,
+            of: "the week".to_string(),
+        }),
     }
 }
 
@@ -251,14 +345,16 @@ fn dist_change(from_km: f64, to_km: f64, unit: DistanceUnit) -> String {
 /// time-in-zone convention, running-012's stated default for distribution
 /// *reporting*, and say so. `week_plan` (the current week's planned days, may
 /// be empty) lets the hard-session checks count a run on a planned quality
-/// day. Empty until a dated run exists.
+/// day; `planned_run_km` is the distance the plan prescribes this week (0:
+/// none). Empty until a run is dated in this week or the last.
 pub(in crate::app) fn build_weekly_report(
     cx: &ViewCtx,
     week_plan: &[SessionPlanView],
+    planned_run_km: f64,
 ) -> Vec<GuidanceView> {
     let pp = cx.plan_profile.as_ref();
     let mut rows = Vec::new();
-    let Some(week) = WeekRuns::new(cx, week_plan) else {
+    let Some(week) = WeekRuns::new(cx, week_plan, planned_run_km) else {
         return rows;
     };
     // Training-age years for the running progression caps; without a profile
@@ -269,7 +365,7 @@ pub(in crate::app) fn build_weekly_report(
     ));
     push_increase_row(&mut rows, age_years, &week);
     push_two_week_ramp_row(&mut rows, &week);
-    if week.weekly_km > 0.0 {
+    if let Some(shares) = &week.shares {
         push_counting_method_row(&mut rows);
         // Run-day denominator: the plan's run slots (goal-table ceiling +
         // hybrid concurrency cap), so the ≤2×-daily-average guardrail here and
@@ -277,11 +373,11 @@ pub(in crate::app) fn build_weekly_report(
         // that plans no running (or no profile) averages over the calendar
         // week.
         let n_run_days = pp.and_then(PlanProfile::run_slot_count).unwrap_or(7);
-        let daily_avg_km = running::daily_avg_run_km(week.weekly_km, n_run_days);
+        let daily_avg_km = running::daily_avg_run_km(shares.km, n_run_days);
         // A long-run row states the share itself; the default band row is for
         // a week whose long run is within it.
-        if !push_volume_cap_row(&mut rows, &week, daily_avg_km) {
-            push_long_run_share_row(&mut rows, &week);
+        if !push_volume_cap_row(&mut rows, &week, shares, daily_avg_km) {
+            push_long_run_share_row(&mut rows, &week, shares);
         }
     }
     push_easy_share_row(&mut rows, &week);
@@ -294,7 +390,8 @@ pub(in crate::app) fn build_weekly_report(
 
 /// Week-over-week increase vs the training-age cap (running-031). Needs a
 /// prior week to ratio against; skipped when THIS week is the
-/// planned recovery week (a cut is expected, not a violation).
+/// planned recovery week (a cut is expected, not a violation). An open week is
+/// only ever over the cap: until it ends, a lower total says nothing.
 fn push_increase_row(rows: &mut Vec<GuidanceView>, age_years: f64, week: &WeekRuns) {
     if week.recovery_this_week {
         return;
@@ -304,14 +401,19 @@ fn push_increase_row(rows: &mut Vec<GuidanceView>, age_years: f64, week: &WeekRu
     };
     let weekly_km = week.weekly_km;
     let ok = running::weekly_increase_ok(base_km, weekly_km, age_years);
+    if ok.value && week.state == ReportWeek::Open {
+        return;
+    }
     let pct = (weekly_km - base_km) / base_km * 100.0;
     let text = format!(
         "Week-over-week {} ({pct:+.0}%): {}{base_label}",
         dist_change(base_km, weekly_km, week.unit),
-        if ok.value {
-            "within the increase cap"
-        } else {
-            "over the increase cap; hold or trim next week"
+        match (ok.value, week.state) {
+            (true, _) => "within the increase cap",
+            (false, ReportWeek::Finished { last_week: true }) => {
+                "over the increase cap; hold or trim this week"
+            }
+            (false, _) => "over the increase cap; hold or trim next week",
         }
     );
     push_guidance(rows, "Weekly volume", text, &ok);
@@ -362,8 +464,14 @@ fn push_counting_method_row(rows: &mut Vec<GuidanceView>) {
 /// interval, volume: one average %HRmax per run cannot be split into zones,
 /// so the tag governs when present. Each exceeded cap gets its own row.
 /// Returns whether a long-run row was pushed.
-fn push_volume_cap_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns, daily_avg_km: f64) -> bool {
-    let (weekly_km, long_run_km, unit) = (week.weekly_km, week.long_run_km, week.unit);
+fn push_volume_cap_row(
+    rows: &mut Vec<GuidanceView>,
+    week: &WeekRuns,
+    shares: &ShareBasis,
+    daily_avg_km: f64,
+) -> bool {
+    let (weekly_km, long_run_km, unit) = (shares.km, week.long_run_km, week.unit);
+    let of = &shares.of;
     let hard_km = |kind| sum0(week.current().filter(|r| r.hard == kind).map(|r| r.km));
     let threshold_km = hard_km(running::HardRunKind::Threshold);
     let interval_km = hard_km(running::HardRunKind::Interval);
@@ -377,7 +485,7 @@ fn push_volume_cap_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns, daily_avg_
         let pct = long_run_km / weekly_km * 100.0;
         if weekly_km >= running::LONG_RUN_SHARE_SPLIT_KM {
             let text = format!(
-                "Long run {} is {pct:.0}% of the week: over the 25% limit for one run.",
+                "Long run {} is {pct:.0}% of {of}: over the 25% limit for one run.",
                 fmt_km_or_mi(long_run_km, unit)
             );
             push_guidance(rows, "Weekly volume", text, &caps);
@@ -386,13 +494,13 @@ fn push_volume_cap_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns, daily_avg_
             let long = fmt_km_or_mi(long_run_km, unit);
             let text = if daily.value {
                 format!(
-                    "Long run {long} is {pct:.0}% of the week. The 25% limit applies from {} a week; under that, the limit is twice your average daily distance ({}).",
+                    "Long run {long} is {pct:.0}% of {of}. The 25% limit applies from {} a week; under that, the limit is twice your average daily distance ({}).",
                     fmt_whole_km_or_mi(running::LONG_RUN_SHARE_SPLIT_KM, unit),
                     fmt_km_or_mi(running::DAILY_AVG_RUN_MULTIPLE * daily_avg_km, unit)
                 )
             } else {
                 format!(
-                    "Long run {long} is {pct:.0}% of the week and more than twice your average daily distance ({}).",
+                    "Long run {long} is {pct:.0}% of {of} and more than twice your average daily distance ({}).",
                     fmt_km_or_mi(daily_avg_km, unit)
                 )
             };
@@ -401,22 +509,29 @@ fn push_volume_cap_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns, daily_avg_
     }
     if v.threshold {
         let text = format!(
-            "Threshold running {} is over 10% of the week's distance",
-            fmt_km_or_mi(threshold_km, unit)
+            "Threshold running {} is over 10% of {}",
+            fmt_km_or_mi(threshold_km, unit),
+            distance_of(week, shares)
         );
         push_guidance(rows, "Weekly volume", text, &caps);
     }
     if v.interval {
         let text = format!(
-            "Interval running {} is over 8% of the week's distance",
-            fmt_km_or_mi(interval_km, unit)
+            "Interval running {} is over 8% of {}",
+            fmt_km_or_mi(interval_km, unit),
+            distance_of(week, shares)
         );
         push_guidance(rows, "Weekly volume", text, &caps);
     }
     if !(v.long_run || v.threshold || v.interval) {
         let text = format!(
-            "Long run and hard running within weekly limits ({}: long run {}, threshold {}, intervals {})",
-            fmt_km_or_mi(weekly_km, unit),
+            "Long run and hard running within weekly limits ({}{}: long run {}, threshold {}, intervals {})",
+            fmt_km_or_mi(week.weekly_km, unit),
+            if week.state == ReportWeek::Open {
+                " so far"
+            } else {
+                ""
+            },
             dist_num(long_run_km, unit),
             dist_num(threshold_km, unit),
             dist_num(interval_km, unit)
@@ -426,21 +541,32 @@ fn push_volume_cap_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns, daily_avg_
     v.long_run
 }
 
+/// The distance a threshold or interval share is taken from, as a row names it.
+fn distance_of<'a>(week: &WeekRuns, shares: &'a ShareBasis) -> &'a str {
+    if shares.km > week.weekly_km {
+        &shares.of
+    } else {
+        "the week's distance"
+    }
+}
+
 /// Long-run share vs the running-016 default band.
-fn push_long_run_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
+fn push_long_run_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns, shares: &ShareBasis) {
     let long_run_km = week.long_run_km;
     let share = running::long_run_share_default();
     let text = format!(
-        "Long run {} is {:.0}% of the week (usual share {}%)",
+        "Long run {} is {:.0}% of {} (usual share {}%)",
         fmt_km_or_mi(long_run_km, week.unit),
-        long_run_km / week.weekly_km * 100.0,
+        long_run_km / shares.km * 100.0,
+        shares.of,
         fmt_frac_pct_range(share.value.0, share.value.1)
     );
     push_guidance(rows, "Weekly volume", text, &share);
 }
 
 /// Easy-share floor (running-011): ~80% of running time easy, counted over
-/// the HR-carrying runs.
+/// the HR-carrying runs. An open week is below it only when its hard minutes
+/// stay over the limit with the rest of the expected distance run easy.
 fn push_easy_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
     let hr_minutes = sum0(
         week.current()
@@ -455,6 +581,15 @@ fn push_easy_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
         );
         let frac = easy_minutes / hr_minutes;
         let floor = running::easy_share_floor_ok(frac);
+        let expected_minutes = match &week.shares {
+            Some(shares) if week.weekly_km > 0.0 => hr_minutes * shares.km / week.weekly_km,
+            Some(_) => hr_minutes,
+            None => f64::INFINITY,
+        };
+        let expected_frac = 1.0 - (hr_minutes - easy_minutes) / expected_minutes;
+        if !floor.value && running::easy_share_floor_ok(expected_frac).value {
+            return;
+        }
         push_guidance(
             rows,
             "Intensity",
@@ -477,18 +612,27 @@ fn push_easy_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
 /// tag or average heart rate says so (`classify_hard_run`), when it sits on a
 /// planned quality day (running-012 allows the session-goal count for plan
 /// design), or when its average pace is at/faster than the athlete's threshold
-/// pace, so runs without a heart-rate strap count too.
+/// pace, so runs without a heart-rate strap count too. Runs are spaced from
+/// start to start, the last hard run before this week included.
 fn push_quality_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
     let offset = week.offset;
     let quality = &week.hard_runs;
     if !quality.is_empty() {
-        let min_gap_hours = quality
+        let mut starts: Vec<i64> = week
+            .hard_before
+            .iter()
+            .chain(quality)
+            .map(|&i| week.runs[i].started_at)
+            .collect();
+        starts.sort_unstable();
+        // Whole hours: a gap is at least 48 h exactly when its floor is.
+        let min_gap_hours = starts
             .windows(2)
-            .map(|w| (w[1] - w[0]) / 3600)
+            .map(|w| w[1].saturating_sub(w[0]) / 3600)
             .min()
             .unwrap_or(i64::from(u8::MAX))
             .clamp(0, i64::from(u8::MAX)) as u8;
-        let consecutive_hard = quality
+        let consecutive_hard = starts
             .windows(2)
             .any(|w| (local_day(w[1], offset) - local_day(w[0], offset)) <= 1);
         let ok = running::quality_plan_ok(
@@ -500,9 +644,10 @@ fn push_quality_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
             rows,
             "Intensity",
             format!(
-                "{} hard session{} this week: {}",
+                "{} hard session{} {}: {}",
                 quality.len(),
                 if quality.len() == 1 { "" } else { "s" },
+                week.state.name(),
                 if ok.value {
                     "within the hard-run limits (at most 3 a week, at least 48 h apart)"
                 } else {
@@ -569,7 +714,7 @@ fn spaced_run_times(model: &Model, pp: Option<&PlanProfile>, week: &WeekRuns) ->
         })
         .map(|r| r.observed_at)
         .collect();
-    spaced_runs.extend(week.hard_runs.iter().copied());
+    spaced_runs.extend(week.hard_runs.iter().map(|&i| week.runs[i].observed_at));
     spaced_runs.sort_unstable();
     spaced_runs.dedup();
     spaced_runs

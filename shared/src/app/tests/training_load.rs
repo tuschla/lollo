@@ -190,10 +190,8 @@ fn weekly_report_does_not_flag_the_planned_rebound_off_a_recovery_week() {
         &mut model,
     )
     .expect_only_render();
-    // Today is the Wednesday of block-week 4, the day of that week's second
-    // run, so the whole 40 km rebound week is in view (a Monday "today" would
-    // hide the Wednesday run as future-dated and show only 20 km).
-    set_today(&app, &mut model, 704 + 4 * 7 + 2);
+    // Today is the Monday after block-week 4, so the 40 km rebound week is over.
+    set_today(&app, &mut model, 704 + 5 * 7);
     let report = app.view(&model).weekly_report;
     let has = |needle: &str| report.iter().any(|r| r.summary.contains(needle));
     assert!(
@@ -201,7 +199,7 @@ fn weekly_report_does_not_flag_the_planned_rebound_off_a_recovery_week() {
         "the planned rebound off a recovery week is not over-cap: {report:#?}"
     );
     assert!(
-        has("last week was the planned lighter week"),
+        has("the week between was the planned lighter week"),
         "the row explains the recovery-week baseline: {report:#?}"
     );
 

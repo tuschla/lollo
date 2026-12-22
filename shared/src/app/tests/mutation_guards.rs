@@ -105,9 +105,9 @@ fn a_dead_even_gps_run_never_shows_a_negative_zero_split() {
 /// week holds a run by construction, and ingest stores
 /// `sanitize::non_negative(km)`, so a "-0.0 km" manual run reaches the sum as
 /// +0.0 (-0.0 + 0.0 = +0.0). Two lives drive it: empty prior weeks, and a
-/// full prior week, so the "Week-over-week" row PRINTS the current week's
-/// km (a lone -0.0 km run). Both pass with and without the mutant
-/// (`mutate.py M09cW`).
+/// full prior week, so the "Week-over-week" row PRINTS the last week's
+/// km (a lone -0.0 km run) once that week is over. Both pass with and without
+/// the mutant (`mutate.py M09cW`).
 #[test]
 fn weekly_report_with_empty_and_negative_zero_weeks_shows_no_negative_zero() {
     for prior_week in [0, 2] {
@@ -150,11 +150,13 @@ fn weekly_report_with_empty_and_negative_zero_weeks_shows_no_negative_zero() {
             &mut m,
         );
         set_today(&Engine, &mut m, DAY0 + 21);
-        let json = serde_json::to_string(&Engine.view(&m)).unwrap();
+        let mut json = serde_json::to_string(&Engine.view(&m)).unwrap();
+        set_today(&Engine, &mut m, DAY0 + 28);
+        json += &serde_json::to_string(&Engine.view(&m)).unwrap();
         if prior_week == 2 {
             assert!(
                 json.contains("Week-over-week"),
-                "fixture: the ramp row prints this week's km"
+                "fixture: the ramp row prints last week's km"
             );
         }
         for bad in ["-0.0", "-0 km", "(-0%", "-0%"] {

@@ -929,11 +929,12 @@ fn hybrid_and_running_ramp_rows_agree_on_the_rebound_after_a_recovery_week() {
         &mut model,
     )
     .expect_only_render();
-    set_today(&app, &mut model, monday(rec + 1) + 6);
+    // The Monday after: the rebound week is over.
+    set_today(&app, &mut model, monday(rec + 2));
     let report = app.view(&model).weekly_report;
     let has = |needle: &str| report.iter().any(|r| r.summary.contains(needle));
     assert!(
-        has("within the increase cap") && has("last week was the planned lighter week"),
+        has("within the increase cap") && has("the week between was the planned lighter week"),
         "running row judges the rebound against the last load week: {report:#?}"
     );
     assert!(
