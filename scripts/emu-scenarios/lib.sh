@@ -471,11 +471,14 @@ start_run() {
 }
 # finish_run: Stop (bringing the tracker to the front first when needed) → the
 # Finish sheet → Save run. FINISH: the sheet's spoken summary ("3.21 kilometers ·
-# 23 minutes 41 seconds moving · … average"). Succeeds when the sheet is gone; a
-# Log sheet the tracker returns to is dismissed.
+# 23 minutes 41 seconds moving · … average"). Succeeds once the
+# tabs are back: the saved run's detail sheet, or a Log sheet the tracker returns to, is
+# dismissed.
 FINISH=""
+tabs_up() { find_node tab "${STR[main_dest_today]}" >/dev/null 2>&1; }
+tabs_covered() { ! tabs_up; }
 finish_run() {
-  local x
+  local i
   FINISH=""
   app_up || launch
   if ! has_text eq "${STR[track_btn_save_run]}"; then
@@ -486,11 +489,13 @@ finish_run() {
   FINISH="$(node_label re "${RX[track_finish_summary]}")"
   tap_node eq "${STR[track_btn_save_run]}" || return 1
   wait_gone eq "${STR[track_btn_save_run]}" 10 || return 1
-  x="$(dump_ui)"
-  if q eq "${STR[main_log_set_sub]}" <<<"$x" >/dev/null; then
-    adb_ shell input keyevent 4; wait_gone eq "${STR[main_log_set_sub]}" 5
-  fi
-  return 0
+  # The detail opens once its route has loaded; a build from before it shows none.
+  wait_for 5 tabs_covered
+  for i in 1 2 3; do
+    wait_for 2 tabs_up && return 0
+    adb_ shell input keyevent 4
+  done
+  wait_for 5 tabs_up
 }
 
 # start_feeder NAME [TIMELINE T0]: feeder.py (its ellipse, or TIMELINE from host
