@@ -1,6 +1,7 @@
 package app.milestone
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,12 +9,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.milestone.widget.WidgetDayKind
@@ -49,8 +52,9 @@ internal object AndroidReminder : SessionReminderPort {
      *  the local date by two days at most; a clock set back further reminds again. */
     private const val REMINDED_DAYS_KEPT = 7L
 
-    // The shown reminder's local day and kind, read back from the posted notification.
-    private const val EXTRA_DAY = "app.milestone.reminder.epoch_day"
+    // The local day of an alarm, in its intent, and of the shown reminder, read back
+    // from the posted notification with its kind.
+    internal const val EXTRA_DAY = "app.milestone.reminder.epoch_day"
     private const val EXTRA_KIND = "app.milestone.reminder.kind"
 
     /** Set the alarm (a force stop clears it; the next process sets it again) and
@@ -75,13 +79,16 @@ internal object AndroidReminder : SessionReminderPort {
         val app = ctx.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
         val s = SessionReminder.setting(app)
+        val fire = Intent(app, SessionReminderReceiver::class.java).setAction(ACTION_FIRE)
         if (!s.enabled) {
-            am.cancel(alarmIntent(app))
+            am.cancel(alarmIntent(app, fire))
             return
         }
-        // Inexact: a reminder minutes late is fine, and it needs no exact-alarm grant.
-        val next = SessionReminder.nextFireMillis(AppClock.nowMillis(), s.minuteOfDay, TimeZone.currentSystemDefault())
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarmIntent(app))
+        // Inexact, which needs no exact-alarm grant: the system may deliver it an hour
+        // late or more, so it carries the day it is for ([onAlarm]).
+        val zone = TimeZone.currentSystemDefault()
+        val next = SessionReminder.nextFireMillis(AppClock.nowMillis(), s.minuteOfDay, zone)
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarmIntent(app, fire.putExtra(EXTRA_DAY, localEpochDayAtMillis(next, zone))))
     }
 
     override fun takeDown(ctx: Context) {
@@ -100,17 +107,19 @@ internal object AndroidReminder : SessionReminderPort {
 
     override fun checkCanNotify(ctx: Context, onResult: (Boolean) -> Unit) = onResult(canNotify(ctx))
 
-    private fun alarmIntent(app: Context): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarmIntent(app: Context, fire: Intent): PendingIntent = PendingIntent.getBroadcast(
         app,
         AndroidIds.REMINDER_ALARM_REQUEST,
-        Intent(app, SessionReminderReceiver::class.java).setAction(ACTION_FIRE),
+        fire,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    internal fun onAlarm(ctx: Context) {
+    /** The alarm for local [day]. Delivered once that day is over it posts nothing: a
+     *  post would be for the new day, whose own reminder would then be skipped. */
+    internal fun onAlarm(ctx: Context, day: Long) {
         val app = ctx.applicationContext
         reschedule(app)
-        post(app)
+        if (day == todayEpochDay()) post(app)
     }
 
     private fun remindedDays(app: Context): List<Long> =
@@ -241,36 +250,50 @@ internal object AndroidReminder : SessionReminderPort {
 internal actual val sessionReminderPort: SessionReminderPort get() = AndroidReminder
 
 /**
- * The reminder alarm ([AndroidReminder.ACTION_FIRE]) and the system events after
- * which the alarm must be set again: boot and an app update (alarms do not survive
- * either), which may also have changed the local day, taking down a reminder
- * posted for another day ([AndroidReminder.onDayChanged]). Time zone and clock
- * changes and local midnight reach the reminder through [AppRuntime.onTimeChanged].
+ * The reminder alarm ([AndroidReminder.ACTION_FIRE]), and boot and an app update.
+ * Alarms do not survive those two and the local day may have changed, so every
+ * feature reacts as to a clock change ([AppRuntime.onTimeChanged]): the reminder and
+ * the midnight tick are set again and the Quick Settings tile, whose saved face
+ * System UI restores after a boot without asking the app, is redrawn.
  */
 class SessionReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         AppRuntime.start(context)
         when (intent.action) {
-            AndroidReminder.ACTION_FIRE -> AndroidReminder.onAlarm(context)
+            AndroidReminder.ACTION_FIRE -> AndroidReminder.onAlarm(context, intent.getLongExtra(AndroidReminder.EXTRA_DAY, Long.MIN_VALUE))
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
-            -> {
-                AndroidReminder.reschedule(context)
-                AndroidReminder.onDayChanged(context)
-            }
+            -> AppRuntime.onTimeChanged(context, zoneChanged = false)
         }
     }
 }
 
 /** Android 13+: the POST_NOTIFICATIONS request, launched only while it is not
- *  granted. */
+ *  granted; that it was launched is kept for [notificationPromptBlocked]. */
 @Composable
 internal actual fun rememberNotificationPermissionRequest(ctx: Context, onResult: () -> Unit): () -> Unit {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onResult() }
     return {
-        if (!canPostNotifications(ctx)) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (!canPostNotifications(ctx)) {
+            ctx.setupStore().edit { putBoolean(KEY_NOTIFICATIONS_ASKED, true) }
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
+
+/** Asking would show nothing, so only the settings can allow notifications: they are
+ *  switched off for the app without a missing grant (below Android 13), or the prompt
+ *  was shown and Android no longer shows it. Before the first ask
+ *  shouldShowRequestPermissionRationale is false too; the saved mark tells the two apart. */
+internal fun notificationPromptBlocked(ctx: Context): Boolean {
+    if (canPostNotifications(ctx)) return true
+    val activity = generateSequence(ctx) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull() ?: return false
+    return ctx.setupStore().getBoolean(KEY_NOTIFICATIONS_ASKED, false) &&
+        !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+}
+
+/** [setupStore] key: the notification prompt was launched on this install. */
+private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
 
 /** The app's notification settings; its details page where a build lacks them. */
 internal actual fun openNotificationSettings(ctx: Context) = ctx.openFirst(

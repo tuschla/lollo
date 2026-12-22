@@ -96,6 +96,10 @@
     <string name="log_exact_alarm_caption">Exact alarms are off, so the \"Rest done\" alert can arrive late while lollo is in the background.</string>
     <string name="log_exact_alarm_allow">Allow exact alarms</string>
     <string name="log_exact_alarm_dismiss">Dismiss</string>
+    <!-- The same notice while notifications are not allowed. The action opens the
+         system prompt, or the app's notification settings once it no longer shows. -->
+    <string name="log_rest_notifications_caption">Notifications are off, so there is no \"Rest done\" alert while lollo is in the background.</string>
+    <string name="log_rest_notifications_allow">Allow notifications</string>
 
     <!-- Log-run editor -->
     <string name="log_run_title_edit">Edit run</string>

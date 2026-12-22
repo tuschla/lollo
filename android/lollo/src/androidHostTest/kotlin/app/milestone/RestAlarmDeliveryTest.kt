@@ -72,7 +72,7 @@ class RestAlarmDeliveryTest {
         val a = alarm()
         assertRestEndAlarm(a, before, SystemClock.elapsedRealtime(), 90)
         assertEquals("exact", ShadowAlarmManager.WINDOW_EXACT, a.windowLengthMs)
-        assertFalse("no notice", RestAlarm.exactAlarmPrompt.value)
+        assertNull("no notice", RestAlarm.notice.value)
     }
 
     @Test
@@ -83,7 +83,7 @@ class RestAlarmDeliveryTest {
         val a = alarm()
         assertRestEndAlarm(a, before, SystemClock.elapsedRealtime(), 90)
         assertEquals("inexact", ShadowAlarmManager.WINDOW_HEURISTIC, a.windowLengthMs)
-        assertTrue("the loop's notice asks", RestAlarm.exactAlarmPrompt.value)
+        assertEquals("the loop's notice asks", RestNotice.LateAlarm, RestAlarm.notice.value)
     }
 
     /** Below Android 12 exact alarms need no grant. */
@@ -96,7 +96,7 @@ class RestAlarmDeliveryTest {
         val a = alarm()
         assertRestEndAlarm(a, before, SystemClock.elapsedRealtime(), 90)
         assertEquals("exact", ShadowAlarmManager.WINDOW_EXACT, a.windowLengthMs)
-        assertFalse("no notice", RestAlarm.exactAlarmPrompt.value)
+        assertNull("no notice", RestAlarm.notice.value)
     }
 
     /** The process that scheduled the rest is gone when the alarm fires: the
@@ -213,14 +213,14 @@ class RestAlarmDeliveryTest {
     fun theNoticeIsShownOnceAndStaysDismissed() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         RestAlarm.schedule(app, 90, "Back squat")
-        assertTrue(RestAlarm.exactAlarmPrompt.value)
-        RestAlarm.dismissExactAlarmPrompt(app)
-        assertFalse(RestAlarm.exactAlarmPrompt.value)
+        assertEquals(RestNotice.LateAlarm, RestAlarm.notice.value)
+        RestAlarm.dismissNotice(app)
+        assertNull(RestAlarm.notice.value)
         RestAlarm.schedule(app, 90, "Back squat")
-        assertFalse("not again", RestAlarm.exactAlarmPrompt.value)
+        assertNull("not again", RestAlarm.notice.value)
         AppRuntime.resetForTest(clock = TestClock)
         RestAlarm.schedule(app, 90, "Back squat")
-        assertFalse("not after a restart", RestAlarm.exactAlarmPrompt.value)
+        assertNull("not after a restart", RestAlarm.notice.value)
         assertEquals("the alarm is still set, inexact", ShadowAlarmManager.WINDOW_HEURISTIC, alarm().windowLengthMs)
     }
 
@@ -232,15 +232,48 @@ class RestAlarmDeliveryTest {
         val before = SystemClock.elapsedRealtime()
         RestAlarm.schedule(app, 90, "Back squat")
         val after = SystemClock.elapsedRealtime()
-        RestAlarm.recheckExactAlarms(app)
-        assertTrue("still not allowed: the notice stays", RestAlarm.exactAlarmPrompt.value)
+        RestAlarm.recheckGrants(app)
+        assertEquals("still not allowed: the notice stays", RestNotice.LateAlarm, RestAlarm.notice.value)
         assertEquals(ShadowAlarmManager.WINDOW_HEURISTIC, alarm().windowLengthMs)
 
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        RestAlarm.recheckExactAlarms(app)
-        assertFalse(RestAlarm.exactAlarmPrompt.value)
+        RestAlarm.recheckGrants(app)
+        assertNull(RestAlarm.notice.value)
         val a = alarm()
         assertEquals("exact", ShadowAlarmManager.WINDOW_EXACT, a.windowLengthMs)
         assertTrue("same rest end", a.triggerAtTime in (before + 89_000L)..(after + 90_000L))
+    }
+
+    /** Notifications not allowed and exact alarms not either: the notice is about
+     *  notifications, since no alert comes. Once they are allowed it goes, the running
+     *  rest's end alerts, and the next rest asks about exact alarms. */
+    @Test
+    fun withoutNotificationsTheNoticeAsksForThemFirst() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        RestAlarm.schedule(app, 90, "Back squat")
+        assertEquals(RestNotice.NotificationsOff, RestAlarm.notice.value)
+        RestAlarm.recheckGrants(app)
+        assertEquals("still not allowed", RestNotice.NotificationsOff, RestAlarm.notice.value)
+
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        RestAlarm.recheckGrants(app)
+        assertNull(RestAlarm.notice.value)
+        fireRestEnd(app)
+        assertEquals(restDone, title(posted()))
+        RestAlarm.schedule(app, 90, "Back squat")
+        assertEquals(RestNotice.LateAlarm, RestAlarm.notice.value)
+    }
+
+    /** Dismissed, neither notice shows: a late alert is not worth a word when none comes. */
+    @Test
+    fun theNotificationsNoticeStaysDismissed() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        RestAlarm.schedule(app, 90, "Back squat")
+        RestAlarm.dismissNotice(app)
+        AppRuntime.resetForTest(clock = TestClock)
+        RestAlarm.schedule(app, 90, "Back squat")
+        assertNull(RestAlarm.notice.value)
     }
 }

@@ -149,4 +149,42 @@ class QuickTileRefreshTest {
         service.onStartListening()
         assertNotNull(alarms.nextScheduledAlarm)
     }
+
+    /** The system killed the app while a run recorded: System UI still shows the
+     *  saved "Recording" face, so the next process asks for a redraw. */
+    @Test
+    fun theProcessAfterAKillMidRunRequestsARedraw() {
+        AppRuntime.start(ctx)
+        shadowOf(Looper.getMainLooper()).idle()
+        taken()
+        RunSession.recordingStarted()
+        assertEquals(listOf(tile), awaitRequests())
+
+        AppRuntime.resetForTest(clock = TestClock)
+        shadowOf(Looper.getMainLooper()).idle()
+        taken()
+        AppRuntime.start(ctx)
+        assertEquals(listOf(tile), awaitRequests())
+        assertEquals(TileFace.Log, QuickTileService.currentFace(ctx))
+    }
+
+    /** A reboot clears the midnight alarm, and System UI restores the tile's saved
+     *  face without binding the service: the boot broadcast asks for the redraw and
+     *  sets the tick again. No widget is placed. */
+    @Test
+    fun aRebootRedrawsTheTileAndSetsTheMidnightTick() {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        WidgetSnapshotStore.write(ctx, daySnapshot(WidgetDayKind.Run, trackable = true, day = todayEpochDay() - 1))
+        Robolectric.buildService(QuickTileService::class.java).create().get().onTileAdded()
+        shadowOf(am).scheduledAlarms.toList().forEach { it.operation?.let(am::cancel) }
+        AppRuntime.resetForTest(clock = TestClock)
+        shadowOf(Looper.getMainLooper()).idle()
+        taken()
+
+        SessionReminderReceiver().onReceive(ctx, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertTrue("the tile is redrawn", taken().isNotEmpty())
+        val ticks = shadowOf(am).scheduledAlarms.map { shadowOf(it.operation).savedIntent.action }
+        assertEquals(listOf(TodayWidgetReceiver.ACTION_MIDNIGHT), ticks)
+        assertTrue("yesterday's snapshot is stale", WidgetSnapshotStore.read(ctx)!!.stale)
+    }
 }

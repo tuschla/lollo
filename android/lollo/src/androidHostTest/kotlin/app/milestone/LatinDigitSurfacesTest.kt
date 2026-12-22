@@ -103,7 +103,7 @@ class LatinDigitSurfacesTest {
             app,
             WidgetSnapshot(epochDay = todayEpochDay(), kind = WidgetDayKind.Lift, title = "Upper body", items = items, zone = ZoneId.systemDefault().id),
         )
-        SessionReminderReceiver().onReceive(app, Intent(AndroidReminder.ACTION_FIRE))
+        fireReminder(app)
         val n = checkNotNull(nm.getNotification(AndroidIds.REMINDER_NOTIFICATION)) { "no reminder posted" }
         val text = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         assertTrue(text, text.startsWith("3 "))

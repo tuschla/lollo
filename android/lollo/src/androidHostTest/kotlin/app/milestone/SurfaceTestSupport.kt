@@ -72,6 +72,10 @@ internal fun restEndBroadcast(ctx: Context): Intent =
 
 internal fun fireRestEnd(ctx: Context) = RestEndReceiver().onReceive(ctx, restEndBroadcast(ctx))
 
+/** Today's session reminder alarm goes off. */
+internal fun fireReminder(ctx: Context) = SessionReminderReceiver()
+    .onReceive(ctx, Intent(AndroidReminder.ACTION_FIRE).putExtra(AndroidReminder.EXTRA_DAY, todayEpochDay()))
+
 /** A fresh process on the [TestClock] ([AppRuntime.resetForTest]) with no rest
  *  running, posted or scheduled. */
 internal fun resetRest(ctx: Context) {

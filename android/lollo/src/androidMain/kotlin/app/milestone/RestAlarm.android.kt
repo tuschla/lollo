@@ -42,10 +42,13 @@ internal actual object RestAlarmPlatform {
     // The next set's exercise the loop reported; "" = it reported none (after the
     // session's last set). Absent until the loop reports.
     private const val KEY_NEXT_EXERCISE = "next_exercise"
-    // The exact-alarm notice was dismissed or its action used: not shown again.
-    private const val KEY_EXACT_PROMPT_DONE = "exact_alarm_prompt_done"
+    // The notice about each grant is done with: not shown again.
+    private const val KEY_EXACT_NOTICE_DONE = "exact_alarm_prompt_done"
+    private const val KEY_NOTIFICATIONS_NOTICE_DONE = "notifications_notice_done"
 
     actual val countdown = RestCountdown.OffLoop
+
+    actual val notifications: NotificationGrant? = PostGrant
 
     actual val exactAlarms: ExactAlarms? = ExactAlarmGrant
 
@@ -201,17 +204,31 @@ internal actual object RestAlarmPlatform {
         )
     }
 
+    /** `POST_NOTIFICATIONS` (Android 13+) and the app's notifications not switched off. */
+    private object PostGrant : NotificationGrant {
+        override fun allowed(ctx: PlatformContext): Boolean = AndroidReminder.canNotify(ctx)
+
+        override fun promptBlocked(ctx: PlatformContext): Boolean = notificationPromptBlocked(ctx)
+
+        override fun noticeDone(ctx: PlatformContext): Boolean =
+            prefs(ctx.applicationContext).getBoolean(KEY_NOTIFICATIONS_NOTICE_DONE, false)
+
+        override fun setNoticeDone(ctx: PlatformContext) {
+            prefs(ctx.applicationContext).edit { putBoolean(KEY_NOTIFICATIONS_NOTICE_DONE, true) }
+        }
+    }
+
     /** Always allowed below Android 12, then the user's `SCHEDULE_EXACT_ALARM` grant. */
     private object ExactAlarmGrant : ExactAlarms {
         override fun allowed(ctx: PlatformContext): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 ctx.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
 
-        override fun promptDone(ctx: PlatformContext): Boolean =
-            prefs(ctx.applicationContext).getBoolean(KEY_EXACT_PROMPT_DONE, false)
+        override fun noticeDone(ctx: PlatformContext): Boolean =
+            prefs(ctx.applicationContext).getBoolean(KEY_EXACT_NOTICE_DONE, false)
 
-        override fun setPromptDone(ctx: PlatformContext) {
-            prefs(ctx.applicationContext).edit { putBoolean(KEY_EXACT_PROMPT_DONE, true) }
+        override fun setNoticeDone(ctx: PlatformContext) {
+            prefs(ctx.applicationContext).edit { putBoolean(KEY_EXACT_NOTICE_DONE, true) }
         }
 
         override fun openSettings(ctx: PlatformContext) {
