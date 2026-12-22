@@ -783,7 +783,7 @@ fn review_calis_added_load_survives_identical_amend() {
     );
 }
 
-/// One hard run this week (88 % HRmax, no easy run): `push_easy_share_row`
+/// Two hard runs this week (88 % HRmax, no easy run): `push_easy_share_row`
 /// sums zero easy minutes over an empty iterator (-0.0), and prints
 /// "Easy (Z1) share -0% of run time".
 #[test]
@@ -792,10 +792,12 @@ fn review_easy_share_never_prints_negative_zero() {
     let mut model = Model::default();
     set_today(&app, &mut model, D0);
     let _ = app.update(Event::SetProfile(running_profile()), &mut model);
-    let _ = app.update(
-        log_run(8.0, 40.0, 88.0, 0.0, D0 * DAY_SEC + 8 * 3600, 1),
-        &mut model,
-    );
+    for (hour, id) in [(8, 1), (18, 2)] {
+        let _ = app.update(
+            log_run(8.0, 40.0, 88.0, 0.0, D0 * DAY_SEC + hour * 3600, id),
+            &mut model,
+        );
+    }
     let view = app.view(&model);
     let easy: Vec<&str> = view
         .weekly_report

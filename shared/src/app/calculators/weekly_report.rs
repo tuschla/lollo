@@ -133,8 +133,11 @@ struct WeekRuns {
     weekly_km: f64,
     /// What this week's shares are judged against: its own distance once it is
     /// over or past what was expected, else the distance expected of it. `None`
-    /// for an open week nothing is known about.
+    /// for an open week nothing is known about, and for a week judged against
+    /// its one run: that is all of it, whatever the run was.
     shares: Option<ShareBasis>,
+    /// The week has a single run so far.
+    one_run: bool,
     prev_km: f64,
     baseline2_km: f64,
     long_run_km: f64,
@@ -173,6 +176,11 @@ impl WeekRuns {
         let weekly_km = week_km(&runs, cur_week);
         let prev_km = week_km(&runs, cur_week - 1);
         let baseline2_km = week_km(&runs, cur_week - 2);
+        let one_run = runs
+            .iter()
+            .filter(|r| week_of(r.day) == cur_week && r.km > 0.0)
+            .count()
+            <= 1;
         let long_run_km = runs
             .iter()
             .filter(|r| week_of(r.day) == cur_week)
@@ -231,7 +239,8 @@ impl WeekRuns {
             cur_week,
             state,
             weekly_km,
-            shares: share_basis(cx, state, cur_week, weekly_km, planned_run_km),
+            shares: share_basis(cx, state, cur_week, (weekly_km, one_run), planned_run_km),
+            one_run,
             prev_km,
             baseline2_km,
             long_run_km,
@@ -281,7 +290,7 @@ fn share_basis(
     cx: &ViewCtx,
     state: ReportWeek,
     cur_week: i64,
-    weekly_km: f64,
+    (weekly_km, one_run): (f64, bool),
     planned_run_km: f64,
 ) -> Option<ShareBasis> {
     let unit = cx.model.distance_unit();
@@ -305,7 +314,7 @@ fn share_basis(
     match expected {
         Some((km, of)) if km > weekly_km => Some(ShareBasis { km, of }),
         Some((km, _)) if km <= 0.0 => None,
-        _ => (weekly_km > 0.0).then(|| ShareBasis {
+        _ => (weekly_km > 0.0 && !one_run).then(|| ShareBasis {
             km: weekly_km,
             of: "the week".to_string(),
         }),
@@ -359,8 +368,9 @@ pub(in crate::app) fn build_weekly_report(
     ));
     push_increase_row(&mut rows, age_years, &week);
     push_two_week_ramp_row(&mut rows, &week);
+    let shares_at = rows.len();
+    let mut heart_rate_share = false;
     if let Some(shares) = &week.shares {
-        push_counting_method_row(&mut rows);
         // Run-day denominator: the plan's run slots (goal-table ceiling +
         // hybrid concurrency cap), so the ≤2×-daily-average guardrail here and
         // the plan's long-run sizing average over the same run days. A profile
@@ -370,11 +380,17 @@ pub(in crate::app) fn build_weekly_report(
         let daily_avg_km = running::daily_avg_run_km(shares.km, n_run_days);
         // A long-run row states the share itself; the default band row is for
         // a week whose long run is within it.
-        if !push_volume_cap_row(&mut rows, &week, shares, daily_avg_km) {
+        let over = push_volume_cap_row(&mut rows, &week, shares, daily_avg_km);
+        if !over.long_run {
             push_long_run_share_row(&mut rows, &week, shares);
         }
+        heart_rate_share =
+            (over.threshold || over.interval) && week.current().any(|r| r.zone.is_some());
     }
-    push_easy_share_row(&mut rows, &week);
+    heart_rate_share |= push_easy_share_row(&mut rows, &week);
+    if heart_rate_share {
+        rows.insert(shares_at, counting_method_row());
+    }
     push_quality_row(&mut rows, &week);
     push_hybrid_ramp_row(&mut rows, pp, &week);
     push_heavy_leg_spacing_row(&mut rows, cx, &week);
@@ -441,15 +457,18 @@ fn push_two_week_ramp_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
 
 /// Zone-counting convention note (running-012): time-in-zone is the
 /// reporting default; the T/I shares below are avg-HR-classified.
-fn push_counting_method_row(rows: &mut Vec<GuidanceView>) {
+/// Shown only above a share it describes.
+fn counting_method_row() -> GuidanceView {
     let method = Recommended::new((), claims::RUN_DIST_001);
+    let mut row = Vec::with_capacity(1);
     push_guidance(
-        rows,
+        &mut row,
         "Weekly volume",
         "The shares below count time in each heart-rate zone, from each run's average heart rate"
             .to_string(),
         &method,
     );
+    row.remove(0)
 }
 
 /// Daniels weekly-share caps (running-016/018/019): the long-run share plus
@@ -457,13 +476,13 @@ fn push_counting_method_row(rows: &mut Vec<GuidanceView>) {
 /// its average %HRmax. A correctly executed tempo counts as threshold, never
 /// interval, volume: one average %HRmax per run cannot be split into zones,
 /// so the tag governs when present. Each exceeded cap gets its own row.
-/// Returns whether a long-run row was pushed.
+/// Returns the caps exceeded.
 fn push_volume_cap_row(
     rows: &mut Vec<GuidanceView>,
     week: &WeekRuns,
     shares: &ShareBasis,
     daily_avg_km: f64,
-) -> bool {
+) -> running::CapViolations {
     let (weekly_km, long_run_km, unit) = (shares.km, week.long_run_km, week.unit);
     let of = &shares.of;
     let hard_km = |kind| sum0(week.current().filter(|r| r.hard == kind).map(|r| r.km));
@@ -532,7 +551,7 @@ fn push_volume_cap_row(
         );
         push_guidance(rows, "Weekly volume", text, &caps);
     }
-    v.long_run
+    v
 }
 
 /// The distance a threshold or interval share is taken from, as a row names it.
@@ -560,8 +579,13 @@ fn push_long_run_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns, shares
 
 /// Easy-share floor (running-011): ~80% of running time easy, counted over
 /// the HR-carrying runs. An open week is below it only when its hard minutes
-/// stay over the limit with the rest of the expected distance run easy.
-fn push_easy_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
+/// stay over the limit with the rest of the expected distance run easy. A week
+/// of one run is all easy or all hard and gets no row. Returns whether it
+/// pushed one.
+fn push_easy_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) -> bool {
+    if week.one_run {
+        return false;
+    }
     let hr_minutes = sum0(
         week.current()
             .filter(|r| r.zone.is_some())
@@ -582,7 +606,7 @@ fn push_easy_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
         };
         let expected_frac = 1.0 - (hr_minutes - easy_minutes) / expected_minutes;
         if !floor.value && running::easy_share_floor_ok(expected_frac).value {
-            return;
+            return false;
         }
         push_guidance(
             rows,
@@ -598,7 +622,9 @@ fn push_easy_share_row(rows: &mut Vec<GuidanceView>, week: &WeekRuns) {
             ),
             &floor,
         );
+        return true;
     }
+    false
 }
 
 /// Quality-plan governance (running-023): count this week's HARD runs, their

@@ -302,3 +302,60 @@ fn last_weeks_report_names_last_week() {
     );
     assert!(!rows.iter().any(|r| r.contains("this week")), "{rows:#?}");
 }
+
+/// Every row of the report read on day `today` after `runs` of
+/// `(day, km, %HRmax)`.
+fn report_rows(runs: &[(i64, f64, f64)], today: i64) -> Vec<String> {
+    let app = Engine;
+    let mut model = Model::default();
+    app.update(Event::SetProfile(running_profile()), &mut model)
+        .expect_only_render();
+    for &(day, km, hr) in runs {
+        app.update(
+            log_run_at(km, km * 7.0, hr, local_at(day, 18, 0, 0)),
+            &mut model,
+        )
+        .expect_only_render();
+    }
+    app.update(set_today_ev(today), &mut model)
+        .expect_only_render();
+    app.view(&model)
+        .weekly_report
+        .into_iter()
+        .map(|r| r.summary)
+        .collect()
+}
+
+const COUNTING_NOTE: &str = "count time in each heart-rate zone";
+
+/// A finished week with one run: every share of it is 0 or 100 %, so none is
+/// stated, and neither is how shares are counted.
+#[test]
+fn a_week_of_one_run_states_no_shares() {
+    let mon = monday_of(20_400);
+    let rows = report_rows(&[(mon + 1, 8.0, 70.0)], mon + 8);
+    assert!(
+        !rows
+            .iter()
+            .any(|r| r.contains("% of") || r.contains(COUNTING_NOTE)),
+        "{rows:#?}"
+    );
+}
+
+/// The note on counting heart-rate zones stands above a share taken from them,
+/// and only there.
+#[test]
+fn the_heart_rate_note_needs_a_heart_rate_share() {
+    let mon = monday_of(20_400);
+    let runs = |hr: f64| [(mon + 1, 5.0, hr), (mon + 3, 5.0, hr), (mon + 5, 6.0, hr)];
+    let without = report_rows(&runs(0.0), mon + 8);
+    assert!(without.iter().any(|r| r.contains("% of the week")));
+    assert!(
+        !without.iter().any(|r| r.contains(COUNTING_NOTE)),
+        "{without:#?}"
+    );
+    let with = report_rows(&runs(70.0), mon + 8);
+    let at = |text: &str| with.iter().position(|r| r.contains(text));
+    let (note, share) = (at(COUNTING_NOTE), at("Easy (Z1) share"));
+    assert!(note.is_some() && note < share, "{with:#?}");
+}
