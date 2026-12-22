@@ -174,10 +174,16 @@ pub(super) fn build_block(
             })
         })
         .collect();
+    // A finished Couch to 5K stays on its last week, which is no repeat of it.
+    let complete = pos.count == WeekCount::C25k
+        && records
+            .last()
+            .is_some_and(|r| r.next_c25k_weeks() >= u32::from(pos.weeks_total));
+    let earlier_tries = if complete { 0 } else { tries(now).count() };
     weeks.push(BlockWeek {
         monday: pos.monday,
         number: pos.week,
-        attempts: count(tries(now).count() + 1),
+        attempts: count(earlier_tries + 1),
         lighter: lighter(pos.week_index, pos.monday),
         ..BlockWeek::default()
     });

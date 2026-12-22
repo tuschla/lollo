@@ -437,19 +437,12 @@ pub(super) fn race_days_out(profile: &Profile, week_start: Option<i64>) -> Optio
         .then(|| race.saturating_sub(week_start))
 }
 
-/// Whether plan week `week_index` is the recovery week of the rolling cycle.
-/// Couch to 5K has none, and a dated race places its recovery weeks by the
-/// calendar.
-pub(super) fn rolling_recovery_week(
-    pp: &PlanProfile,
-    week_index: u32,
-    week_start: Option<i64>,
-) -> bool {
-    let load_weeks = pp.run_load_weeks();
+/// Whether plan week `week_index` (Monday `week_start`) is a recovery week of the
+/// run cycle, rolling or aligned to a race. Couch to 5K has none.
+pub(super) fn recovery_week(pp: &PlanProfile, week_index: u32, week_start: Option<i64>) -> bool {
     pp.runs()
         && pp.profile().goal_distance != GoalDistance::C25k
-        && race_days_out(pp.profile(), week_start).is_none()
-        && week_index % (load_weeks + 1) == load_weeks
+        && cycle_pos(pp.profile(), week_start, week_index, pp.run_load_weeks()).recovery
 }
 
 /// The run cycle position. With a race date ahead (race goals only) the
@@ -457,10 +450,15 @@ pub(super) fn rolling_recovery_week(
 /// top load week and recovery weeks never sit right before the taper; the phase
 /// follows `running::race_phase`. Without one, a rolling cycle on the plan
 /// block index alternates Base and Build cycles (General stays Base).
-fn cycle_pos(profile: &Profile, anchors: &Anchors, week_index: u32, load_weeks: u32) -> CyclePos {
+fn cycle_pos(
+    profile: &Profile,
+    week_start: Option<i64>,
+    week_index: u32,
+    load_weeks: u32,
+) -> CyclePos {
     let goal = profile.goal_distance;
     let cycle_len = load_weeks + 1;
-    if let Some(days_out) = race_days_out(profile, anchors.week_start_epoch_day) {
+    if let Some(days_out) = race_days_out(profile, week_start) {
         let wtr = (days_out / 7).min(u32::MAX as i64) as u32;
         let race_day = (days_out < 7).then_some(days_out as u16);
         let taper_n = running::taper_weeks(goal);
@@ -563,7 +561,12 @@ pub(super) fn run_week_plan(
 
     let load_weeks = pp.run_load_weeks();
     let cycle_len = load_weeks + 1;
-    let cy = cycle_pos(profile, anchors, req.week_index, load_weeks);
+    let cy = cycle_pos(
+        profile,
+        anchors.week_start_epoch_day,
+        req.week_index,
+        load_weeks,
+    );
     let base = base_weekly_km(profile, anchors, req, &cy, cycle_len);
 
     let cap = running::weekly_increase_cap_frac(training_age_years(pp.training_age())).value;

@@ -782,3 +782,85 @@ fn one_run_after_a_sunday_start_does_not_finish_couch_to_5k_week_one() {
     set_today(&app, &mut model, sunday + 1);
     assert_eq!(runs(&app, &model), vec![first; 3]);
 }
+
+/// A break leaves Couch to 5K at the week it had reached, so the card promises
+/// no lighter restart; next to it, only the lifting restarts lighter.
+#[test]
+fn no_lighter_restart_is_promised_for_couch_to_5k() {
+    let note = |p: Profile| {
+        let (app, mut model) = planned_on(p, [], POS_MON);
+        set_today(&app, &mut model, POS_MON + 7);
+        let notes = app.view(&model).consistency.expect("card").notes;
+        notes
+            .into_iter()
+            .map(|n| n.summary)
+            .find(|s| s.contains("restarts lighter"))
+    };
+    assert_eq!(note(c25k_profile()), None);
+    let with_lifting = Profile {
+        weekly_sets: 12,
+        ..c25k_profile()
+    };
+    assert!(note(with_lifting).is_some_and(|s| s.contains("so your lifting restarts lighter")));
+    assert!(note(strength_profile()).is_some_and(|s| s.contains("so the plan restarts lighter")));
+}
+
+/// A race plan places its recovery weeks by the calendar; they are lighter weeks
+/// like any other.
+#[test]
+fn a_race_recovery_week_is_marked_lighter() {
+    let p = Profile {
+        goal_distance: GoalDistance::HalfMarathon,
+        weekly_sets: 0,
+        running_days_per_week: 4,
+        running_km_per_week: 30.0,
+        goal_race_epoch_day: Some(POS_MON + 7 * 14 + 6),
+        ..base_profile()
+    };
+    let (app, mut model) = planned_on(p, [], POS_MON);
+    let mut lighter_weeks = 0;
+    for w in 0..10 {
+        set_today(&app, &mut model, POS_MON + 7 * w);
+        let vm = app.view(&model);
+        let lighter = vm.this_week.expect("this week").lighter;
+        let phase = vm.program.expect("a program").phase;
+        assert_eq!(lighter, phase == MesoPhase::Deload, "week {}", w + 1);
+        lighter_weeks += u32::from(lighter);
+        do_week(&app, &mut model, POS_MON + 7 * w, &[]);
+    }
+    assert!(lighter_weeks >= 2, "{lighter_weeks}");
+}
+
+/// A run recovery week whose lifting stays full is a week of training: left out,
+/// it is repeated (12-adherence.md:42).
+#[test]
+fn an_idle_week_of_full_lifting_is_repeated() {
+    let p = Profile {
+        lift_goal: LiftGoal::Hypertrophy,
+        concurrent_goal: ConcurrentGoal::Hypertrophy,
+        goal_distance: GoalDistance::General,
+        weekly_sets: 14,
+        running_days_per_week: 2,
+        running_km_per_week: 15.0,
+        lift_days_per_week: Some(3),
+        ..base_profile()
+    };
+    let (app, mut model) = planned_on(p, [], POS_MON);
+    for w in 0..3 {
+        do_week(&app, &mut model, POS_MON + 7 * w, &[]);
+    }
+    set_today(&app, &mut model, POS_MON + 21);
+    let vm = app.view(&model);
+    assert!(!vm.this_week.expect("this week").lighter);
+    let week = vm.program.expect("a program").week;
+    set_today(&app, &mut model, POS_MON + 28);
+    let vm = app.view(&model);
+    assert_eq!(vm.program.expect("a program").week, week);
+    assert!(vm.consistency.expect("card").repeating_week);
+}
+
+#[test]
+fn a_finished_couch_to_5k_is_not_a_repeat() {
+    let (app, model) = c25k_after(9);
+    assert_eq!(app.view(&model).this_week.expect("this week").attempts, 1);
+}

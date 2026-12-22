@@ -10,6 +10,8 @@ use crate::app::view_types::{
     ConsistencyView, ConsistencyWeekView, GuidanceView, SessionPlanView, SessionStatus,
 };
 use crate::evidence::claims;
+use crate::profile::PlanProfile;
+use crate::running::GoalDistance;
 use crate::schema::{Recommended, SessionType};
 
 /// The finished plan weeks the consistency card shows and averages over.
@@ -85,12 +87,17 @@ pub(in crate::app) fn build_consistency(
         push_guidance(&mut notes, "Consistency", summary, &prog);
     }
     let idle_week = last.is_some_and(|r| r.done.total() == 0 && r.planned.total() > 0);
-    if idle_week && profile.weeks_off.is_none_or(|w| w <= 0.0) {
+    if idle_week
+        && profile.weeks_off.is_none_or(|w| w <= 0.0)
+        && let Some(lighter) = restarts_lighter(&PlanProfile::new(profile))
+    {
         let re = Recommended::new((), claims::REENTRY_001);
         push_guidance(
             &mut notes,
             "Consistency",
-            "No sessions last week. If you were away a week or more, enter the break in your profile so the plan restarts lighter.".to_string(),
+            format!(
+                "No sessions last week. If you were away a week or more, enter the break in your profile so {lighter} restarts lighter."
+            ),
             &re,
         );
     }
@@ -114,6 +121,18 @@ pub(in crate::app) fn build_consistency(
         repeating_week,
         notes,
     })
+}
+
+/// What a break entered in the profile makes lighter. Couch to 5K carries on at
+/// the week it had reached ([`PlanWeekRecord::next_c25k_weeks`]).
+fn restarts_lighter(pp: &PlanProfile) -> Option<&'static str> {
+    if pp.is_c25k_alone() {
+        None
+    } else if pp.runs() && pp.profile().goal_distance == GoalDistance::C25k {
+        Some("your lifting")
+    } else {
+        Some("the plan")
+    }
 }
 
 /// The planned sessions of the week done so far, counted as its record will
