@@ -296,9 +296,8 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
     // so two events can never glue into one unparseable line.
     private var appendTornGuard = false
 
-    // The lines of runs the core holds but the log does not (their append failed), by
-    // entry id, for the next try to save them ([saveRun]).
-    private val unwrittenRuns = HashMap<Long, String>()
+    // The entry ids of the runs the core holds but the log does not (their append failed).
+    private val unwrittenRuns = HashSet<Long>()
 
     // The last SetToday applied: it is not in the log, so [replayLogAfterReset]
     // re-sends it after a panic_reset rebuild.
@@ -345,7 +344,7 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
         val file = log
         if (!event.persist || file == null) return Applied.Saved
         if (append(file, wire)) return Applied.Saved
-        if (event is Event.LogRunTrack) unwrittenRuns[event.entryId] = wire
+        if (event is Event.LogRunTrack) unwrittenRuns += event.entryId
         return Applied.NotPersisted
     }
 
@@ -380,7 +379,7 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
      *  the log) so the rebuilt core keeps the clock it had before the reset. Reads
      *  the log read-only ([EventLog.read]): boot already repaired it. */
     private fun replayLogAfterReset() {
-        // The rebuilt core no longer holds them: a new try sends them afresh.
+        // The rebuilt core no longer holds them.
         unwrittenRuns.clear()
         val file = log ?: return
         val lines = try {
@@ -418,18 +417,74 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
 
     /**
      * Log the recorded run [event], once however often its save is tried: the core
-     * stores a second `LogRunTrack` of the same id as a second run. A run the core
-     * already holds is not sent again; what the failed try left undone is made up
-     * for (its line written, the log synced).
+     * stores a second `LogRunTrack` of the same id as a second run. A failed try left the
+     * run in the core, and in the log too when only the sync failed. A run the log took
+     * stays, and gets the effort and type of this try; any other is logged afresh.
      */
     fun saveRun(event: Event.LogRunTrack): SendResult = synchronized(this) {
+        dropUnwritten(event)
+        if (!holdsRun(event.entryId)) return send(event)
+        // Sent even when nothing changed: the core may already hold answers whose line
+        // the log refused.
+        val sent = send(Event.AmendRunMeta(event.entryId, event.observedAt, event.sessionRpe, event.workoutType))
+        sent.copy(persisted = sent.persisted && syncLog())
+    }
+
+    /**
+     * Take back what a failed [saveRun] left of the run [entryId]. Not persisted when the
+     * log holds the run and refused the delete; the core then keeps the run too, so the
+     * discard can be tried again.
+     */
+    fun discardRun(entryId: Long): SendResult = synchronized(this) {
+        var persisted = true
+        if (unwrittenRuns.remove(entryId)) {
+            forgetRun(entryId)
+        } else if (holdsRun(entryId)) {
+            val file = log
+            persisted = file == null || append(file, deleteRun(entryId).toJson().toString())
+            if (persisted) {
+                forgetRun(entryId)
+                // The recovery file goes next; without the delete on the disk a power
+                // loss could bring the run back.
+                syncLog()
+            }
+        }
         val view = currentView()
-        if (view.runs.none { it.entry_id == event.entryId }) return send(event)
-        val file = log
-        val wire = unwrittenRuns[event.entryId]
-        val written = wire == null || file == null || append(file, wire)
-        if (written) unwrittenRuns.remove(event.entryId)
-        SendResult(view, accepted = true, persisted = written && syncLog(), stale = viewStale || logDegraded)
+        SendResult(view, accepted = true, persisted = persisted, stale = viewStale || logDegraded)
+    }
+
+    /**
+     * Log a batch of imported runs. A run whose line the log refuses is not kept in the
+     * core either, so its file can be imported again. [ImportedRuns.logged] has the entry
+     * ids of the runs that were logged. The disk's answer to the sync does not count: the
+     * lines are in the log, and no recovery file is deleted on the strength of them.
+     */
+    fun importRuns(events: List<Event.LogRunTrack>): ImportedRuns = synchronized(this) {
+        val applied = events.map { event -> apply(event).also { dropUnwritten(event) } }
+        syncLog()
+        val logged = events.indices.filter { applied[it] == Applied.Saved }.mapTo(HashSet()) { events[it].entryId }
+        val view = currentView()
+        val sent = SendResult(
+            view,
+            accepted = Applied.Rejected !in applied,
+            persisted = Applied.NotPersisted !in applied,
+            stale = viewStale || logDegraded,
+        )
+        ImportedRuns(sent, logged)
+    }
+
+    /** Take [run] out of the core when its line did not reach the log. */
+    private fun dropUnwritten(run: Event.LogRunTrack) {
+        if (unwrittenRuns.remove(run.entryId)) forgetRun(run.entryId)
+    }
+
+    private fun holdsRun(entryId: Long): Boolean = currentView().runs.any { it.entry_id == entryId }
+
+    private fun deleteRun(entryId: Long) = Event.DeleteEntry(EntryKind.Run, entryId)
+
+    /** Delete the run from the core alone. */
+    private fun forgetRun(entryId: Long) {
+        bridge.update(deleteRun(entryId).toJson().toString().encodeToByteArray())
     }
 
     override fun send(event: Event): SendResult = sendAll(listOf(event))

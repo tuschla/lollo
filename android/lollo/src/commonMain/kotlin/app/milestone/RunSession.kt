@@ -129,6 +129,16 @@ object RunSession {
      *  main thread (the recorder's tick + fix callbacks, the screen's Skip step). */
     internal val stepProgress: StateFlow<StepProgress?> get() = session.stepProgress
 
+    /** The run's Finish review. It lives with the run: a rotation, or leaving the tracker
+     *  after a failed save, keeps it, and it is gone with the run ([reset]) or the process.
+     *  A killed app's review must open neither over the next run nor over its own run once
+     *  that is recording again. */
+    internal val finish: StateFlow<FinishReview> get() = session.finish
+
+    internal fun setFinish(review: FinishReview) {
+        session.finish.value = review
+    }
+
     // [RunRecorder] is the only caller of these recorder commands in the app.
 
     /** The location stream is up: locating, and [tracking] iff it records. */
@@ -334,6 +344,7 @@ object RunSession {
         private val rollingPace = RollingPace()
 
         val plannedRun = MutableStateFlow<PrescriptionView?>(null)
+        val finish = MutableStateFlow(FinishReview())
 
         // [reset] clears the guide from the save's IO thread after the service
         // stopped, hence @Volatile on [stepMachine].
@@ -600,6 +611,7 @@ object RunSession {
             rollingPace.clear()
             currentPaceMinPerKm.value = Double.NaN
             plannedRun.value = null
+            finish.value = FinishReview()
             stepMachine = null
             stepProgress.value = null
         }

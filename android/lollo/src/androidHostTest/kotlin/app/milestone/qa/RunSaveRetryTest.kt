@@ -3,22 +3,28 @@ package app.milestone.qa
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.ActiveRunStore
 import app.milestone.AppFileNames
 import app.milestone.AppPath
 import app.milestone.DurableCore
 import app.milestone.EventDispatcher
+import app.milestone.OpenDest
 import app.milestone.R
 import app.milestone.RunSession
 import app.milestone.TestClock
+import app.milestone.WorkoutType
 import app.milestone.core.JniCore
 import app.milestone.eventLogPath
+import app.milestone.openIntent
 import java.io.File
 import java.io.IOException
 import kotlinx.serialization.json.jsonPrimitive
@@ -35,8 +41,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
-/** A tracked run is logged once however often its save is tried: after a failed
- *  save, and after a kill between the log append and the recovery file's delete. */
+/**
+ * A tracked run is logged once however often its save is tried: after a failed
+ * save, and after a kill between the log append and the recovery file's delete. After
+ * a failed save the core holds the run and the log may or may not: whatever the runner
+ * does next, the app and the log both end where that says.
+ */
 @RunWith(RobolectricTestRunner::class)
 class RunSaveRetryTest {
 
@@ -51,7 +61,7 @@ class RunSaveRetryTest {
     }
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
     private val sidecar get() = File(ctx.filesDir, AppFileNames.ACTIVE_RUN)
@@ -84,9 +94,30 @@ class RunSaveRetryTest {
         ActiveRunStore.flush()
     }
 
-    /** Stop and Save run; the save fails and the tracker keeps the run. */
-    private fun saveAndFail() {
+    /** What the disk refuses: a run's whole line, or only to put it on the disk. */
+    private enum class Refusal { Append, Sync }
+
+    private var live: AppPath? = null
+
+    private fun refuse(what: Refusal) = when (what) {
+        Refusal.Sync -> engine.refusesSync = true
+        Refusal.Append -> {
+            live = checkNotNull(engine.detachLog())
+            engine.reattachLog(File(ctx.filesDir, "missing/${AppFileNames.EVENT_LOG}"))
+        }
+    }
+
+    private fun accept(what: Refusal) = when (what) {
+        Refusal.Sync -> engine.refusesSync = false
+        Refusal.Append -> engine.reattachLog(live)
+    }
+
+    private fun pickType(type: WorkoutType) = rule.onNodeWithTag("run-type-${type.name}").performScrollTo().performClick()
+
+    /** Stop and Save run, with [effort] given; the save fails and the tracker keeps the run. */
+    private fun saveAndFail(effort: Int? = null) {
         rule.stopToFinishReview()
+        if (effort != null) rule.pickRating("effort-scale", effort)
         rule.mainClock.autoAdvance = false
         try {
             rule.onNodeWithText(str(R.string.track_btn_save_run)).performClick()
@@ -106,10 +137,23 @@ class RunSaveRetryTest {
         assertFalse(sidecar.exists())
     }
 
-    private fun assertOneRun() {
+    private fun discard() {
+        rule.onNode(hasContentDescription(str(R.string.track_cd_discard_run)) and hasClickAction()).performClick()
+        rule.onNode(hasText(str(R.string.log_discard_confirm)) and hasClickAction()).performClick()
+    }
+
+    private fun assertOneRunRated(effort: Int?, type: WorkoutType?) {
+        assertOneRun(alsoAfterRestart = false)
+        val shown = EventDispatcher.model.value!!.runs.single()
+        assertEquals("in the app", effort to type, shown.session_rpe to shown.workout_type)
+        val kept = QaHarness.reboot(ctx).view.runs.single()
+        assertEquals("after a restart", effort to type, kept.session_rpe to kept.workout_type)
+    }
+
+    private fun assertOneRun(alsoAfterRestart: Boolean = true) {
         assertEquals("in the log", 1, loggedRuns().size)
         assertEquals("in the app", 1, EventDispatcher.model.value?.runs?.size)
-        assertEquals("after a restart", 1, QaHarness.reboot(ctx).view.runs.size)
+        if (alsoAfterRestart) assertEquals("after a restart", 1, QaHarness.reboot(ctx).view.runs.size)
     }
 
     @Test
@@ -136,6 +180,169 @@ class RunSaveRetryTest {
         engine.reattachLog(live)
         saveAgain()
         assertOneRun()
+    }
+
+    private fun theRetrySavesTheNewAnswers(refusal: Refusal) {
+        recordRun()
+        rule.launchOnTracker()
+        refuse(refusal)
+        saveAndFail(effort = 4)
+        accept(refusal)
+        rule.pickRating("effort-scale", 8)
+        pickType(WorkoutType.Interval)
+        saveAgain()
+        assertOneRunRated(8, WorkoutType.Interval)
+    }
+
+    @Test
+    fun answersChangedAfterARefusedAppendAreSaved() = theRetrySavesTheNewAnswers(Refusal.Append)
+
+    @Test
+    fun answersChangedAfterARefusedSyncAreSaved() = theRetrySavesTheNewAnswers(Refusal.Sync)
+
+    /** The run is in the log when the disk fills up: the new effort's own line is refused
+     *  once before it is taken. */
+    @Test
+    fun answersRefusedOnTheRetryAreSavedOnTheNext() {
+        recordRun()
+        rule.launchOnTracker()
+        refuse(Refusal.Sync)
+        saveAndFail(effort = 4)
+        accept(Refusal.Sync)
+        refuse(Refusal.Append)
+        rule.pickRating("effort-scale", 8)
+        rule.onNode(hasText(str(R.string.track_btn_save_run)) and hasClickAction()).performClick()
+        rule.waitForState { !RunSession.saving.value }
+        assertTrue("the run is kept", RunSession.points.value.isNotEmpty())
+        accept(Refusal.Append)
+        saveAgain()
+        assertOneRunRated(8, null)
+    }
+
+    /** Back from the finish screen of a failed save, then into the tracker again. */
+    @Test
+    fun theFinishScreenComesBackWithItsAnswers() {
+        recordRun()
+        rule.launchOnTracker()
+        refuse(Refusal.Append)
+        saveAndFail(effort = 4)
+        accept(Refusal.Append)
+        pickType(WorkoutType.Interval)
+        lastScenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForNode(hasText(str(R.string.main_dest_history)))
+        QaHarness.teardown()
+        lastScenario = launchMain(openIntent(ctx, OpenDest.Track))
+        rule.waitForNode(finishScreen)
+        rule.onNodeWithTag("run-type-${WorkoutType.Interval.name}").performScrollTo().assertIsSelected()
+        saveAgain()
+        assertOneRunRated(4, WorkoutType.Interval)
+    }
+
+    private fun discardingLeavesNothing(refusal: Refusal) {
+        recordRun()
+        rule.launchOnTracker()
+        refuse(refusal)
+        saveAndFail()
+        accept(refusal)
+        discard()
+        rule.waitForState { RunSession.points.value.isEmpty() }
+        rule.waitForNode(hasText(str(R.string.main_dest_history)))
+        assertFalse(sidecar.exists())
+        assertEquals("in the app", 0, EventDispatcher.model.value!!.runs.size)
+        assertEquals("after a restart", 0, QaHarness.reboot(ctx).view.runs.size)
+    }
+
+    @Test
+    fun aRunDiscardedAfterARefusedAppendIsGone() = discardingLeavesNothing(Refusal.Append)
+
+    @Test
+    fun aRunDiscardedAfterARefusedSyncIsGone() = discardingLeavesNothing(Refusal.Sync)
+
+    /** The run is in the log and the log takes no more: the discard says so, and the run
+     *  stays on the finish screen until the discard goes through. */
+    @Test
+    fun aDiscardTheLogRefusesKeepsTheRunAndSaysSo() {
+        recordRun()
+        rule.launchOnTracker()
+        refuse(Refusal.Sync)
+        saveAndFail()
+        accept(Refusal.Sync)
+        refuse(Refusal.Append)
+        discard()
+        rule.waitForNode(hasText(str(R.string.track_toast_discard_failed)))
+        rule.waitForNode(finishScreen)
+        assertTrue("its recovery file is kept", sidecar.exists())
+        accept(Refusal.Append)
+        discard()
+        rule.waitForState { RunSession.points.value.isEmpty() }
+        assertEquals("after a restart", 0, QaHarness.reboot(ctx).view.runs.size)
+    }
+
+    private val resumeOffer get() = hasText(str(R.string.main_resume_run_title))
+
+    /** Killed after a save whose line the log took: the run is logged as it was saved. */
+    @Test
+    fun aKillAfterARefusedSyncKeepsTheSavedRun() {
+        recordRun()
+        rule.launchOnTracker()
+        refuse(Refusal.Sync)
+        saveAndFail(effort = 4)
+        accept(Refusal.Sync)
+        QaHarness.killProcess()
+        ActiveRunStore.start(ctx)
+        rule.launchApp()
+        rule.waitForState { !sidecar.exists() }
+        assertEquals("resume offer", 0, rule.countOf(resumeOffer))
+        assertOneRunRated(4, null)
+    }
+
+    /** Killed after a save the log refused: the run is offered again, and discarding it
+     *  there leaves nothing. */
+    @Test
+    fun aKillAfterARefusedAppendOffersTheRunAgain() {
+        recordRun()
+        rule.launchOnTracker()
+        refuse(Refusal.Append)
+        saveAndFail(effort = 4)
+        accept(Refusal.Append)
+        QaHarness.killProcess()
+        ActiveRunStore.start(ctx)
+        rule.launchApp()
+        rule.waitForNode(resumeOffer)
+        rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction()).performClick()
+        rule.waitForState { !sidecar.exists() }
+        assertEquals("after a restart", 0, QaHarness.reboot(ctx).view.runs.size)
+    }
+
+    /** Save gave up waiting for the recorder to stop; the runner goes on instead. */
+    @Test
+    fun aRunWhoseStopWasNotConfirmedCanGoOn() {
+        recordRun()
+        rule.launchOnTracker()
+        rule.stopToFinishReview()
+        rule.onNodeWithText(str(R.string.track_btn_save_run)).performClick()
+        rule.waitForNode(hasText(str(R.string.track_toast_save_failed)))
+        rule.waitForState { !RunSession.saving.value }
+        rule.onNode(hasText(str(R.string.track_action_resume)) and hasClickAction()).performClick()
+        rule.waitForNode(hasText(str(R.string.track_btn_stop)))
+        assertEquals("the finish screen", 0, rule.countOf(finishScreen))
+        assertFalse(RunSession.paused.value)
+    }
+
+    /** The recorder confirms its stop only after Save gave up waiting for it. */
+    @Test
+    fun aRunWhoseStopIsConfirmedLateCanStillBeSaved() {
+        recordRun()
+        rule.launchOnTracker()
+        rule.stopToFinishReview()
+        rule.pickRating("effort-scale", 4)
+        rule.onNodeWithText(str(R.string.track_btn_save_run)).performClick()
+        rule.waitForNode(hasText(str(R.string.track_toast_save_failed)))
+        rule.waitForState { !RunSession.saving.value }
+        assertEquals(0, loggedRuns().size)
+        RunSession.markStopped()
+        saveAgain()
+        assertOneRunRated(4, null)
     }
 
     /** Save the run, then put its recovery file back and end the process: a kill

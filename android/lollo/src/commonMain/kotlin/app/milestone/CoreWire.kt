@@ -71,3 +71,7 @@ data class SendResult(
     val persisted: Boolean = true,
     val stale: Boolean = false,
 )
+
+/** What [DurableCore.importRuns] did: the batch as [sent], and the entry ids of the runs
+ *  that are in the log. */
+class ImportedRuns(val sent: SendResult, val logged: Set<Long>)

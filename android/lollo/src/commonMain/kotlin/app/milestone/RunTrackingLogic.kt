@@ -82,8 +82,12 @@ internal fun shortRunThresholdLabel(unit: DistanceUnit): String =
 internal fun shortRunMinutesLabel(): String = trimDecimal(CoreConstants.MIN_RUN_SEC / 60.0)
 
 /** Where the Finish review is: not shown, reviewing the paused run, or confirming a
- *  discard. An enum so `rememberSaveable` keeps it across rotation. */
+ *  discard. */
 internal enum class FinishStep { Closed, Review, ConfirmDiscard }
+
+/** The Finish review of the run in [RunSession]: its [step], and the effort (CR-10) and
+ *  run type picked on it, both optional. */
+internal data class FinishReview(val step: FinishStep = FinishStep.Closed, val sessionRpe: Int? = null, val workoutType: WorkoutType? = null)
 
 /** What the runner did on the recording controls / Finish review. */
 internal enum class FinishAction { Stop, Resume, Save, Discard, CancelDiscard, ConfirmDiscard }
@@ -103,7 +107,8 @@ internal data class FinishTransition(val step: FinishStep, val effect: FinishEff
  *    pipeline; a short run is flagged inline on the review, never a second prompt).
  *    The review stays up while the run saves, and when the save fails.
  *  - Discard only ASKS; the run is deleted solely by ConfirmDiscard from the confirm
- *    step, and CancelDiscard returns to the review.
+ *    step, and CancelDiscard returns to the review. Like a save, a discard leaves the
+ *    review up until the run is gone, and when it fails.
  * Any action that doesn't apply to the current step is a no-op (a stale tap after a
  * recomposition can't skip the confirm or double-fire an effect).
  */
@@ -119,7 +124,7 @@ internal fun finishTransition(step: FinishStep, action: FinishAction): FinishTra
     step == FinishStep.ConfirmDiscard && action == FinishAction.CancelDiscard ->
         FinishTransition(FinishStep.Review, FinishEffect.None)
     step == FinishStep.ConfirmDiscard && action == FinishAction.ConfirmDiscard ->
-        FinishTransition(FinishStep.Closed, FinishEffect.DiscardRun)
+        FinishTransition(FinishStep.Review, FinishEffect.DiscardRun)
     else -> FinishTransition(step, FinishEffect.None)
 }
 

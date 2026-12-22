@@ -56,7 +56,7 @@ class FinishSheetStateTest {
             finishTransition(FinishStep.ConfirmDiscard, FinishAction.CancelDiscard),
         )
         assertEquals(
-            FinishTransition(FinishStep.Closed, FinishEffect.DiscardRun),
+            FinishTransition(FinishStep.Review, FinishEffect.DiscardRun),
             finishTransition(FinishStep.ConfirmDiscard, FinishAction.ConfirmDiscard),
         )
         // A confirm that arrives without the confirm step (skipped dialog, stale tap)

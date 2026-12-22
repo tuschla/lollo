@@ -21,8 +21,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
+import app.milestone.ActiveRunStore
 import app.milestone.AppRuntime
 import app.milestone.AppSettings
+import app.milestone.DurableCore
 import app.milestone.Event
 import app.milestone.EventDispatcher
 import app.milestone.HistoryFocus
@@ -34,6 +36,8 @@ import app.milestone.R
 import app.milestone.RunImportFile
 import app.milestone.RunSession
 import app.milestone.TestClock
+import app.milestone.core.CoreBridge
+import app.milestone.core.JniCore
 import app.milestone.launchRunImport
 import app.milestone.localEpochDay
 import app.milestone.openIntent
@@ -339,20 +343,21 @@ class UnsavedInputTest {
         }
     }
 
-    private fun gpx(): ByteArray {
-        val t0 = java.time.Instant.parse("2026-09-20T07:00:00Z")
+    private fun gpx(start: String): ByteArray {
+        val t0 = java.time.Instant.parse(start)
         val pts = (0..200).joinToString("") { i ->
             "<trkpt lat=\"${52.5 + i * 0.00027}\" lon=\"13.4\"><time>${t0.plusSeconds(i * 10L)}</time></trkpt>"
         }
         return "<gpx version=\"1.1\"><trk><type>running</type><trkseg>$pts</trkseg></trk></gpx>".toByteArray()
     }
 
-    private fun runFile() = object : RunImportFile {
-        override fun displayName() = "run.gpx"
-        override fun readBytes() = gpx()
+    private fun runFile(name: String = "run.gpx", start: String = "2026-09-20T07:00:00Z") = object : RunImportFile {
+        override fun displayName() = name
+        override fun readBytes() = gpx(start)
     }
 
-    /** A read-only log stands in for a full disk: the core holds the run, the file does not. */
+    /** A read-only log stands in for a full disk. A run that is not in the file is not left
+     *  in the app either, where a second import would pass over it as a duplicate. */
     @Test
     fun anImportThatWasNotWrittenToTheLogSaysSo() {
         QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()))
@@ -361,11 +366,11 @@ class UnsavedInputTest {
         assertTrue(log.setWritable(false, false))
         try {
             launchRunImport(listOf(runFile())) { ctx.resources }
-            rule.waitForState { checkNotNull(EventDispatcher.model.value).runs.size == 1 }
             val imported = hasText("Imported", substring = true)
             rule.waitUntil(15_000) { rule.countOf(imported) + rule.countOf(hasText(str(R.string.main_save_failed))) > 0 }
             val shown = rule.onAllNodes(imported).fetchSemanticsNodes().size
             assertEquals("lines in the log", 0, QaHarness.logLines(ctx).count { "LogRunTrack" in it })
+            assertEquals("runs in the app", 0, checkNotNull(EventDispatcher.model.value).runs.size)
             assertEquals("an unsaved import is not announced as imported", 0, shown)
         } finally {
             log.setWritable(true, true)
@@ -780,5 +785,72 @@ class UnsavedInputTest {
         rule.waitForNode(hasText(str(R.string.main_dest_history)))
         rule.waitForIdle()
         assertEquals("on screen: ${rule.screenTexts()}", 0, rule.countOf(chooserRow))
+    }
+
+    /** A run recording with its recovery file, stopped and rated, then the app is killed. */
+    private fun killedOnTheFinishScreen() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
+        launch()
+        QaHarness.seedRecordingRun()
+        ActiveRunStore.begin()
+        RunSession.points.value.forEach { ActiveRunStore.append(it, RunSession.isSegmentStart(it)) }
+        checkNotNull(activity).newIntent(openIntent(ctx, OpenDest.Track))
+        rule.stopToFinishReview()
+        rule.pickRating("effort-scale", 7)
+        processDeathAndRestore()
+        rule.waitForNode(hasText(str(R.string.main_resume_run_title)))
+    }
+
+    @Test
+    fun theNextRunDoesNotOpenOnAKilledRunsFinishScreen() {
+        killedOnTheFinishScreen()
+        rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction()).performClick()
+        rule.waitForIdle()
+        QaHarness.seedRecordingRun()
+        checkNotNull(activity).newIntent(openIntent(ctx, OpenDest.Track))
+        rule.waitForNode(hasText(str(R.string.track_btn_stop)) or finishScreen, 30_000)
+        assertEquals("on screen: ${rule.screenTexts()}", 0, rule.countOf(finishScreen))
+    }
+
+    @Test
+    fun aKilledRunThatIsResumedRecordsUnderTheTracker() {
+        killedOnTheFinishScreen()
+        rule.onNode(hasText(str(R.string.track_action_resume)) and hasClickAction()).performClick()
+        rule.waitForNode(hasText(str(R.string.track_btn_stop)) or finishScreen, 30_000)
+        assertTrue("the run records", RunSession.tracking.value && !RunSession.paused.value)
+        assertEquals("on screen: ${rule.screenTexts()}", 0, rule.countOf(finishScreen))
+    }
+
+    /** The disk fills up between the runs of one import: the run the log took is imported,
+     *  the other is reported and is not in the app, so its file can be imported again. */
+    @Test
+    fun anImportTheLogTookInPartReportsTheRestAndCanBeRepeated() {
+        val log = QaHarness.logFile(ctx)
+        var updates = 0
+        QaHarness.freshProcess(object : DurableCore(object : CoreBridge by JniCore {
+            override fun update(event: ByteArray): ByteArray? {
+                if ("LogRunTrack" in event.decodeToString() && ++updates == 2) log.setWritable(false, false)
+                return JniCore.update(event)
+            }
+        }) {})
+        try {
+            QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()))
+            launch()
+            val files = listOf(runFile("one.gpx", "2026-09-19T07:00:00Z"), runFile("two.gpx", "2026-09-20T07:00:00Z"))
+            launchRunImport(files) { ctx.resources }
+            val refused = hasText("two.gpx (${str(R.string.import_reason_rejected)})", substring = true)
+            rule.waitUntil(30_000) { rule.countOf(refused) > 0 }
+            assertEquals("the run that was saved is not reported", 0, rule.countOf(hasText("one.gpx", substring = true)))
+            assertEquals("in the app", 1, checkNotNull(EventDispatcher.model.value).runs.size)
+            assertEquals("in the log", 1, QaHarness.logLines(ctx).count { "LogRunTrack" in it })
+
+            log.setWritable(true, true)
+            launchRunImport(files) { ctx.resources }
+            rule.waitForState { checkNotNull(EventDispatcher.model.value).runs.size == 2 }
+            assertEquals("in the log", 2, QaHarness.logLines(ctx).count { "LogRunTrack" in it })
+        } finally {
+            log.setWritable(true, true)
+            QaHarness.freshProcess(engine = null)
+        }
     }
 }

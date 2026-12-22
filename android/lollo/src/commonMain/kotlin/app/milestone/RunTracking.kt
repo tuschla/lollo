@@ -52,6 +52,7 @@ import app.milestone.resources.track_btn_try_again
 import app.milestone.resources.track_location_failed_caption
 import app.milestone.resources.track_notifications_off_caption
 import app.milestone.resources.track_open_settings
+import app.milestone.resources.track_toast_discard_failed
 import app.milestone.resources.track_toast_not_enough_gps
 import app.milestone.resources.track_toast_save_failed
 import kotlinx.coroutines.CancellationException
@@ -212,15 +213,14 @@ fun RunTrackingScreen(
     var appForeground by remember { mutableStateOf(true) }
     // Finish review: Stop never saves in one tap. It pauses recording and opens a
     // review (summary + Resume / Save / Discard-with-confirm); the pure
-    // [finishTransition] decides each step + side effect. Saveable so a rotation
-    // mid-review keeps the sheet (the run stays paused underneath either way).
-    var finishStep by rememberSaveable { mutableStateOf(FinishStep.Closed) }
-    // Effort (CR-10) and run type picked on the Finish review; both optional and
-    // threaded into the saved LogRunTrack. Saveable so a rotation mid-review keeps
-    // the picks.
-    var finishRpe by rememberSaveable { mutableStateOf<Int?>(null) }
-    var finishType by rememberSaveable { mutableStateOf<WorkoutType?>(null) }
-    HoldsUnsavedInput(finishStep != FinishStep.Closed)
+    // [finishTransition] decides each step + side effect.
+    val liveFinish by RunSession.finish.collectAsStateWithLifecycle()
+    // Saving or discarding empties the session before the screen closes: until then the
+    // review stays as it was.
+    val shownFinish = remember { arrayOf(liveFinish) }
+    if (!exiting || liveFinish.step != FinishStep.Closed) shownFinish[0] = liveFinish
+    val finish = shownFinish[0]
+    HoldsUnsavedInput(finish.step != FinishStep.Closed)
 
     // Today's open planned run. Before Start the runner sees its targets and chooses
     // whether to follow it (default on); Start hands it to [RunSession], where the
@@ -376,25 +376,53 @@ fun RunTrackingScreen(
         onFinish()
     }
 
-    // Discard the current session and leave without logging anything. Refused while
-    // a save holds [RunSession.saving] (see [claimSaving]): the confirm dialog can
-    // still fire after a save started.
-    fun discardRun() {
-        if (RunSession.saving.value) return
-        leaveTracker()
-    }
-
     // Save/Discard/Stop are disabled while a save holds [RunSession.saving]
     // (process-scoped, so a rotation mid-save neither re-enables nor strands them).
     val stopping by RunSession.saving.collectAsStateWithLifecycle()
     val saveFailedText = stringResource(Res.string.track_toast_save_failed)
+    val discardFailedText = stringResource(Res.string.track_toast_discard_failed)
     val notEnoughGpsText = stringResource(Res.string.track_toast_not_enough_gps)
+
+    // Discard the current session and leave with nothing logged. Refused while a save
+    // holds [RunSession.saving] (see [claimSaving]): the confirm dialog can still fire
+    // after a save started.
+    fun discardRun() {
+        // Every save stops the recording first, so a run still recording is in no log.
+        if (RunSession.tracking.value) {
+            if (!RunSession.saving.value) leaveTracker()
+            return
+        }
+        if (!RunSession.claimSaving()) return
+        exiting = true
+        tracker.stop(ctx)
+        scope.launch(Dispatchers.Main.immediate, start = CoroutineStart.ATOMIC) {
+            runSaveCriticalSection(
+                send = {
+                    EventDispatcher.exclusive {
+                        withContext(CoreDispatcher) {
+                            val result = AppCore.engine.discardRun(RunSession.entryId())
+                            if (!result.persisted) error("run discard not persisted")
+                            result.view
+                        }
+                    }
+                },
+                clearSidecar = { tracker.discardInterruptedRunSync() },
+                resetSession = { RunSession.reset() },
+                finish = onFinish,
+                onFailure = {
+                    RunSession.releaseSaving()
+                    exiting = false
+                    UiMessages.post(UiMessage(discardFailedText))
+                },
+            )
+        }
+    }
 
     // Log the captured track ([RunSession.trackEventForCore]) to the core, drop the
     // sidecar, and leave. Always reads the live RunSession track, so no remembered
     // copy can go stale across a rotation. [ownsSaving]: stopAndLog already holds the
     // [claimSaving] claim and hands it over.
-    fun logCaptured(ownsSaving: Boolean = false, sessionRpe: Int? = finishRpe, workoutType: WorkoutType? = finishType) {
+    fun logCaptured(ownsSaving: Boolean = false) {
         if (!RunSession.claimSaving(ownsSaving)) return
         // Committed to leaving: RunSession.reset() lands before onFinish, and the
         // locate-restart effect must not start a LOCATE service in that gap.
@@ -427,7 +455,8 @@ fun RunTrackingScreen(
                             // the Finish review (both optional, null = not given; never
                             // fabricated). A tracked run also derives its measured
                             // INTERVAL verdict on its own.
-                            val event = RunSession.trackEventForCore(entryId, workoutType, sessionRpe)
+                            val answers = RunSession.finish.value
+                            val event = RunSession.trackEventForCore(entryId, answers.workoutType, answers.sessionRpe)
                             runObservedAt = event.observedAt
                             val result = AppCore.engine.saveRun(event)
                             // A rejected/panicked send, or one accepted in memory whose
@@ -460,7 +489,7 @@ fun RunTrackingScreen(
         }
     }
 
-    fun stopAndLog(sessionRpe: Int?, workoutType: WorkoutType?) {
+    fun stopAndLog() {
         // Claims [RunSession.saving] (see [claimSaving]) and hands it to
         // logCaptured(ownsSaving = true); every early exit below releases it.
         if (!RunSession.claimSaving()) return
@@ -480,6 +509,7 @@ fun RunTrackingScreen(
                     // The engine may still be registered, so the track may be
                     // incomplete: keep the fixes, release the claim, save nothing.
                     RunSession.releaseSaving()
+                    exiting = false
                     UiMessages.post(UiMessage(saveFailedText))
                     return@launch
                 }
@@ -493,7 +523,7 @@ fun RunTrackingScreen(
                 }
                 // A short run was already flagged inline on the Finish review, so
                 // Save here means keep it.
-                logCaptured(ownsSaving = true, sessionRpe = sessionRpe, workoutType = workoutType)
+                logCaptured(ownsSaving = true)
             } catch (e: CancellationException) {
                 // A rotation cancelled the stop-confirm wait: nothing was persisted, so
                 // release the claim (else Save/Discard stay disabled) and re-throw.
@@ -504,6 +534,7 @@ fun RunTrackingScreen(
                 // Stop/snapshot failed before logging: keep the fixes, so
                 // `unsavedCapture` shows Save/Discard rather than Start.
                 RunSession.releaseSaving()
+                exiting = false
                 UiMessages.post(UiMessage(saveFailedText))
             }
         }
@@ -522,30 +553,31 @@ fun RunTrackingScreen(
     // still-running service (same sidecar, same run), Save hands off to the existing
     // stop → save path, Discard happens only from the confirm step.
     fun onFinishAction(action: FinishAction) {
-        val t = finishTransition(finishStep, action)
-        finishStep = t.step
+        val review = RunSession.finish.value
+        val t = finishTransition(review.step, action)
+        RunSession.setFinish(review.copy(step = t.step))
         when (t.effect) {
             FinishEffect.None -> {}
             FinishEffect.PauseRecording -> {
                 RunSession.setPaused(true)
                 // Preselect the run type of the plan item being followed (visible and
                 // one tap to change or clear); a free run starts untagged.
-                if (finishType == null) finishType = RunSession.plannedRun.value?.workout_type
+                val type = review.workoutType ?: RunSession.plannedRun.value?.workout_type
+                RunSession.setFinish(FinishReview(t.step, review.sessionRpe, type))
             }
             FinishEffect.ResumeRecording -> RunSession.setPaused(false)
             // Tried again after a failed save, the recording has already stopped.
-            FinishEffect.SaveRun -> if (tracking) stopAndLog(finishRpe, finishType) else logCaptured()
+            FinishEffect.SaveRun -> if (tracking) stopAndLog() else logCaptured()
             FinishEffect.DiscardRun -> discardRun()
         }
     }
     // The finish screen stays while its run does: over the paused recording, through
     // the save (which empties the session before the screen closes) and after a save
     // that failed.
-    val reviewing = finishStep != FinishStep.Closed && (tracking || unsavedCapture || exiting)
-    LaunchedEffect(reviewing) { if (!reviewing) finishStep = FinishStep.Closed }
+    val reviewing = finish.step != FinishStep.Closed && (tracking || unsavedCapture || exiting)
     // While reviewing, Back cancels the Stop (Resume); it never strands a paused run.
     // Declared after the screen-level handler above so it takes precedence.
-    BackHandler(enabled = tracking && finishStep == FinishStep.Review) {
+    BackHandler(enabled = tracking && finish.step == FinishStep.Review) {
         onFinishAction(FinishAction.Resume)
     }
     // Leaving would cancel a save still waiting for the recording to stop.
@@ -575,7 +607,7 @@ fun RunTrackingScreen(
             },
         )
     }
-    if (finishStep == FinishStep.ConfirmDiscard) {
+    if (finish.step == FinishStep.ConfirmDiscard) {
         DiscardRunDialog(
             enabled = !stopping,
             onCancel = { onFinishAction(FinishAction.CancelDiscard) },
@@ -818,10 +850,12 @@ fun RunTrackingScreen(
                             animated = !model.train_blocked,
                             canResume = tracking,
                             enabled = !stopping,
-                            sessionRpe = finishRpe,
-                            onSessionRpe = { finishRpe = it },
-                            workoutType = finishType,
-                            onWorkoutType = { picked -> finishType = if (picked == finishType) null else picked },
+                            sessionRpe = finish.sessionRpe,
+                            onSessionRpe = { rpe -> RunSession.finish.value.let { RunSession.setFinish(it.copy(sessionRpe = rpe)) } },
+                            workoutType = finish.workoutType,
+                            onWorkoutType = { picked ->
+                                RunSession.finish.value.let { RunSession.setFinish(it.copy(workoutType = if (picked == it.workoutType) null else picked)) }
+                            },
                             onResume = { onFinishAction(FinishAction.Resume) },
                             onSave = { onFinishAction(FinishAction.Save) },
                             onDiscard = { onFinishAction(FinishAction.Discard) },

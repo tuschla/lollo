@@ -251,8 +251,8 @@ internal interface RunImportFile {
  * cold-start the app) so duplicate detection and the measured-HRmax lookup see the
  * real history, and is checked for duplicates and sent as ONE exclusive turn of the
  * serial event consumer, so a second import of the same file sees the first one's runs.
- * The result counts what the core ACTUALLY accepted (post-state membership) and wrote to
- * the log, not what was enqueued; a batch the log did not take whole counts as not saved.
+ * The result counts the runs the core accepted and the log took ([DurableCore.importRuns]),
+ * not what was enqueued; the others are named as not saved and can be imported again.
  */
 internal fun launchRunImport(files: List<RunImportFile>, resources: () -> PlatformResources) {
     if (files.isEmpty()) return
@@ -278,19 +278,16 @@ internal fun launchRunImport(files: List<RunImportFile>, resources: () -> Platfo
                 val existing = EventDispatcher.model.value?.runs.orEmpty().mapTo(HashSet()) { it.observed_at }
                 plan = withContext(Dispatchers.Default) { planRunImport(parsed, existing, ::importedRunEvent) }
                 if (plan.runs.isEmpty()) return@exclusive null
-                val sent = withContext(CoreDispatcher) { AppCore.engine.sendAll(plan.runs.map { it.event }) }
-                EventDispatcher.report(sent)
-                if (sent.persisted) {
-                    val logged = sent.view.runs.mapTo(HashSet()) { it.observed_at }
-                    appliedRuns = plan.runs.filter { it.event.observedAt in logged }
-                }
-                sent.view
+                val imported = withContext(CoreDispatcher) { AppCore.engine.importRuns(plan.runs.map { it.event }) }
+                EventDispatcher.report(imported.sent)
+                appliedRuns = plan.runs.filter { it.event.entryId in imported.logged }
+                imported.sent.view
             }
         }.onFailure {
             if (it is CancellationException) throw it
             PlatformLog.w("lollo", "run import batch not applied", it)
         }
-        // A run the core refused is a failed import, reported by its file's name.
+        // A run the core or the log refused is a failed import, reported by its file's name.
         val rejected = plan.runs.filter { it !in appliedRuns }
             .map { RunImportFailure(it.fileName, ImportFailure.Rejected) }
         val newest = appliedRuns.maxByOrNull { it.event.observedAt }?.event
