@@ -89,7 +89,8 @@ pub struct ImportedRun {
     /// stamped at its last fix.
     pub observed_at: i64,
     /// Time-weighted average of the file's heart-rate samples (bpm), each
-    /// weighed by the seconds to the next fix; `None` without samples.
+    /// weighed by the seconds to the next fix of its segment; `None` without
+    /// samples.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_hr_bpm: Option<f64>,
 }
@@ -300,22 +301,24 @@ fn build_run(run: &RawRun) -> Result<ImportedRun, Refused> {
         points,
         segment_starts,
         observed_at,
-        avg_hr_bpm: time_weighted_hr(&all),
+        avg_hr_bpm: time_weighted_hr(&timed),
     })
 }
 
 /// The time-weighted average of the fixes' heart-rate samples: each sample
-/// weighs the seconds until the next fix (the last one the median gap), so a
-/// brief spike counts briefly. `None` without samples.
-fn time_weighted_hr(all: &[RawFix]) -> Option<f64> {
-    if all.iter().all(|f| f.hr_bpm.is_none()) {
+/// weighs the seconds until the next fix of its segment, so a brief spike
+/// counts briefly. A segment's last sample weighs the track's median gap: the
+/// pause after it was not run at that heart rate. `None` without samples.
+fn time_weighted_hr(segments: &[Vec<RawFix>]) -> Option<f64> {
+    let fixes = || segments.iter().flatten();
+    if fixes().all(|f| f.hr_bpm.is_none()) {
         return None;
     }
-    let gaps: Vec<f64> = all
-        .windows(2)
-        .map(|w| (w[1].time_sec.saturating_sub(w[0].time_sec) as f64).max(0.0))
+    let gap = |w: &[RawFix]| (w[1].time_sec.saturating_sub(w[0].time_sec) as f64).max(0.0);
+    let mut sorted: Vec<f64> = segments
+        .iter()
+        .flat_map(|seg| seg.windows(2).map(gap))
         .collect();
-    let mut sorted = gaps.clone();
     sorted.sort_by(f64::total_cmp);
     let m = sorted.len();
     let median = match m {
@@ -324,16 +327,18 @@ fn time_weighted_hr(all: &[RawFix]) -> Option<f64> {
         _ => (sorted[m / 2 - 1] + sorted[m / 2]) / 2.0,
     };
     let (mut num, mut den) = (0.0, 0.0);
-    for (k, f) in all.iter().enumerate() {
-        let Some(hr) = f.hr_bpm else { continue };
-        let w = gaps.get(k).copied().unwrap_or(median);
-        num += f64::from(hr) * w;
-        den += w;
+    for seg in segments {
+        let gaps = seg.windows(2).map(gap).chain(std::iter::once(median));
+        for (f, w) in seg.iter().zip(gaps) {
+            let Some(hr) = f.hr_bpm else { continue };
+            num += f64::from(hr) * w;
+            den += w;
+        }
     }
     if den > 0.0 {
         return Some(num / den);
     }
-    let samples: Vec<f64> = all.iter().filter_map(|f| f.hr_bpm.map(f64::from)).collect();
+    let samples: Vec<f64> = fixes().filter_map(|f| f.hr_bpm.map(f64::from)).collect();
     Some(samples.iter().sum::<f64>() / samples.len() as f64)
 }
 

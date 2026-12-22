@@ -516,6 +516,29 @@ fn evenly_spaced_hr_samples_match_the_plain_mean() {
 }
 
 #[test]
+fn the_hr_average_leaves_the_pause_between_two_segments_out() {
+    // Two 600 s segments an hour apart at 150 bpm; the last fix before the
+    // pause reads 180. It lasted a second, not the hour.
+    let segment = |t0: i64, from: usize| -> Vec<Fix> {
+        (0..600)
+            .map(|k| {
+                hr_fix(
+                    3.0 * (from + k) as f64 / M_PER_DEG,
+                    t0 + k as i64,
+                    Some(150),
+                )
+            })
+            .collect()
+    };
+    let mut before = segment(T0, 0);
+    before[599].hr = Some(180);
+    let after = segment(T0 + 600 + 3600, 600);
+    let run = one_run(gpx(&[before, after], Some("running"), false).as_bytes());
+    let hr = run.avg_hr_bpm.expect("HR samples");
+    assert!((hr - 150.025).abs() < 1e-9, "{hr}");
+}
+
+#[test]
 fn a_named_non_running_sport_is_recognised_and_anything_else_stays_importable() {
     for bike in [
         "Biking",
