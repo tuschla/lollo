@@ -15,16 +15,31 @@ use std::borrow::Cow;
 /// previous evening's session.
 const SESSION_CHAIN_CUTOFF_SEC: i64 = 4 * 3_600;
 /// The longest gap (3 h) after the previous set at which such an early set
-/// still chains to that set's session day.
-const SESSION_CHAIN_GAP_SEC: i64 = 3 * 3_600;
+/// still chains to that set's session day, and between two sets of one session.
+pub(super) const SESSION_CHAIN_GAP_SEC: i64 = 3 * 3_600;
+
+/// The session day of an entry stamped `at`: that of `prev`, the `(stamp,
+/// session day)` logged before it, when the entry falls before
+/// [`SESSION_CHAIN_CUTOFF_SEC`] and within [`SESSION_CHAIN_GAP_SEC`] of it, else
+/// its local day.
+pub(super) fn session_day(at: i64, offset: i64, prev: Option<(i64, i64)>) -> i64 {
+    let local = at.saturating_add(offset);
+    match prev {
+        Some((prev_at, day))
+            if local.rem_euclid(DAY_SEC) < SESSION_CHAIN_CUTOFF_SEC
+                && at.saturating_sub(prev_at) <= SESSION_CHAIN_GAP_SEC =>
+        {
+            day
+        }
+        _ => local.div_euclid(DAY_SEC),
+    }
+}
 
 /// Session-day attribution for every logged set, aligned to `sets` by
 /// index: `None` for an undated legacy row ([`is_undated`], which never
-/// counts toward a day), else the local day it belongs to. Sets are walked in
-/// `observed_at` order; a set logged before [`SESSION_CHAIN_CUTOFF_SEC`]
-/// inherits the previous set's session day when that set is at most
-/// [`SESSION_CHAIN_GAP_SEC`] earlier (chaining transitively), so a late
-/// session that crosses midnight scores as ONE day.
+/// counts toward a day), else its [`session_day`]. Sets are walked in
+/// `observed_at` order and chain transitively, so a late session that crosses
+/// midnight scores as ONE day.
 /// The single attribution pass every `view()` shares: the completion counts and
 /// the per-day plan-snapshot cutoff both read it, so no rescan per rendered day.
 pub(super) fn attribute_session_days(sets: &[LoggedSet], offset: i64) -> Vec<Option<i64>> {
@@ -36,18 +51,7 @@ pub(super) fn attribute_session_days(sets: &[LoggedSet], offset: i64) -> Vec<Opt
     let mut prev: Option<(i64, i64)> = None; // (observed_at, session_day)
     for &i in &order {
         let oa = sets[i].observed_at;
-        let shifted = oa.saturating_add(offset);
-        let local = shifted.div_euclid(DAY_SEC);
-        let tod = shifted.rem_euclid(DAY_SEC);
-        let sd = match prev {
-            Some((poa, psd))
-                if tod < SESSION_CHAIN_CUTOFF_SEC
-                    && oa.saturating_sub(poa) <= SESSION_CHAIN_GAP_SEC =>
-            {
-                psd
-            }
-            _ => local,
-        };
+        let sd = session_day(oa, offset, prev);
         out[i] = Some(sd);
         prev = Some((oa, sd));
     }
@@ -192,8 +196,11 @@ impl PlanWeekRecord {
         self.index.saturating_add(u32::from(self.advanced))
     }
 
-    /// The Couch to 5K weeks finished after this week.
-    fn next_c25k_weeks(&self) -> u32 {
+    /// The Couch to 5K weeks finished after this week, which every reader of the
+    /// programme's position counts from. A break takes none of them back yet:
+    /// Table 3.4b (08-individualization-safety.md) names no programme week to
+    /// return to. Once that is decided, the step back belongs here.
+    pub(super) fn next_c25k_weeks(&self) -> u32 {
         self.c25k_weeks
             .saturating_add(u32::from(self.c25k == Some(true)))
     }

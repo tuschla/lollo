@@ -342,3 +342,18 @@ fn a_held_day_sets_no_record_and_under_18_there_is_none() {
     .expect_only_render();
     assert!(app.view(&model).lift_records.is_empty());
 }
+
+/// 112 kg × 5 estimates a max 0.1 kg over the best that 115 kg × 4 set minutes
+/// before: too little for a best of its own, and still the all-time best.
+#[test]
+fn a_set_just_over_the_days_new_best_is_called_a_new_best() {
+    let at = |day: i64, min: i64| local_at(day, 17, min, 0);
+    let (app, model) = replay(&[
+        set_today_ev(600),
+        log_set("Bench press", 100.0, 5, 8.0, at(597, 0)),
+        log_set("Bench press", 115.0, 4, 8.0, at(600, 0)),
+        log_set("Bench press", 112.0, 5, 8.0, at(600, 4)),
+    ]);
+    let message = app.view(&model).feedback.unwrap().message;
+    assert!(message.starts_with("New best"), "{message}");
+}

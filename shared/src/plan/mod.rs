@@ -177,23 +177,31 @@ pub fn lift_deload_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> 
     is_lift_deload(pp, true, taper_offset)
 }
 
-/// Whether plan week `week_index` is a planned lighter week of the lifting block
-/// or of the rolling run cycle. Such a week lasts one calendar week however much
-/// of it was trained (HYP-DELOAD-RX-001, 03-hypertrophy.md:394 "Execute a deload
-/// as one week"), so it never repeats. The two sides are never lighter in
-/// consecutive plan weeks, so a break moves the plan on by one week at most.
+/// Whether plan week `week_index` is a planned lighter week that lasts one
+/// calendar week however much of it was trained (HYP-DELOAD-RX-001,
+/// 03-hypertrophy.md:394 "Execute a deload as one week"), so it never repeats.
+/// Any other week needs its sessions done (12-adherence.md:42), a run recovery
+/// week at full lifting included. So does a race plan's recovery week: the
+/// calendar places those, and a break crosses several. The two sides are never
+/// lighter in consecutive plan weeks, so a break moves the plan on by one week
+/// at most.
 pub fn lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool {
-    (pp.lifts() && lift_block_position(pp, week_index).recovery)
-        || run::rolling_recovery_week(pp, week_index, Some(week_monday))
+    named_lighter_week(pp, week_index, week_monday)
+        && (lift_recovery_week(pp, week_index)
+            || run::race_days_out(pp.profile(), Some(week_monday)).is_none())
 }
 
 /// Whether the program calls plan week `week_index` a lighter one: the lifting
 /// block's deload, or the run cycle's recovery week unless lifting leads, whose
 /// lifts keep their full sets that week (`program_phase_weeks`).
 pub fn named_lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool {
-    (pp.lifts() && lift_block_position(pp, week_index).recovery)
+    lift_recovery_week(pp, week_index)
         || (pp.hybrid_lead() != Some(HybridLead::Lifting)
-            && run::rolling_recovery_week(pp, week_index, Some(week_monday)))
+            && run::recovery_week(pp, week_index, Some(week_monday)))
+}
+
+fn lift_recovery_week(pp: &PlanProfile, week_index: u32) -> bool {
+    pp.lifts() && lift_block_position(pp, week_index).recovery
 }
 
 /// The lift and run days laid out in plan week `week_index` (Monday
@@ -659,17 +667,14 @@ fn program_phase_weeks(
 
 /// Whether plan week `week_index` (Monday = `week_monday_epoch_day`) is a
 /// planned cut for the weekly running report: the running side's recovery week
-/// when the profile runs (the run week placed from the profile alone,
-/// [`Anchors::profile_only`]), else the lifting deload week
-/// ([`lift_deload_week`]).
+/// when the profile runs, else the lifting deload week ([`lift_deload_week`]).
 pub fn planned_recovery_week(
     pp: &PlanProfile,
     week_index: u32,
     week_monday_epoch_day: i64,
 ) -> bool {
     if pp.runs() {
-        let anchors = Anchors::profile_only(Some(week_monday_epoch_day), None);
-        run_plan(pp, &anchors, week_index).recovery
+        run::recovery_week(pp, week_index, Some(week_monday_epoch_day))
     } else {
         lift_deload_week(pp, week_index, week_monday_epoch_day)
     }

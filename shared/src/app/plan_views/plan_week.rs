@@ -525,7 +525,7 @@ fn week_rows(
     // is the plan day whose session shows on weekday `d`.
     let cur_sessions = &cur_program.mesocycle.sessions;
     let idle = idle_days(&cx.days, week_monday, today, start);
-    let (source, move_notes) = week_arrangement(model, week_monday, cur_sessions, idle, edges);
+    let (source, move_notes) = week_arrangement(model, week_monday, cur_sessions, idle);
     let loads = arranged_loads(&source, cur_sessions, edges);
     // Each weekday's session. `synthesize` fills all 7 days (Rest included), so
     // the lookup always hits.

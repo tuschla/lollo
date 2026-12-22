@@ -836,8 +836,8 @@ pub struct SessionDoneView {
     /// The weight moved over every set logged that day, warm-ups and extra
     /// exercises included. `None` without any (a run, bodyweight work).
     pub lifted: Option<FigureView>,
-    /// Whole minutes from the first to the last set logged that day. `None`
-    /// under two sets, or when they are not a minute apart.
+    /// Whole minutes from the first to the last set logged that day, breaks over
+    /// 3 h left out. `None` under a minute.
     pub minutes: Option<u32>,
     /// The session's new bests, at most one per exercise, the strongest first.
     /// A figure beaten twice shows its last value over the best from before
@@ -983,7 +983,7 @@ pub struct LiftSessionView {
     pub first_at: i64,
     pub last_at: i64,
     pub sets: u16,
-    /// Whole minutes from the first to the last set.
+    /// Whole minutes from the first to the last set, breaks over 3 h left out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minutes: Option<u32>,
     /// The weight moved; `None` for bodyweight work.

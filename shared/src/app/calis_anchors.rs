@@ -30,11 +30,17 @@ impl RungSet for LoggedSet {
 
 /// Per-ladder calisthenics tier state ([`progression::build_anchors`]) from
 /// `sets` (each with its name's rung, resolved once per distinct name by the
-/// caller), the `placements` in force and the day's readiness `inputs`: an
+/// caller, and its session day), the `placements` in force and the day's readiness `inputs`: an
 /// active gating pain report (File 08 Table 4.1, `pain_blocks_progression`)
 /// freezes progression on every ladder; DOMS never does.
 pub(in crate::app) fn build_calisthenics_anchors<'a>(
-    sets: impl Iterator<Item = (&'a LoggedSet, Option<(crate::schema::LadderId, u8)>)>,
+    sets: impl Iterator<
+        Item = (
+            &'a LoggedSet,
+            Option<(crate::schema::LadderId, u8)>,
+            Option<i64>,
+        ),
+    >,
     placements: &[CalisPlacement],
     inputs: &[ReadinessInput],
     goal: LiftGoal,

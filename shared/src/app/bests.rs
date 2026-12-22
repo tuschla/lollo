@@ -289,6 +289,11 @@ impl SetBests {
         self.of[i].as_ref()
     }
 
+    /// Whether sets `i` and `j` are compared with each other.
+    pub(super) fn same_exercise(&self, i: usize, j: usize) -> bool {
+        self.chain_of[i] == self.chain_of[j]
+    }
+
     /// The sets compared with set `i` (itself included), chronological.
     pub(super) fn chain(&self, i: usize) -> &[usize] {
         &self.chains[self.chain_of[i] as usize]

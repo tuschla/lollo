@@ -96,7 +96,7 @@ enum Entry {
 struct State<'s, S> {
     rung: u8,
     entry: Entry,
-    /// (local day, sets at `rung` that day), chronological.
+    /// (session day, sets at `rung` that day), chronological.
     days: Vec<(i64, Vec<&'s S>)>,
     /// Start of the acclimation span at this rung (unix seconds).
     since_ts: i64,
@@ -277,7 +277,7 @@ fn gate_best<S: RungSet>(matched: &[(LadderId, u8, &S)], g: &GateRung) -> u8 {
 /// anchors), REPLAYED in time order from logged sets and rung placements: a
 /// state machine, not a monotone max (KB calis-progression §2.2):
 ///
-/// - each session's rung is the rung with the most sets that local day
+/// - each session's rung is the rung with the most sets that session day
 ///   ([`session_rung`] breaks a tie); a set name matches by `calisthenics::tier_by_name`,
 ///   aliases included ("Pull-ups" → Full pull-up);
 /// - a session at the current rung, an easier rung, or the rung the plan would
@@ -301,13 +301,14 @@ fn gate_best<S: RungSet>(matched: &[(LadderId, u8, &S)], g: &GateRung) -> u8 {
 /// prescribed. `through_day` is the last local day of history the anchors see
 /// (the prescribed day is the next one); `None` disables the re-entry step.
 ///
-/// Deterministic: "sessions" are distinct LOCAL calendar days (`observed_at`
-/// shifted by `utc_offset_sec`); spans come from `observed_at`, never a clock.
+/// Deterministic: spans come from `observed_at`, never a clock.
 /// `sets` is an ITERATOR so the caller can pass a date-filtered history slice;
 /// each set comes with its name's rung ([`super::tier_by_name`]), which the
-/// caller resolves once per distinct name.
+/// caller resolves once per distinct name, and the day of the session it belongs
+/// to, so one that crosses midnight stays one session (`None` for an undated
+/// set). `utc_offset_sec` dates the placements.
 pub(crate) fn build_anchors<'a, S: RungSet + 'a>(
-    sets: impl Iterator<Item = (&'a S, Option<(LadderId, u8)>)>,
+    sets: impl Iterator<Item = (&'a S, Option<(LadderId, u8)>, Option<i64>)>,
     placements: &[CalisPlacement],
     pain_present: bool,
     goal: LiftGoal,
@@ -316,19 +317,21 @@ pub(crate) fn build_anchors<'a, S: RungSet + 'a>(
 ) -> Vec<CalisAnchor> {
     let day_of = |t: i64| local_day(t, utc_offset_sec);
 
-    let matched: Vec<(LadderId, u8, &S)> = sets
-        .filter_map(|(s, tier)| tier.map(|(l, r)| (l, r, s)))
-        .collect();
+    let mut session_days = Vec::new();
+    let mut matched: Vec<(LadderId, u8, &S)> = Vec::new();
+    for (s, tier, day) in sets {
+        if let Some((l, r)) = tier {
+            matched.push((l, r, s));
+            session_days.push(day.unwrap_or_else(|| day_of(s.observed_at())));
+        }
+    }
 
     let mut out = Vec::new();
     for l in super::LADDERS {
         let mut by_day: BTreeMap<i64, Vec<(u8, &S)>> = BTreeMap::new();
-        for (lid, r, s) in &matched {
+        for ((lid, r, s), day) in matched.iter().zip(&session_days) {
             if *lid == l.id {
-                by_day
-                    .entry(day_of(s.observed_at()))
-                    .or_default()
-                    .push((*r, *s));
+                by_day.entry(*day).or_default().push((*r, *s));
             }
         }
         let mut places: Vec<&CalisPlacement> =
