@@ -57,4 +57,5 @@ run maps, which can be turned off in Profile.
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](LICENSE).
+AGPL-3.0-only. See [LICENSE](LICENSE). The bundled font, Schibsted Grotesk, is under the
+SIL Open Font License 1.1 ([OFL.txt](android/lollo/fonts/OFL.txt)).

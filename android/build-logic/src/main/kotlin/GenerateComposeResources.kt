@@ -17,6 +17,9 @@ import org.gradle.api.tasks.TaskAction
  *     (host tests) checks every string, plural and array reads the same through both.
  *   • `drawable/` from the UI vectors in `res/drawable` (everything but the
  *     launcher, splash and notification icons, which only Android draws).
+ *   • `font/` from `res/font`, in [iosDir], a resource folder of its own for iosMain:
+ *     Android reads the originals through `R.font`, and in the shared folder its APK
+ *     would carry every font twice.
  *   • an androidMain Kotlin file mapping each resource key to its `R` id
  *     (`androidStringId` …), so text read outside composition on Android
  *     (`PlatformResources.getString`, Strings.kt) is Android's own getString.
@@ -43,8 +46,15 @@ abstract class GenerateComposeResources : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val drawables: ConfigurableFileCollection
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val fonts: ConfigurableFileCollection
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val iosDir: DirectoryProperty
 
     @get:OutputDirectory
     abstract val idsDir: DirectoryProperty
@@ -102,6 +112,9 @@ abstract class GenerateComposeResources : DefaultTask() {
         File(dir, "values").apply { mkdirs() }.resolve("strings.xml").writeText(out.toString())
         val drawableDir = File(dir, "drawable").apply { mkdirs() }
         for (file in drawables.files) file.copyTo(drawableDir.resolve(file.name))
+        val ios = iosDir.get().asFile
+        ios.deleteRecursively()
+        for (file in fonts.files) file.copyTo(ios.resolve("font/${file.name}"))
         writeIds(names)
     }
 
