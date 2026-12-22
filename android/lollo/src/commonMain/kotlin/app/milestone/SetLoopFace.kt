@@ -54,7 +54,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
+import app.milestone.resources.finish_new_best
 import app.milestone.resources.log_band_hold
+import app.milestone.resources.log_new_best
 import app.milestone.resources.log_change_exercise
 import app.milestone.resources.log_change_exercise_cd
 import app.milestone.resources.log_cue_end_exercise
@@ -278,8 +280,17 @@ internal fun HoldClock(elapsedSec: Int, targetSec: Int) {
     )
 }
 
+/** "New best: estimated max 140 kg". The core sends a best neither for a day training is
+ *  held nor under 18. */
+@Composable
+internal fun newBestText(best: BestView): String = if (best.kind == BestKind.Variant) {
+    stringResource(Res.string.finish_new_best)
+} else {
+    stringResource(Res.string.log_new_best, best.measure, figureText(best.value))
+}
+
 /** The set just logged, where the lifter looks for it, with the two ways to correct it.
- *  [record] is the slot for a new best this set made; the text is spoken once. */
+ *  [record] is the new best this set made. Both are spoken as they appear. */
 @Composable
 internal fun LoggedSetRow(text: String, record: String?, onEdit: (() -> Unit)?, onUndo: (() -> Unit)?) {
     val measurer = rememberTextMeasurer()
@@ -296,7 +307,7 @@ internal fun LoggedSetRow(text: String, record: String?, onEdit: (() -> Unit)?, 
                     style = style,
                     modifier = Modifier.testTag("logged-set").semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                if (record != null) Tag(record, TagTone.Record)
+                if (record != null) Tag(record, TagTone.Record, Modifier.testTag("new-best").semantics { liveRegion = LiveRegionMode.Polite })
             }
         },
         trail = {

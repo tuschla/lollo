@@ -651,7 +651,7 @@ fun LogSetEditor(
         if (shownSet != null && !timing) {
             LoggedSetRow(
                 loggedSetText(shownSet, items, fields.exercise),
-                record = null,
+                record = recentLifts.firstOrNull { it.entry_id == shownSet.entryId }?.best?.let { newBestText(it) },
                 onEdit = if (recentLifts.any { it.entry_id == shownSet.entryId }) ({ editingId = shownSet.entryId }) else null,
                 onUndo = logged?.let { set -> { undo(set) } },
             )
