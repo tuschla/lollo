@@ -1,19 +1,18 @@
 package app.milestone
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,7 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
@@ -151,92 +150,101 @@ internal fun LogSheetContent(
                 val lift = model.openLiftTarget()
                 if (ns != null && ns.session_type.discipline == SessionDiscipline.Run) {
                     val item = ns.runItem ?: ns.items.first()
-                    LogOptionRow(
+                    PlanOptionCard(
                         stringResource(Res.string.main_todays_plan, ns.title),
                         // A run's distance reads in the profile's unit like every other surface.
                         if (item.run_head.isNotBlank()) runHeadText(item, distanceUnit) else planRowSubtitle(item),
                         Res.drawable.ic_content_run,
-                        LogRowTone.Plan,
                     ) {
                         onTrackRun()
                         onDismiss()
                     }
                 } else if (lift != null && (lift.first === ns || (liftVisible && !model.train_blocked))) {
                     val (session, item) = lift
-                    LogOptionRow(
+                    PlanOptionCard(
                         stringResource(if (session === ns) Res.string.main_todays_plan else Res.string.log_chooser_resume, session.title),
                         planRowSubtitle(item),
                         Res.drawable.ic_content_set_dumbbell,
-                        LogRowTone.Plan,
                     ) {
                         onPlanPrefill(item.exercise)
                         onMode(LogMode.Set)
                     }
                 }
-                if (runVisible) {
-                    // One of the most-used actions: first plain row, never below
-                    // the fold. Location-pin icon tells it apart from Log run.
-                    LogOptionRow(
-                        stringResource(Res.string.main_track_run_title), stringResource(Res.string.main_track_run_sub),
-                        Res.drawable.ic_content_track_run,
-                    ) {
-                        onTrackRun()
-                        onDismiss()
+                RowsCard {
+                    if (runVisible) {
+                        // One of the most-used actions: first plain row, never below
+                        // the fold. Location-pin icon tells it apart from Log run.
+                        LogOptionRow(
+                            stringResource(Res.string.main_track_run_title), stringResource(Res.string.main_track_run_sub),
+                            Res.drawable.ic_content_track_run, Accent,
+                        ) {
+                            onTrackRun()
+                            onDismiss()
+                        }
                     }
-                }
-                if (liftVisible) {
-                    LogOptionRow(
-                        stringResource(Res.string.main_log_set_title), stringResource(Res.string.main_log_set_sub),
-                        Res.drawable.ic_content_set_dumbbell,
-                    ) {
-                        ladderPick = null
-                        onMode(LogMode.Set)
+                    if (liftVisible) {
+                        LogOptionRow(
+                            stringResource(Res.string.main_log_set_title), stringResource(Res.string.main_log_set_sub),
+                            Res.drawable.ic_content_set_dumbbell, Lift,
+                        ) {
+                            ladderPick = null
+                            onMode(LogMode.Set)
+                        }
                     }
-                }
-                if (runVisible) {
+                    if (runVisible) {
+                        LogOptionRow(
+                            stringResource(Res.string.main_log_run_title), stringResource(Res.string.main_log_run_sub),
+                            Res.drawable.ic_content_run, Accent,
+                        ) { onMode(LogMode.Run) }
+                    }
+                    // Under 18: other active time for the weekly activity card.
+                    if (model.youth_activity != null) {
+                        LogOptionRow(
+                            stringResource(Res.string.activity_editor_title), stringResource(Res.string.activity_chooser_sub),
+                            Res.drawable.ic_content_run, OnBgMuted,
+                        ) { onMode(LogMode.Activity) }
+                    }
+                    // Morning check-in: the engine's main readiness input, in a fixed
+                    // slot; once today's is in, its subline says so, so nobody
+                    // double-submits or skips it by guesswork.
                     LogOptionRow(
-                        stringResource(Res.string.main_log_run_title), stringResource(Res.string.main_log_run_sub),
-                        Res.drawable.ic_content_run,
-                    ) { onMode(LogMode.Run) }
+                        stringResource(Res.string.main_morning_checkin_title),
+                        stringResource(
+                            if (model.checked_in_today) Res.string.main_morning_checkin_done_sub
+                            else Res.string.main_morning_checkin_sub,
+                        ),
+                        Res.drawable.ic_content_readiness_heart, OnBgMuted,
+                    ) { onMode(LogMode.Checkin) }
                 }
-                // Under 18: other active time for the weekly activity card.
-                if (model.youth_activity != null) {
-                    LogOptionRow(
-                        stringResource(Res.string.activity_editor_title), stringResource(Res.string.activity_chooser_sub),
-                        Res.drawable.ic_content_run,
-                    ) { onMode(LogMode.Activity) }
-                }
-                // Morning check-in: the engine's main readiness input, in a fixed
-                // slot; once today's is in, its subline says so, so nobody
-                // double-submits or skips it by guesswork.
-                LogOptionRow(
-                    stringResource(Res.string.main_morning_checkin_title),
-                    stringResource(
-                        if (model.checked_in_today) Res.string.main_morning_checkin_done_sub
-                        else Res.string.main_morning_checkin_sub,
-                    ),
-                    Res.drawable.ic_content_readiness_heart,
-                ) { onMode(LogMode.Checkin) }
                 // Report pain: danger-outlined and right after the everyday rows,
                 // so the safety path is on screen at sheet open without pushing
                 // Track run down. Opens the triage sheet; nothing is submitted
                 // until "Report pain" inside it, so an accidental tap is harmless.
-                LogOptionRow(
-                    stringResource(Res.string.main_report_pain), stringResource(Res.string.main_report_pain_sub),
-                    Res.drawable.ic_safety_warning_triangle,
-                    LogRowTone.Danger,
-                ) { onMode(LogMode.Pain) }
-                LogOptionRow(
-                    stringResource(Res.string.main_weekly_checkin_title), stringResource(Res.string.main_weekly_checkin_sub),
-                    Res.drawable.ic_content_checkin_calendar,
-                ) { onMode(LogMode.WeeklyCheckin) }
-                // The rarer entries fold behind one quiet "More" row so the
-                // everyday list stays short: the session review, run import, the
-                // calisthenics movement list (today's plan row already starts the
-                // prescribed one) and the raw lab-signal editor.
-                ExpandRow(stringResource(Res.string.log_chooser_more), moreOpen) { moreOpen = !moreOpen }
-                if (moreOpen) {
-                    ChooserGroup {
+                val danger = StatusTone.Danger.toneColors()
+                CardSurface(CardStyles.outlined(danger.ring), onClick = { onMode(LogMode.Pain) }) {
+                    LogOptionContent(
+                        stringResource(Res.string.main_report_pain), stringResource(Res.string.main_report_pain_sub),
+                        Res.drawable.ic_safety_warning_triangle,
+                        tint = danger.glyph, titleColor = danger.text, subColor = danger.text,
+                    )
+                }
+                RowsCard {
+                    LogOptionRow(
+                        stringResource(Res.string.main_weekly_checkin_title), stringResource(Res.string.main_weekly_checkin_sub),
+                        Res.drawable.ic_content_checkin_calendar, OnBgMuted,
+                    ) { onMode(LogMode.WeeklyCheckin) }
+                    // The rarer entries fold behind one quiet "More" row so the
+                    // everyday list stays short: the session review, run import, the
+                    // calisthenics movement list (today's plan row already starts the
+                    // prescribed one) and the raw lab-signal editor.
+                    ChevronRow(
+                        { moreOpen = !moreOpen },
+                        expanded = moreOpen,
+                        contentPadding = PaddingValues(horizontal = Space.Screen.dp, vertical = Space.Md.dp),
+                    ) {
+                        Text(stringResource(Res.string.log_chooser_more), color = Accent, style = Type.BodyBold)
+                    }
+                    if (moreOpen) {
                         ChooserTextRow(
                             stringResource(Res.string.main_session_review_title),
                             stringResource(Res.string.main_session_review_sub),
@@ -257,12 +265,14 @@ internal fun LogSheetContent(
                             stringResource(Res.string.main_advanced_signal_sub),
                         ) { onMode(LogMode.Readiness) }
                     }
+                }
+                if (moreOpen) {
                     // Ladders the kit limits say why, under the movements they replace.
                     val equipmentNotes = model.calisthenics_ladders.map { it.equipment_note }.filter { it.isNotBlank() }.distinct()
                     if (liftVisible && (ladderRows.isNotEmpty() || equipmentNotes.isNotEmpty())) {
-                        SectionOverline(stringResource(Res.string.log_chooser_calis_header))
+                        SectionTitle(stringResource(Res.string.log_chooser_calis_header))
                         if (ladderRows.isNotEmpty()) {
-                            ChooserGroup {
+                            RowsCard {
                                 ladderRows.forEach { (pattern, rung) ->
                                     ChooserTextRow(rung.name, listOf(pattern, rung.target).filter { it.isNotBlank() }.joinToString(" · ")) {
                                         ladderPick = rung.name
@@ -363,75 +373,50 @@ internal fun LogSheetContent(
     }
 }
 
-/** A log-chooser row's tone: the plain list surface, the Accent "Today's plan"
- *  fast-path fill, or the "Report pain" safety path (plain surface wearing
- *  [StatusTone.Danger]: its ring, tile tint and text). */
-private enum class LogRowTone { Plain, Plan, Danger }
-
-/**
- * One log-chooser row (05-log §1): icon tile, a title over a one-line subtitle,
- * trailing chevron. Every tone shares the same layout so all rows have one
- * height. Icons are Accent on plain rows, the row's text colour on the Accent
- * fill, and the [StatusTone.Danger] colours on the danger row, so it matches a
- * Danger [StatusCard] in both modes.
- */
+/** The "Today's plan" fast path: the chooser's one Accent fill. */
 @Composable
-private fun LogOptionRow(
+private fun PlanOptionCard(title: String, subtitle: String, iconRes: DrawableResource, onClick: () -> Unit) {
+    CardSurface(CardStyles.plain(Accent), onClick = onClick) {
+        LogOptionContent(title, subtitle, iconRes, tint = OnAccent, titleColor = OnAccent, subColor = OnAccent)
+    }
+}
+
+/** A plain row of a chooser card; [tint] colors its icon by what it logs ([Lift],
+ *  [Accent] for a run). */
+@Composable
+private fun LogOptionRow(title: String, subtitle: String, iconRes: DrawableResource, tint: Color, onClick: () -> Unit) {
+    LogOptionContent(
+        title, subtitle, iconRes, tint, titleColor = OnBgBody, subColor = OnBgMuted,
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+/** Icon, a title over a one-line subtitle, chevron: every chooser row has this
+ *  layout and so one height (05-log §1). */
+@Composable
+private fun LogOptionContent(
     title: String,
     subtitle: String,
     iconRes: DrawableResource,
-    tone: LogRowTone = LogRowTone.Plain,
-    onClick: () -> Unit,
+    tint: Color,
+    titleColor: Color,
+    subColor: Color,
+    modifier: Modifier = Modifier,
 ) {
-    val danger = StatusTone.Danger.toneColors()
-    val ground = if (tone == LogRowTone.Plan) Accent else BgElevated
-    val titleColor = when (tone) {
-        LogRowTone.Plain -> OnBgBody
-        LogRowTone.Plan -> OnAccent
-        LogRowTone.Danger -> danger.text
-    }
-    val subColor = when (tone) {
-        LogRowTone.Plain -> OnBgFaint
-        LogRowTone.Plan -> OnAccent
-        LogRowTone.Danger -> danger.text
-    }
-    val outline = when (tone) {
-        LogRowTone.Plain -> OnBgBody.copy(alpha = HairlineAlpha.Control)
-        LogRowTone.Plan -> null
-        LogRowTone.Danger -> danger.ring
-    }
-    val shape = RoundedCornerShape(Space.Card.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = ActionMinHeight)
-            .clip(shape)
-            .background(ground)
-            .then(if (outline != null) Modifier.border(1.dp, outline, shape) else Modifier)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(Space.Card.dp),
+            .heightIn(min = LargeControlHeight)
+            .padding(horizontal = Space.Screen.dp, vertical = Space.Md.dp + Space.Xs.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.Card.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.Screen.dp),
     ) {
-        IconTile(
-            painterResource(iconRes),
-            when (tone) {
-                LogRowTone.Plain -> Accent
-                LogRowTone.Plan -> titleColor
-                LogRowTone.Danger -> danger.glyph
-            },
-            when (tone) {
-                LogRowTone.Plain -> AccentTint
-                LogRowTone.Plan -> titleColor.copy(alpha = 0.16f)
-                LogRowTone.Danger -> danger.tileFill
-            },
-            size = 38.dp,
-        )
+        Icon(painterResource(iconRes), contentDescription = null, tint = tint, modifier = Modifier.size(IconSize.Control))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
             Text(title, color = titleColor, style = Type.BodyBold)
             Text(subtitle, color = subColor, style = Type.Caption)
         }
-        RowChevron(tint = if (tone == LogRowTone.Plain) OnBgFaint else titleColor)
+        RowChevron(tint = if (titleColor == OnBgBody) OnBgFaint else titleColor)
     }
 }
 
@@ -443,17 +428,5 @@ private fun planRowSubtitle(item: PrescriptionView): String =
 
 @Composable
 private fun ChooserTextRow(title: String, subtitle: String, onClick: () -> Unit) =
-    TitleSubtitleRow(title, subtitle, onClick, contentPadding = PaddingValues(horizontal = Space.Card.dp, vertical = Space.Sm.dp))
-
-/** One rounded list surface holding several [ChooserTextRow]s; clipped before
- *  the rows' clickables so their ripples stay inside the rounded shape. */
-@Composable
-private fun ChooserGroup(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Space.Card.dp))
-            .background(BgElevated),
-    ) { content() }
-}
+    TitleSubtitleRow(title, subtitle, onClick, contentPadding = PaddingValues(horizontal = Space.Screen.dp, vertical = Space.Md.dp))
 

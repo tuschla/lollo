@@ -1,6 +1,7 @@
 package app.milestone
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,15 +37,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,6 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.ic_ui_calendar
@@ -313,15 +318,12 @@ internal fun equipmentText(e: CalisEquipment): String =
         .ifEmpty { listOf(stringResource(Res.string.setup_equip_none)) }
         .joinToString(", ")
 
-/** The step's question (bold, a TalkBack heading, the screen's one title) and,
- *  where it helps answer, one short line under it. */
+/** The step's question ([ScreenHead]) and, where it helps answer, one short line
+ *  under it. */
 @Composable
 internal fun StepHeader(question: String, subtitle: String? = null) {
     val header: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-            SheetTitle(question)
-            if (subtitle != null) Text(subtitle, color = OnBgMuted, style = Type.Body)
-        }
+        Box(Modifier.padding(bottom = Space.Md.dp)) { ScreenHead(question, subtitle) }
     }
     // Side by side (a landscape window), the question stands in the start pane.
     val dock = LocalStepHeaderDock.current
@@ -367,10 +369,10 @@ private fun SetupChoiceCard(title: String, subtitle: String, selected: Boolean, 
             .fillMaxWidth()
             .choiceCard(selected)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(Space.Card.dp),
+            .padding(horizontal = Space.Sheet.dp, vertical = Space.Screen.dp),
         verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
     ) {
-        Text(title, color = choiceCellContent(selected), style = Type.BodyBold)
+        Text(title, color = choiceCellContent(selected), style = Type.CardTitle)
         Text(subtitle, color = choiceCellSecondaryContent(selected), style = Type.Caption)
     }
 }
@@ -722,17 +724,8 @@ internal fun ReviewCard(rows: List<ReviewEntry>, reveal: SetupStep?, onRevealed:
         }
         onRevealed()
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // Clip before the rows' clickables so every ripple stays in the card.
-            .clip(RoundedCornerShape(Space.Card.dp))
-            .background(BgElevated),
-    ) {
+    RowsCard {
         rows.forEachIndexed { i, row ->
-            if (i > 0) {
-                RowHairline(Modifier.padding(horizontal = Space.Card.dp))
-            }
             val lines = row.value.split('\n')
             Row(
                 modifier = Modifier
@@ -740,7 +733,7 @@ internal fun ReviewCard(rows: List<ReviewEntry>, reveal: SetupStep?, onRevealed:
                     .then(if (i == revealAt) Modifier.bringIntoViewRequester(revealRequester) else Modifier)
                     .heightIn(min = ActionMinHeight)
                     .clickable(role = Role.Button, onClickLabel = edit) { onEdit(row.step) }
-                    .padding(Space.Card.dp),
+                    .padding(horizontal = Space.Sheet.dp, vertical = Space.Card.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(
@@ -768,40 +761,54 @@ internal fun Modifier.fullBleed(inset: Dp): Modifier = layout { measurable, cons
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
-private val StepProgressHeight = 4.dp
+private val StepTraceHeight = 24.dp
 
-private const val StepProgressTrackAlpha = 0.08f
-
-/** A thin full-width, fully rounded progress bar: the accent fill eases along the
- *  modality's longest path ([fraction], from [setupProgress]), so an answer that
- *  adds a screen never moves it backwards, and step 1 already shows its share.
- *  TalkBack reads "Step N of [stepCount]" and re-announces it when the step changes. */
+/** The setup as a line to its goal ring, drawn like a session's. Its head eases along
+ *  the modality's longest path ([fraction], from [setupProgress]), so an answer that
+ *  adds a screen never moves it backwards, and step 1 already shows its share; on the
+ *  last step the ring fills. TalkBack reads "Step N of [stepCount]" and re-announces it
+ *  when the step changes. Runs right to left under RTL. */
 @Composable
-internal fun SetupProgressBar(stepNumber: Int, stepCount: Int, fraction: Float, modifier: Modifier = Modifier) {
+internal fun SetupTrace(stepNumber: Int, stepCount: Int, fraction: Float, modifier: Modifier = Modifier) {
     val progress = stringResource(Res.string.setup_step_progress, stepNumber, stepCount)
-    val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "setup-progress")
-    ProgressPill(
-        shown,
-        StepProgressHeight,
-        OnBgBody.copy(alpha = StepProgressTrackAlpha),
-        modifier.clearAndSetSemantics {
+    val at by animateFloatAsState(fraction.coerceIn(0f, 1f), Motion.spec(Motion.Bend))
+    val ink = rememberTraceInk(BgTop)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(
+        modifier.height(StepTraceHeight).clearAndSetSemantics {
             contentDescription = progress
             liveRegion = LiveRegionMode.Polite
         },
-    )
+    ) {
+        val d = density
+        val y = size.height / 2
+        val r = 10 * d
+        val start = Offset(7 * d, y)
+        val end = Offset(size.width - r, y)
+        withTransform({ if (rtl) scale(-1f, 1f) }) {
+            val head = Offset(start.x + (end.x - start.x) * at, y)
+            drawLine(ink.line, start, end, 4 * d, StrokeCap.Round)
+            drawLine(ink.run, start, head, 5 * d, StrokeCap.Round)
+            drawRing(start, 6.5f * d, 3.2f * d, ink.run, ink.ground)
+            drawRing(end, r, 2.4f * d, if (at >= 1f) ink.run else ink.node, ink.ground)
+            // The head shows only on the open line, never half under a ring.
+            val mark = 7.5f * d
+            if (at < 1f && head.x + mark < end.x - r) drawRing(head, mark, 3.2f * d, ink.run, ink.ground)
+        }
+        if (at >= 1f) drawDisc(if (rtl) start.copy(x = r) else end, r, 0f, ink.run, ink.ground, checked = true)
+    }
 }
 
 /** A fully rounded bar: an accent fill over [fraction] (capped full) of a [track]
  *  of [height]; [modifier] sets the width and the semantics. */
 @Composable
 internal fun ProgressPill(fraction: Float, height: Dp, track: Color, modifier: Modifier) {
-    val shape = RoundedCornerShape(50)
-    Box(modifier.height(height).clip(shape).background(track)) {
+    Box(modifier.height(height).clip(AppShapes.Pill).background(track)) {
         Box(
             Modifier
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .fillMaxHeight()
-                .clip(shape)
+                .clip(AppShapes.Pill)
                 .background(Accent),
         )
     }

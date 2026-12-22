@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -85,8 +86,8 @@ internal data class CalcClaim(val row: GuidanceView, val extraDetail: String? = 
 
 /**
  * The ONE calculator result card, shared by all four tools: a
- * [TileOverline] with the card's single "?", the answer as a `Type.Display`
- * headline over its caption (and basis line), the tool's own key/value rows or
+ * [TileOverline] with the card's single "?", the answer as a large figure over its
+ * caption (and basis line), the tool's own key/value rows or
  * table, the core's remaining notes, then "Clear result". The "?" panel stacks the
  * evidence of EVERY claim the card shows (grade badge, confidence, citation, why)
  * under each claim's Bold statement; the evidence itself is unchanged, only the
@@ -101,11 +102,10 @@ internal fun CalculatorResultCard(
     onClear: () -> Unit,
     details: (@Composable () -> Unit)? = null,
 ) {
-    val status = LocalStatusColors.current
     var expanded by rememberSaveable(overline, headlines.firstOrNull()?.value) { mutableStateOf(false) }
     val glossaryKeys = (claims.map { it.row } + notes).flatMap { it.glossary }.terms()
     Box(Modifier.fillMaxWidth().testTag("calc-result")) {
-        PlainCard {
+        PlainCard(contentPadding = PaddingValues(Space.Sheet.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -114,7 +114,7 @@ internal fun CalculatorResultCard(
                 Box(Modifier.weight(1f)) { TileOverline(overline) }
                 // A safety note carries its own chip below; the header speaks for
                 // the claims the face figures stand for.
-                if (claims.any { it.row.safety_critical && it.row !in notes }) Chip(stringResource(Res.string.main_chip_safety), status.danger)
+                if (claims.any { it.row.safety_critical && it.row !in notes }) Tag(stringResource(Res.string.main_chip_safety), TagTone.Danger)
                 // The 48dp target overflows the compact overline row instead of padding it.
                 Box(Modifier.offset(x = Space.Md.dp)) {
                     DisclosureButton(expanded, subject = overline) { expanded = !expanded }
@@ -123,7 +123,8 @@ internal fun CalculatorResultCard(
             headlines.forEachIndexed { i, h ->
                 if (i > 0) RowHairline()
                 Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-                    Text(h.value, color = OnBgBody, style = Type.Display.merge(TabularFigures), modifier = Modifier.testTag("calc-headline"))
+                    // One answer is the card's largest thing; two contexts share it.
+                    FigureText(h.value, if (headlines.size == 1) Type.FigureLg else Type.FigureMd, Modifier.testTag("calc-headline"))
                     Text(h.caption, color = OnBgMuted, style = Type.Caption)
                     h.basis?.let { Text(it, color = OnBgMuted, style = Type.Caption.merge(TabularFigures)) }
                 }
@@ -152,7 +153,7 @@ internal fun CalculatorResultCard(
             notes.forEach { n ->
                 RowHairline()
                 Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-                    if (n.safety_critical) Chip(stringResource(Res.string.main_chip_safety), status.danger)
+                    if (n.safety_critical) Tag(stringResource(Res.string.main_chip_safety), TagTone.Danger)
                     Text(
                         n.summary,
                         color = OnBgBody,
@@ -395,7 +396,7 @@ private fun HrZoneRow(r: HrZoneTexts, stacked: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
-        Box(Modifier.size(HrZoneSwatch).background(r.swatch, RoundedCornerShape(3.dp)))
+        Box(Modifier.size(HrZoneSwatch).background(r.swatch, AppShapes.Pill))
         if (stacked) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
                 Text(r.name, color = OnBgBody, style = HrZoneNameStyle)
@@ -479,8 +480,10 @@ internal fun VolumeResult(model: ViewModel, onClear: () -> Unit) {
 
 private val RampChartHeight = 112.dp
 
+private val RampBarRadius = 5.dp
+
 /**
- * The block's weekly-set ramp: one Accent bar per week with its set count above
+ * The block's weekly-set ramp: one [Lift] bar per week with its set count above
  * and "Wk n" below, over an `OnBgBody @6%` band marking the productive range
  * (labelled at its right end) and a dashed `OnBgFaint @30%` line at the max.
  * Self-explanatory, no legend; spoken as one sentence.
@@ -489,7 +492,7 @@ private val RampChartHeight = 112.dp
 private fun VolumeRampChart(ramp: List<Int>, fig: HypertrophyFiguresView) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val accent = Accent
+    val bar = Lift
     val band = OnBgBody.copy(alpha = HairlineAlpha.Card)
     val maxLine = OnBgFaint.copy(alpha = HairlineAlpha.Strong)
     val numeralColor = OnBgBody
@@ -550,7 +553,7 @@ private fun VolumeRampChart(ramp: List<Int>, fig: HypertrophyFiguresView) {
             val x = slot * i + (slot - barW) / 2f
             val cx = x + barW / 2f
             val by = y(n)
-            drawRect(accent, topLeft = Offset(x, by), size = Size(barW, plotBottom - by))
+            drawRoundRect(bar, topLeft = Offset(x, by), size = Size(barW, plotBottom - by), cornerRadius = CornerRadius(RampBarRadius.toPx()))
             val num = measurer.measure("$n", numeralStyle)
             drawText(num, topLeft = Offset(cx - num.size.width / 2f, by - num.size.height - Space.Xs.dp.toPx()))
             val wk = weekLayouts[i]

@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -395,7 +395,7 @@ internal fun GuidedSetup(
             horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SetupProgressBar(
+            SetupTrace(
                 stepNumber = stepIndex + 1,
                 stepCount = steps.size,
                 fraction = setupProgress(steps, stepIndex, a.modality),
@@ -685,14 +685,14 @@ private fun LiftGoalStep(a: SetupAnswers, today: Long, update: UpdateAnswers) {
     }
     // A test day or meet shapes strength/power work (taper and peak).
     if (a.liftFocus != null && a.liftFocus != LiftFocus.Muscle) {
-        Spacer(Modifier.size(Space.Sm.dp))
+        Spacer(Modifier.size(Space.Md.dp))
         SubHeading(stringResource(Res.string.setup_meet_q))
         Text(stringResource(Res.string.setup_meet_sub), color = OnBgMuted, style = Type.Caption)
         DateAnswerRow(a.meetDate, today, future = true) { day ->
             update { it.copy(meetDate = day) }
         }
     }
-    Spacer(Modifier.size(Space.Sm.dp))
+    Spacer(Modifier.size(Space.Md.dp))
     SubHeading(stringResource(Res.string.setup_modality_strength_q))
     ChoiceCards(ResistanceModality.entries, a.resistanceModality, { stringResource(it.setupTitleRes) }, { stringResource(it.setupConsequenceRes) }) { rm ->
         update { it.copy(resistanceModality = rm) }
@@ -709,7 +709,7 @@ private fun PlacementStep(a: SetupAnswers, kept: Set<LadderId>, update: UpdateAn
         // Without a bar or rings no pull-up rung can be trained.
         update { it.copy(equipment = e, pullPlace = if (canHang(e) != false) it.pullPlace else null) }
     }
-    Spacer(Modifier.size(Space.Sm.dp))
+    Spacer(Modifier.size(Space.Md.dp))
     PLACEMENT_LADDERS.forEach { (ladder, questionRes) ->
         SubHeading(stringResource(questionRes))
         val answer = a.placement(ladder)
@@ -750,7 +750,7 @@ private fun RaceStep(a: SetupAnswers, v: SetupValues, today: Long, keypad: Setup
     DateAnswerRow(a.raceDate, today, future = true) { day ->
         update { it.copy(raceDate = day) }
     }
-    Spacer(Modifier.size(Space.Sm.dp))
+    Spacer(Modifier.size(Space.Md.dp))
     SubHeading(stringResource(Res.string.setup_recent_race_q))
     Text(stringResource(Res.string.setup_recent_race_sub), color = OnBgMuted, style = Type.Caption)
     RaceDistanceChips(a.recentDistance) { d ->
@@ -790,7 +790,7 @@ private fun DaysStep(a: SetupAnswers, v: SetupValues, update: UpdateAnswers) {
         // The split the engine will schedule; the run cap can leave some days as rest.
         Text(hybridSplitText(totalDays, liftSplit, a.bothPriority), color = OnBgMuted, style = Type.Caption)
     }
-    Spacer(Modifier.size(Space.Sm.dp))
+    Spacer(Modifier.size(Space.Md.dp))
     SubHeading(stringResource(Res.string.setup_weekdays_q))
     WeekdayChips(a.weekdays) { mask -> update { it.copy(weekdays = mask) } }
 }
@@ -806,7 +806,7 @@ private fun LevelStep(a: SetupAnswers, update: UpdateAnswers) {
         update { it.copy(level = l) }
     }
     if (a.modality == Modality.Both) {
-        Spacer(Modifier.size(Space.Sm.dp))
+        Spacer(Modifier.size(Space.Md.dp))
         SubHeading(stringResource(Res.string.setup_level_running))
         ChoiceCards(SetupLevel.entries, a.runLevel, { stringResource(it.titleRes) }, { stringResource(it.runConsequenceRes) }) { l ->
             update { it.copy(runLevel = l) }
@@ -881,40 +881,42 @@ private fun AboutStep(
     // measured max heart rate still anchors them, so the note then stays away). A
     // re-run of a profile with only a stated age keeps it, with a nudge to add the
     // birthday.
-    BirthdayAnswer(
-        a.birthDay,
-        today,
-        hint = when {
-            v.youth -> stringResource(Res.string.setup_health_defer_youth)
-            a.birthSkipped -> if (v.measuredHrMax == null) stringResource(Res.string.setup_birthday_skipped_note) else null
-            a.birthDay == null && v.ageYears != null -> stringResource(Res.string.setup_birthday_legacy, trimDecimal(v.ageYears))
-            else -> null
-        },
-        skipped = a.birthSkipped,
-        onSkip = onSkipBirthday,
-        onChange = onBirthday,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-        FieldLabel(stringResource(Res.string.setup_sex_label))
-        // Unset until tapped (nothing highlighted); "Prefer not to say" is a real
-        // answer that stores no sex.
-        ChipChoiceRow(SexAnswer.entries.toList(), a.sex, { stringResource(it.labelRes) }, onSex)
-        Text(stringResource(Res.string.setup_sex_caption), color = OnBgMuted, style = Type.Caption)
-    }
-    unitsRow()
-    Box(keypad.slot(KeyField.Bodyweight)) {
-        keypad.NumberField(
-            KeyField.Bodyweight,
-            stringResource(Res.string.setup_row_bodyweight), weightSuffix(a.weightUnit), a.bwText,
-            invalid = v.bodyweightInvalid, range = v.bodyweightRange, decimals = 1,
+    Column(verticalArrangement = Arrangement.spacedBy(Space.Screen.dp)) {
+        BirthdayAnswer(
+            a.birthDay,
+            today,
+            hint = when {
+                v.youth -> stringResource(Res.string.setup_health_defer_youth)
+                a.birthSkipped -> if (v.measuredHrMax == null) stringResource(Res.string.setup_birthday_skipped_note) else null
+                a.birthDay == null && v.ageYears != null -> stringResource(Res.string.setup_birthday_legacy, trimDecimal(v.ageYears))
+                else -> null
+            },
+            skipped = a.birthSkipped,
+            onSkip = onSkipBirthday,
+            onChange = onBirthday,
         )
-    }
-    Box(keypad.slot(KeyField.RestingHr)) {
-        keypad.NumberField(
-            KeyField.RestingHr,
-            stringResource(Res.string.setup_row_resting_hr), stringResource(Res.string.setup_unit_bpm), a.rhrText,
-            invalid = v.restingHrInvalid, range = RESTING_HR_RANGE, decimals = 0,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+            FieldLabel(stringResource(Res.string.setup_sex_label))
+            // Unset until tapped (nothing highlighted); "Prefer not to say" is a real
+            // answer that stores no sex.
+            ChipChoiceRow(SexAnswer.entries.toList(), a.sex, { stringResource(it.labelRes) }, onSex)
+            Text(stringResource(Res.string.setup_sex_caption), color = OnBgMuted, style = Type.Caption)
+        }
+        unitsRow()
+        Box(keypad.slot(KeyField.Bodyweight)) {
+            keypad.NumberField(
+                KeyField.Bodyweight,
+                stringResource(Res.string.setup_row_bodyweight), weightSuffix(a.weightUnit), a.bwText,
+                invalid = v.bodyweightInvalid, range = v.bodyweightRange, decimals = 1,
+            )
+        }
+        Box(keypad.slot(KeyField.RestingHr)) {
+            keypad.NumberField(
+                KeyField.RestingHr,
+                stringResource(Res.string.setup_row_resting_hr), stringResource(Res.string.setup_unit_bpm), a.rhrText,
+                invalid = v.restingHrInvalid, range = RESTING_HR_RANGE, decimals = 0,
+            )
+        }
     }
 }
 

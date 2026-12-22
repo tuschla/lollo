@@ -191,7 +191,7 @@ private fun RatingTrack(
                     .weight(1f)
                     .fillMaxHeight()
                     .testTag("$testTag-$v")
-                    .clip(SegmentShape)
+                    .clip(AppShapes.Segment)
                     .then(if (on) Modifier.background(Accent) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {

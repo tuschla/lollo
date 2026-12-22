@@ -289,7 +289,7 @@ internal fun ControlPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconRes != null) {
-            Icon(painterResource(iconRes), contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+            Icon(painterResource(iconRes), contentDescription = null, tint = content, modifier = Modifier.size(IconSize.Row))
         }
         Text(label, color = content, style = ControlPillLabel)
     }

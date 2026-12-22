@@ -93,7 +93,7 @@ private fun ActionRowLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Card.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = if (destructive) DangerText else OnBgMuted, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = if (destructive) DangerText else OnBgMuted, modifier = Modifier.size(IconSize.Control))
         Text(label, color = if (destructive) DangerText else OnBgBody, style = Type.Body, modifier = Modifier.weight(1f))
         if (!destructive) RowChevron()
     }

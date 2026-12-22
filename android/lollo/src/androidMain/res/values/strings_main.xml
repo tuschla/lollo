@@ -322,8 +322,7 @@
 
     <!-- Shared chips -->
     <string name="main_chip_safety">SAFETY</string>
-    <string name="main_chip_contested">CONTESTED</string>
-    <string name="main_chip_baseline">NO HISTORY YET</string>
+    <string name="main_chip_contested">Contested</string>
     <string name="main_chip_spike">SPIKE</string>
 
     <!-- Evidence-grade legend -->

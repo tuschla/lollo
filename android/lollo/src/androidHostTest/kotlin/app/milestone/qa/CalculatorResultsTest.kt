@@ -73,6 +73,7 @@ class CalculatorResultsTest {
 
     private val keypad = hasTestTag("numeric-keypad")
     private val result = hasTestTag("calc-result")
+    private val headlineText = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and hasAnyAncestor(hasTestTag("calc-headline"))
 
     private fun openCalculator(titleRes: Int, mode: DarkMode = DarkMode.Light) {
         useDarkMode(mode)
@@ -95,7 +96,7 @@ class CalculatorResultsTest {
 
     /** The answer is the largest text in the sheet, and no text is larger. */
     private fun assertHeadlineIsLargest() {
-        val headline = rule.onAllNodes(hasTestTag("calc-headline"), useUnmergedTree = true).onFirst().fetchSemanticsNode()
+        val headline = rule.onAllNodes(headlineText, useUnmergedTree = true).onFirst().fetchSemanticsNode()
         val headlineSp = checkNotNull(textSizeSp(headline))
         val others = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
             .fetchSemanticsNodes()
@@ -107,7 +108,7 @@ class CalculatorResultsTest {
     /** No calculator opens with its keypad up; the result card is on screen. */
     private fun assertOpensOnTheResult() {
         assertEquals(0, rule.onAllNodes(keypad).fetchSemanticsNodes().size)
-        val root = rule.onAllNodes(hasTestTag("calc-headline"), useUnmergedTree = true).onFirst().fetchSemanticsNode()
+        val root = rule.onAllNodes(headlineText, useUnmergedTree = true).onFirst().fetchSemanticsNode()
         val screenH = ctx.resources.displayMetrics.heightPixels
         assertTrue("headline below the fold: ${root.boundsInRoot}", root.boundsInRoot.bottom in 0f..screenH.toFloat())
     }
@@ -163,7 +164,7 @@ class CalculatorResultsTest {
         assertOpensOnTheResult()
         val fig = app.milestone.EventDispatcher.model.value!!.protein_figures.single()
         val grams = "${Math.round(fig.low_g_per_day)}–${Math.round(fig.high_g_per_day)}"
-        rule.onNode(hasTestTag("calc-headline") and hasText(grams), useUnmergedTree = true).assertExists()
+        rule.onNode(headlineText and hasText(grams), useUnmergedTree = true).assertExists()
         rule.onNode(hasText(str(R.string.main_calc_protein_caption))).assertExists()
         assertHeadlineIsLargest()
         rule.shot("calc-protein-result-light")

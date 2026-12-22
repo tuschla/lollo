@@ -35,7 +35,7 @@ internal fun InlineNotice(
             painterResource(Res.drawable.ic_safety_warning_triangle),
             contentDescription = null,
             tint = LocalStatusColors.current.warnMark,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(IconSize.Tile),
         )
         Text(text, color = OnBgBody, style = Type.Caption, modifier = Modifier.weight(1f))
         if (actionLabel != null && onAction != null) TextAction(actionLabel, onAction)

@@ -8,32 +8,30 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +40,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -53,8 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.ic_ui_close
@@ -137,6 +134,10 @@ fun EditorScaffold(
     fillsSheet: Boolean = false,
     // A text action at the end of the title row.
     titleAction: (@Composable () -> Unit)? = null,
+    // One line under the title.
+    intro: String? = null,
+    // The gap between the questions of the form.
+    formSpacing: Dp = Space.Lg.dp,
     // What stands over the form, or beside it above the controls ([controlsBeside]).
     lead: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -184,10 +185,10 @@ fun EditorScaffold(
     // A host that scrolls the editor itself keeps its own Back while clean.
     BackHandler(enabled = LocalEditorPinnedActions.current || dirty) { requestClose() }
     if (LocalEditorPinnedActions.current && controlsBeside && LocalWindowLayout.current.sideControls) {
-        SideControlsEditor(title, requestClose, titleAction, lead, bottomExtra, primary, content)
+        SideControlsEditor(title, intro, requestClose, titleAction, formSpacing, lead, bottomExtra, primary, content)
     } else if (LocalEditorPinnedActions.current) {
         Column(modifier = Modifier.fillMaxWidth().then(if (fillsSheet) Modifier.fillMaxHeight() else Modifier)) {
-            EditorTitleRow(title, requestClose, titleAction)
+            EditorCloseRow(requestClose, titleAction)
             val scroll = rememberScrollState()
             BoxWithConstraints(modifier = Modifier.weight(1f, fill = fillsSheet).fillMaxWidth()) {
                 Column(
@@ -196,8 +197,9 @@ fun EditorScaffold(
                         .verticalScroll(scroll)
                         .heightIn(min = if (fillsSheet) maxHeight else 0.dp)
                         .padding(top = Space.Sm.dp, bottom = if (fillsSheet) Space.Sm.dp else Space.Lg.dp),
-                    verticalArrangement = if (fillsSheet) SpreadApart else Arrangement.spacedBy(Space.Md.dp),
+                    verticalArrangement = if (fillsSheet && title == null) SpreadApart else Arrangement.spacedBy(formSpacing),
                 ) {
+                    if (title != null) EditorHead(title, intro, formSpacing)
                     if (fillsSheet && lead != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) { lead() }
                         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) { content() }
@@ -227,9 +229,10 @@ fun EditorScaffold(
     } else {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
+            verticalArrangement = Arrangement.spacedBy(formSpacing),
         ) {
-            EditorTitleRow(title, requestClose, titleAction)
+            EditorCloseRow(requestClose, titleAction)
+            if (title != null) EditorHead(title, intro, formSpacing)
             lead?.invoke(this)
             content()
             bottomExtra()
@@ -242,6 +245,12 @@ fun EditorScaffold(
             onClose()
         }
     }
+}
+
+/** The title over a form, [Space.Lg] above its first question whatever [formSpacing] is. */
+@Composable
+private fun EditorHead(title: String, intro: String?, formSpacing: Dp) {
+    Box(Modifier.padding(bottom = (Space.Lg.dp - formSpacing).coerceAtLeast(0.dp))) { ScreenHead(title, intro) }
 }
 
 /** The free height goes between the children, never less than the form's own gap. */
@@ -267,8 +276,10 @@ private val SpreadApart = object : Arrangement.Vertical {
 @Composable
 private fun SideControlsEditor(
     title: String?,
+    intro: String?,
     requestClose: () -> Unit,
     titleAction: (@Composable () -> Unit)?,
+    formSpacing: Dp,
     lead: (@Composable ColumnScope.() -> Unit)?,
     bottomExtra: @Composable ColumnScope.() -> Unit,
     primary: @Composable () -> Unit,
@@ -280,15 +291,16 @@ private fun SideControlsEditor(
         horizontalArrangement = Arrangement.spacedBy(Space.Lg.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight().traversalGroup()) {
-            EditorTitleRow(title, requestClose, titleAction)
+            EditorCloseRow(requestClose, titleAction)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(top = Space.Sm.dp, bottom = Space.Lg.dp),
-                verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
+                verticalArrangement = Arrangement.spacedBy(formSpacing),
             ) {
+                if (title != null) EditorHead(title, intro, formSpacing)
                 CompositionLocalProvider(LocalKeypadDock provides dock) { content() }
             }
         }
@@ -485,13 +497,13 @@ internal fun EditorSheet(
     }
 }
 
-/** An editor's top row: `ui-close`, the centered title and an optional text [action].
- *  The primary action lives at the bottom, so without one the right side only balances
- *  the close box. */
+/** An editor's top row: `ui-close` and an optional text [action] at the end. The title
+ *  heads the form under it. */
 @Composable
-internal fun EditorTitleRow(title: String?, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) {
+private fun EditorCloseRow(onClose: () -> Unit, action: (@Composable () -> Unit)?) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = ActionMinHeight),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -510,8 +522,7 @@ internal fun EditorTitleRow(title: String?, onClose: () -> Unit, action: (@Compo
                 modifier = Modifier.size(IconSize.Control),
             )
         }
-        if (title != null) SheetTitle(title, Modifier.weight(1f), textAlign = TextAlign.Center) else Spacer(Modifier.weight(1f))
-        if (action != null) action() else Spacer(Modifier.size(ActionMinHeight))
+        action?.invoke()
     }
 }
 
@@ -558,12 +569,12 @@ fun ObservedAtRow(
             val changeLabel = stringResource(Res.string.log_logged_change_cd)
             Text(
                 shown,
-                color = Accent,
+                color = OnBgBody,
                 style = Type.Body.merge(TabularFigures),
                 modifier = Modifier
                     .heightIn(min = ActionMinHeight)
-                    .clip(RoundedCornerShape(Space.Md.dp))
-                    .background(BgTop)
+                    .clip(AppShapes.Action)
+                    .background(ChoiceCellFill)
                     .clickable(role = Role.Button, onClickLabel = changeLabel) { showDate = true }
                     .wrapContentHeight(Alignment.CenterVertically)
                     .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp),
@@ -650,21 +661,6 @@ private fun formatObservedAt(epochSec: Long, withTime: Boolean, use24h: Boolean,
  *  announced as expanded / collapsed. The caller renders the folded content. */
 @Composable
 internal fun ExpandRow(label: String, expanded: Boolean, onToggle: () -> Unit) =
-    ChevronRow(onToggle, Modifier.clip(RoundedCornerShape(Space.Md.dp)), expanded, spacing = Space.Sm.dp) {
+    ChevronRow(onToggle, Modifier.clip(AppShapes.Cell), expanded, spacing = Space.Sm.dp) {
         Text(label, color = Accent, style = Type.BodyBold)
     }
-
-@Composable
-internal fun FormCard(content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = BgElevated),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = RoundedCornerShape(Space.Card.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            Modifier.padding(Space.Card.dp),
-            verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
-        ) { content() }
-    }
-}

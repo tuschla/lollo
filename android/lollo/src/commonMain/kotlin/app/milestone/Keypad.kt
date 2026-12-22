@@ -1,18 +1,16 @@
 package app.milestone
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,13 +24,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,9 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.ic_ui_backspace
@@ -94,7 +90,7 @@ fun KeypadValueField(
     Column(Modifier.fillMaxWidth()) {
         FieldLabel(
             label,
-            if (onUnitClick != null) "$unit ⇄" else unit,
+            if (onUnitClick != null) "$unit ⇄" else null,
             onTrailing = onUnitClick,
             trailingDescription = unitClickDescription,
         )
@@ -108,27 +104,16 @@ fun KeypadValueField(
             horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The whole value always shows: Display while it fits one line, stepped
-            // down to the Title size in a narrow well at a large font (a 6-digit
-            // "127.52" in the Edit set dialog at 200 %), then wrapped.
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val measurer = rememberTextMeasurer()
-                // An empty buffer shows the "no value" dash, never a "0" that reads
-                // as an entry (and submits nothing, so it must not show a number).
-                // Regular weight: a bold display dash reads as a minus sign.
-                val shown = text.ifEmpty { EmptyValuePlaceholder }
-                val base = if (text.isEmpty()) Type.Display.copy(fontWeight = FontWeight.Normal) else Type.Display
-                val (style, oneLine) = remember(shown, base, constraints.maxWidth, measurer) {
-                    measurer.fitFigure(AnnotatedString(shown), base, constraints.maxWidth)
-                }
-                Text(
-                    shown,
-                    color = if (text.isEmpty()) OnBgFaint else OnBgBody,
-                    style = style,
-                    maxLines = if (oneLine) 1 else Int.MAX_VALUE,
-                    softWrap = !oneLine,
-                )
-            }
+            // An empty buffer shows the "no value" dash, never a "0" that reads as an
+            // entry (and submits nothing, so it must not show a number). Regular
+            // weight: a bold display dash reads as a minus sign.
+            FigureText(
+                text.ifEmpty { EmptyValuePlaceholder },
+                if (text.isEmpty()) Type.Display.copy(fontWeight = FontWeight.Normal) else Type.Display,
+                Modifier.weight(1f),
+                unit = unit.takeIf { onUnitClick == null && it.isNotEmpty() },
+                color = if (text.isEmpty()) OnBgFaint else OnBgBody,
+            )
             // Steps only from a real displayed value: an empty (or unparseable)
             // buffer disables the keys rather than inventing a value from the range floor.
             val base = text.toDoubleOrNull()
@@ -156,14 +141,13 @@ fun KeypadValueField(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // The one choice-cell look in every calculator and the set
-                    // editor; a disabled step (empty field) stays flat, so it can't
-                    // pass for a live key.
+                    // The round step of the set logger; a disabled one (empty field)
+                    // stays flat, so it can't pass for a live key.
                     Box(
                         modifier = Modifier
                             .heightIn(min = ChipVisualHeight)
                             .widthIn(min = ChipVisualHeight)
-                            .then(if (base != null) Modifier.choiceCell(selected = false) else Modifier)
+                            .then(if (base != null) Modifier.background(BgSunken, AppShapes.Pill) else Modifier)
                             .padding(horizontal = Space.Md.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -205,22 +189,14 @@ fun KeypadValueField(
     }
 }
 
-/** The keypad field's recessed well: a constant hairline, so an unfocused field
- *  still reads as an editable box on any ground; [active] or [invalid] strengthen
- *  the outline. A tap calls [onActivate]; TalkBack hears [description]. */
+/** The keypad field's well, outlined only while [active] or [invalid]. A tap calls
+ *  [onActivate]; TalkBack hears [description]. */
 @Composable
 internal fun Modifier.keypadWell(invalid: Boolean, active: Boolean, description: String, onActivate: () -> Unit): Modifier {
-    val status = LocalStatusColors.current
+    val outline = if (invalid) DangerText else Accent
     return clip(AppShapes.Well)
-        .background(BgSunken)
-        .border(
-            when {
-                invalid -> BorderStroke(1.5.dp, status.danger)
-                active -> BorderStroke(1.5.dp, Accent)
-                else -> BorderStroke(1.dp, ChoiceCellBorder)
-            },
-            AppShapes.Well,
-        )
+        .background(ChoiceCellFill)
+        .then(if (invalid || active) Modifier.border(1.5.dp, outline, AppShapes.Well) else Modifier)
         .clickable(role = Role.Button) { onActivate() }
         .semantics { contentDescription = description }
         .padding(Space.Card.dp)

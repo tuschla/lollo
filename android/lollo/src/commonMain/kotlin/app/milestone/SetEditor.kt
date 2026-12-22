@@ -87,9 +87,9 @@ import app.milestone.resources.log_warmup_logged
 import app.milestone.resources.plan_set_not_counted
 import app.milestone.resources.ui_keypad_range_hint
 import app.milestone.resources.ui_label_value
+import kotlin.math.abs
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
 
 /**
  * The set logger. In today's session it is a loop that fills its sheet: the exercise and
@@ -693,6 +693,7 @@ fun LogSetEditor(
         controlsBeside = true,
         locksSheet = sheetLocked,
         fillsSheet = loop,
+        formSpacing = Space.Md.dp,
         // Before a set is logged today the close button is the way out.
         titleAction = if (loop && loggedToday && primary != LoopPrimary.FinishSession) {
             { TextAction(stringResource(Res.string.log_set_done), { if (dirty) confirmDone = true else finishLoop() }, Modifier.offset(x = TextActionInset)) }

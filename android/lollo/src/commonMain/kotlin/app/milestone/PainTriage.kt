@@ -1,14 +1,15 @@
 package app.milestone
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.log_optional
 import app.milestone.resources.log_pain_char_doms
@@ -80,6 +81,9 @@ fun PainTriageSheet(
 
     EditorScaffold(
         title = stringResource(Res.string.log_report_pain),
+        // True for BOTH core outcomes: a red-flag report becomes a hold, a tolerable
+        // one a modify-and-monitor adjustment.
+        intro = stringResource(Res.string.log_pain_intro),
         dirty = dirty,
         saveEnabled = true,
         onClose = onClose,
@@ -110,14 +114,7 @@ fun PainTriageSheet(
         actionLabel = stringResource(Res.string.log_report_pain),
         danger = true,
     ) {
-        Text(
-            // True for BOTH core outcomes: a red-flag report becomes a hold, a
-            // tolerable one a modify-and-monitor adjustment.
-            stringResource(Res.string.log_pain_intro),
-            color = OnBgMuted,
-            style = Type.Caption,
-        )
-        FormCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
             FieldLabel(
                 stringResource(Res.string.log_pain_where),
                 location?.let { stringResource(it.labelRes) } ?: stringResource(Res.string.log_optional),
@@ -132,28 +129,33 @@ fun PainTriageSheet(
                     })
                 }
             }
+        }
+        PlainCard {
             EnumRow(
                 stringResource(Res.string.log_pain_feel),
                 PainCharacter.entries.toList(),
                 character,
                 display = { characterLabels.getValue(it) },
             ) { character = it }
-            // Unrated until picked; tapping the picked number again clears it.
-            RatingScale(
-                label = stringResource(Res.string.log_pain_severity),
-                values = PainSeverityValues,
-                selected = severity,
-                onSelect = { severity = it },
-                startCaption = stringResource(Res.string.rating_pain_start),
-                endCaption = stringResource(Res.string.rating_pain_end),
-                selectedText = { severityText.getValue(it) },
-                spokenText = { severitySpoken.getValue(it) },
-                testTag = "pain-severity",
-                hint = stringResource(Res.string.log_optional),
-            )
-            LabeledSwitchRow(stringResource(Res.string.log_pain_worse), rising) { rising = it }
-            LabeledSwitchRow(stringResource(Res.string.pain_trend_worsening), worseningAfter24h) { worseningAfter24h = it }
-            ObservedAtRow(time.sec, withTime = true) { time.picked = it }
         }
+        // Unrated until picked; tapping the picked number again clears it.
+        RatingScale(
+            label = stringResource(Res.string.log_pain_severity),
+            values = PainSeverityValues,
+            selected = severity,
+            onSelect = { severity = it },
+            startCaption = stringResource(Res.string.rating_pain_start),
+            endCaption = stringResource(Res.string.rating_pain_end),
+            selectedText = { severityText.getValue(it) },
+            spokenText = { severitySpoken.getValue(it) },
+            testTag = "pain-severity",
+            hint = stringResource(Res.string.log_optional),
+        )
+        PlainCard {
+            LabeledSwitchRow(stringResource(Res.string.log_pain_worse), rising) { rising = it }
+            RowHairline()
+            LabeledSwitchRow(stringResource(Res.string.pain_trend_worsening), worseningAfter24h) { worseningAfter24h = it }
+        }
+        ObservedAtRow(time.sec, withTime = true) { time.picked = it }
     }
 }

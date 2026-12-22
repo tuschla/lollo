@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,7 +71,7 @@ internal fun SessionReminderRows(ctx: PlatformContext) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ActionMinHeight)
-            .clip(RoundedCornerShape(Space.Md.dp))
+            .clip(AppShapes.Cell)
             .clickable(role = Role.Button) { picking = true },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),

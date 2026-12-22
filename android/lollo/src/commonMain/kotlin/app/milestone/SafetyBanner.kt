@@ -7,8 +7,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -346,7 +345,7 @@ private fun SafetyBanner(
     Card(
         colors = CardDefaults.cardColors(containerColor = bg),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = RoundedCornerShape(Space.Card.dp),
+        shape = AppShapes.Card,
         modifier = modifier.fillMaxWidth().then(pulseModifier).testTag("safety-banner"),
     ) {
         val headline: @Composable () -> Unit = {
@@ -574,7 +573,7 @@ private fun BannerSolidAction(label: String, onFill: Color, onClick: () -> Unit,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ActionMinHeight)
-            .clip(ActionShape)
+            .clip(AppShapes.Action)
             .background(OnStatusFill)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp),

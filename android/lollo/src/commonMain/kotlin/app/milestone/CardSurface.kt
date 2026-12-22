@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -32,6 +34,10 @@ internal object CardStyles {
         CardStyle(ground, BorderStroke(width, color))
 }
 
+/** True inside a [CardSurface], where a control needs a ground other than the card's
+ *  own ([ChoiceCellFill]). */
+internal val LocalOnCard = staticCompositionLocalOf { false }
+
 /** A card in [style]; with [onClick] all of it is one button, its ripple clipped to
  *  the card at any height. */
 @Composable
@@ -41,8 +47,9 @@ internal fun CardSurface(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val body = @Composable { CompositionLocalProvider(LocalOnCard provides true, content = content) }
     if (onClick == null) {
-        Surface(modifier, shape = style.shape, color = style.ground, contentColor = OnBgBody, border = style.outline, content = content)
+        Surface(modifier, shape = style.shape, color = style.ground, contentColor = OnBgBody, border = style.outline, content = body)
     } else {
         Surface(
             onClick,
@@ -52,7 +59,7 @@ internal fun CardSurface(
             color = style.ground,
             contentColor = OnBgBody,
             border = style.outline,
-            content = content,
+            content = body,
         )
     }
 }

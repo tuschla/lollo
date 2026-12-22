@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,7 +59,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
@@ -90,14 +86,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Constraints
 import app.milestone.resources.Res
-import app.milestone.resources.history_workout_type
-import app.milestone.resources.history_workout_type_cd
 import app.milestone.resources.ic_ui_check
 import app.milestone.resources.ic_ui_chevron_right
 import app.milestone.resources.ic_ui_search
@@ -107,38 +101,27 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 // Every "pick one" control shares one look. Scale cells and choice chips
-// ([ChoiceChip]): unselected = a tint inside a hairline with OnBgBody text, so
-// the target has visible bounds on ANY ground (sheet, card, screen) in light and
-// dark; selected = solid Accent with OnAccent text, never an outline ring.
-// Segmented controls ([SegmentedEnumRow], [TwoSegmentRow]) are one borderless
-// track ([SegmentTrack]) with the same solid Accent selected segment.
-
-/** [AppShapes.Cell] under its earlier name. */
-internal val ChoiceCellShape = AppShapes.Cell
+// ([ChoiceChip]): unselected = the [ChoiceCellFill] ground with OnBgBody text and no
+// outline; selected = solid Accent with OnAccent text. Segmented controls
+// ([SegmentedEnumRow], [TwoSegmentRow]) are one track ([SegmentTrack]) on the same
+// ground with the same solid Accent selected segment.
 
 /** Visual height of a text choice chip (touch target stays ≥48dp). */
 val ChipVisualHeight = 40.dp
 
-/** Opacity of the OnBgBody wash inside an unselected cell (ThemeContrastTest). */
-internal const val ChoiceCellFillAlpha = 0.04f
+/** Opacity of the OnBgBody wash of a control inside a card (ThemeContrastTest). */
+internal const val ChoiceCellFillAlpha = 0.07f
 
-/** Tint inside an unselected cell (and a disabled action). */
-val ChoiceCellFill: Color @Composable get() = OnBgBody.copy(alpha = ChoiceCellFillAlpha)
+/** The ground of an unselected cell, a segment track and a field: the card's color
+ *  on a screen or a sheet, a wash inside a card ([LocalOnCard]). */
+val ChoiceCellFill: Color
+    @Composable get() = if (LocalOnCard.current) OnBgBody.copy(alpha = ChoiceCellFillAlpha) else BgElevated
 
-/** Hairline that bounds an unselected cell, an idle input field and a disabled action. */
-val ChoiceCellBorder: Color @Composable get() = HairlineStrong
-
-/** Clip + fill (+ hairline when unselected) for one selectable cell. Chain the
- *  caller's `.selectable(...)` and inner padding after it. */
+/** Clip + fill for one selectable cell. Chain the caller's `.selectable(...)` and
+ *  inner padding after it. */
 @Composable
-fun Modifier.choiceCell(selected: Boolean): Modifier {
-    val clipped = clip(AppShapes.Cell)
-    return if (selected) {
-        clipped.background(Accent)
-    } else {
-        clipped.background(ChoiceCellFill).border(1.dp, ChoiceCellBorder, AppShapes.Cell)
-    }
-}
+fun Modifier.choiceCell(selected: Boolean): Modifier =
+    clip(AppShapes.Well).background(if (selected) Accent else ChoiceCellFill)
 
 /** Text/icon tone on a [choiceCell] or [choiceCard]. Not OnBgMuted: on the cell
  *  tint it dips under AA on the light grounds. */
@@ -153,14 +136,12 @@ fun choiceCellSecondaryContent(selected: Boolean): Color = if (selected) OnAccen
 /**
  * The [card] of a selectable option (multi-line, such as a setup goal or a
  * theme swatch): the same selected look as every chip, cell and segment, solid
- * `Accent` with no outline ring; unselected = the `BgElevated` card ground inside a
- * [ChoiceCellBorder] hairline. Chain `.selectable(...)` and inner padding after
+ * `Accent`; unselected = the plain card. Chain `.selectable(...)` and inner padding after
  * it; colour the title with [choiceCellContent] and any second line with
  * [choiceCellSecondaryContent].
  */
 @Composable
-fun Modifier.choiceCard(selected: Boolean): Modifier =
-    card(if (selected) CardStyles.plain(Accent) else CardStyles.outlined(ChoiceCellBorder))
+fun Modifier.choiceCard(selected: Boolean): Modifier = card(CardStyles.plain(if (selected) Accent else BgElevated))
 
 /** Shown in place of an empty numeric value: a faint dash, never a "0" that reads
  *  as an entry. */
@@ -218,8 +199,8 @@ fun <T> OptionList(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(AppShapes.Cell)
-            .background(BgTop)
+            .clip(AppShapes.Well)
+            .background(ChoiceCellFill)
             .selectableGroup(),
     ) {
         options.forEachIndexed { i, value ->
@@ -284,7 +265,7 @@ fun <T : Enum<T>> EnumRow(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = ActionMinHeight)
@@ -293,17 +274,22 @@ fun <T : Enum<T>> EnumRow(
                 .semantics {
                     if (expanded) collapse { expanded = false; true } else expand { expanded = true; true }
                 },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = OnBgBody, style = Type.Body)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(display(current), color = Accent, style = Type.Body)
-                RowChevron(expanded)
-            }
+            BesideOrStacked(
+                lead = { Text(label, color = OnBgBody, style = Type.Body) },
+                trail = {
+                    Row(
+                        modifier = Modifier.padding(start = Space.Md.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(display(current), color = Accent, style = Type.Body, modifier = Modifier.weight(1f, fill = false))
+                        RowChevron(expanded)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { lead, trailWidth, width -> lead.maxIntrinsicWidth(Constraints.Infinity) + trailWidth <= width }
         }
         if (expanded) {
             OptionList(values, current, display, divideBefore) {
@@ -363,7 +349,7 @@ fun <T> SegmentedEnumRow(
 // zone from.
 
 /**
- * The one field / sub-question label: sentence case, `Type.Body` Bold, `OnBgMuted`.
+ * The one field / sub-question label: sentence case, `Type.BodyBold`, `OnBgBody`.
  * A [trailing] hint sits on the label's first baseline while the whole label fits
  * beside it on one line; a label that fits its own line but not beside the hint
  * keeps that line and the hint goes below (no "Effort: reps / left" break at a
@@ -384,7 +370,7 @@ fun FieldLabel(
     val labelText: @Composable () -> Unit = {
         Text(
             label,
-            color = OnBgMuted,
+            color = OnBgBody,
             style = Type.BodyBold,
             modifier = if (heading) Modifier.semantics { heading() } else Modifier,
         )
@@ -451,6 +437,33 @@ fun FieldLabel(
             layout(width, l.height + h.height) {
                 l.placeRelative(0, 0)
                 h.placeRelative(width - h.width, l.height)
+            }
+        }
+    }
+}
+
+/** A card of full-width rows, a hairline between each two of [content]'s children.
+ *  The rows draw their own padding, so their ripples reach the card's edge. */
+@Composable
+internal fun RowsCard(content: @Composable () -> Unit) {
+    CardSurface(CardStyles.plain(), Modifier.fillMaxWidth()) {
+        val line = Hairline
+        // The top edge of every row but the first, in px.
+        var tops by remember { mutableStateOf(emptyList<Int>()) }
+        Layout(
+            content,
+            Modifier.fillMaxWidth().drawWithContent {
+                drawContent()
+                val inset = Space.Screen.dp.toPx()
+                for (y in tops) drawLine(line, Offset(inset, y.toFloat()), Offset(size.width - inset, y.toFloat()), 1.dp.toPx())
+            },
+        ) { rows, constraints ->
+            val loose = constraints.copy(minHeight = 0)
+            val placed = rows.map { it.measure(loose) }
+            val ys = placed.runningFold(0) { y, row -> y + row.height }
+            tops = ys.drop(1).dropLast(1)
+            layout(constraints.maxWidth, ys.last()) {
+                placed.forEachIndexed { i, row -> row.placeRelative(0, ys[i]) }
             }
         }
     }
@@ -804,15 +817,11 @@ internal fun BesideOrStacked(
 //   Finish, Move session ›, Delete). Bold Accent label (DangerText when it destroys
 //   something), a trailing chevron only when it opens something, no fill.
 // Both buttons are pills ([AppShapes.Action]) ≥48dp high; a disabled button keeps its
-// pill ([ChoiceCellFill] inside a [ChoiceCellBorder] hairline, never the plain
-// ground, which vanishes on a light sheet) with an OnBgMuted label: an inactive
-// control is exempt from WCAG 1.4.3.
+// pill (a wash of the ink, never a card's ground, which reads as a live control) with an
+// OnBgMuted label: an inactive control is exempt from WCAG 1.4.3.
 // Every tier keeps a ≥48dp touch target. Outlined buttons are NOT part of the
 // system: an outline reads as an input field or a selected chip, and a danger
 // outline weighs as much as the primary beside it.
-
-/** [AppShapes.Action] under its earlier name. */
-internal val ActionShape = AppShapes.Action
 
 /** Side padding of a button's label: clear of the pill's round ends. */
 private val ActionLabelInset = 20.dp
@@ -869,13 +878,7 @@ private fun ActionButton(
         modifier = modifier
             .heightIn(min = minHeight)
             .clip(AppShapes.Action)
-            .then(
-                if (enabled) {
-                    Modifier.background(fill)
-                } else {
-                    Modifier.background(ChoiceCellFill).border(1.dp, ChoiceCellBorder, AppShapes.Action)
-                },
-            )
+            .background(if (enabled) fill else OnBgBody.copy(alpha = ChoiceCellFillAlpha))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { if (description != null) contentDescription = description }
             .padding(horizontal = ActionLabelInset, vertical = Space.Sm.dp),
@@ -969,28 +972,23 @@ fun SectionTitle(text: String, trailing: String? = null) {
     ) { lead, trailWidth, width -> lead.maxIntrinsicWidth(Constraints.Infinity) + gap + trailWidth <= width }
 }
 
-/** [SectionTitle] under its earlier name. */
-@Composable
-fun SectionOverline(text: String) = SectionTitle(text)
-
 /** A sheet, dialog or card title. */
 @Composable
-fun SheetTitle(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? = null) {
-    Text(text, color = OnBgBody, style = Type.Title, modifier = modifier.semantics { heading() }, textAlign = textAlign)
+fun SheetTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, color = OnBgBody, style = Type.Title, modifier = modifier.semantics { heading() })
 }
 
-/** A rounded icon ground holding a tinted symbol: the leading tile of a chooser
- *  or activity row. */
+/** The one [title] of a full screen (an editor, a setup step) in [Type.Headline],
+ *  stepped down where its longest word does not fit the line, and an optional line
+ *  under it ([intro]). */
 @Composable
-fun IconTile(painter: Painter, tint: Color, ground: Color, size: Dp = 36.dp) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(AppShapes.Cell)
-            .background(ground),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painter, contentDescription = null, tint = tint, modifier = Modifier.size(IconSize.Tile))
+internal fun ScreenHead(title: String, intro: String? = null) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val style = headlineStyle(title, constraints.maxWidth)
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+            Text(title, color = OnBgBody, style = style, modifier = Modifier.semantics { heading() })
+            if (intro != null) Text(intro, color = OnBgMuted, style = Type.Body)
+        }
     }
 }
 
@@ -1010,10 +1008,10 @@ fun TwoSegmentRow(left: String, right: String, selectedIndex: Int, compact: Bool
 
 /**
  * The ONE segmented-control look, shared by [TwoSegmentRow] and [SegmentedEnumRow]:
- * a borderless track in the [ChoiceCellFill] wash (so it reads on any ground;
- * each segment keeps a ≥48dp touch target). Selected = a solid `Accent` segment
- * with bold `OnAccent` text and no outline ring; unselected = plain `OnBgBody`
- * text on the track (`OnBgMuted` on the wash dips under AA on the light grounds).
+ * a track on the [ChoiceCellFill] ground (each segment keeps a ≥48dp touch
+ * target). Selected = a solid `Accent` segment with bold `OnAccent` text;
+ * unselected = plain `OnBgBody` text on the track (`OnBgMuted` on the wash dips
+ * under AA on the light grounds).
  * No check glyph: the fill is the selection. [compact]: the track wraps its
  * content and draws shorter inside the same touch row.
  */
@@ -1055,7 +1053,7 @@ private fun SegmentTrack(
                     modifier = Modifier
                         .then(if (compact) Modifier.widthIn(min = 44.dp) else Modifier.fillMaxWidth())
                         .heightIn(min = if (compact) 28.dp else 36.dp)
-                        .clip(AppShapes.Chip)
+                        .clip(AppShapes.Segment)
                         .then(if (selected) Modifier.background(Accent) else Modifier)
                         .padding(horizontal = if (compact) Space.Md.dp else SegmentLabelInset),
                     contentAlignment = Alignment.Center,
@@ -1081,9 +1079,6 @@ internal val SegmentTouchInset = 4.dp
 /** Track inner padding and the gap between segments. */
 internal val SegmentTrackPadding = Space.Xs.dp
 
-/** [AppShapes.Chip] under its earlier name. */
-internal val SegmentShape = AppShapes.Chip
-
 /** The segmented track's ground: a [fill] round rect inset [inset] top and bottom
  *  inside the touch row, shared by [SegmentTrack] and [RatingScale]. */
 internal fun Modifier.segmentTrackGround(fill: Color, inset: Dp): Modifier = drawBehind {
@@ -1092,7 +1087,7 @@ internal fun Modifier.segmentTrackGround(fill: Color, inset: Dp): Modifier = dra
         fill,
         topLeft = Offset(0f, px),
         size = Size(size.width, size.height - px * 2f),
-        cornerRadius = CornerRadius(Radius.Cell.toPx()),
+        cornerRadius = CornerRadius(Radius.Well.toPx()),
     )
 }
 
@@ -1104,12 +1099,6 @@ private val SegmentLabelInset = Space.Sm.dp
 private fun segmentLabelRoom(trackWidth: Dp, count: Int): Dp =
     (trackWidth - SegmentTrackPadding * 2 - SegmentTrackPadding * (count - 1)) / count -
         SegmentLabelInset * 2 - 1.dp
-
-/** Small date badge for history cards. */
-@Composable
-fun DateBadge(text: String) {
-    if (text.isNotEmpty()) Tag(text, TagTone.Quiet)
-}
 
 /**
  * A one-line search field with a faint [hint] placeholder. The field names itself
@@ -1136,8 +1125,8 @@ internal fun SearchWell(
             .fillMaxWidth()
             .heightIn(min = ActionMinHeight)
             .clip(AppShapes.Well)
-            .background(BgSunken)
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) Accent else ChoiceCellBorder, AppShapes.Well)
+            .background(BgElevated)
+            .then(if (focused) Modifier.border(1.5.dp, Accent, AppShapes.Well) else Modifier)
             .padding(horizontal = Space.Card.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),

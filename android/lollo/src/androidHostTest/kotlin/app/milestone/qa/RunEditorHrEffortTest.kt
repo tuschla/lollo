@@ -114,9 +114,9 @@ class RunEditorHrEffortTest {
         rule.waitForIdle()
         // One average-HR field, in % of max: no bpm unit and no unit swap offered.
         rule.onNode(hasContentDescription(str(R.string.track_log_hr_avg))).performScrollTo()
-        assertEquals(1, rule.onAllNodesWithText(str(R.string.log_hr_pct_max)).fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodesWithText(str(R.string.log_hr_pct_max), substring = true).fetchSemanticsNodes().size)
         assertEquals(0, rule.onAllNodes(hasContentDescription(str(R.string.log_hr_use_bpm))).fetchSemanticsNodes().size)
-        assertEquals(0, rule.onAllNodesWithText(str(R.string.track_log_hr_bpm)).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText(str(R.string.track_log_hr_bpm), substring = true).fetchSemanticsNodes().size)
         assertEquals(null, sent)
     }
 

@@ -532,7 +532,7 @@ class RestoreRoundtripTest {
     }
 
     private fun assertHeadline(text: String) {
-        val m = hasTestTag("calc-headline") and hasText(text)
+        val m = hasAnyAncestor(hasTestTag("calc-headline")) and hasText(text)
         rule.waitUntil(10_000) { rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 

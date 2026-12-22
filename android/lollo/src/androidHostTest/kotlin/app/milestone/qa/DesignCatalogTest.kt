@@ -39,7 +39,7 @@ import org.robolectric.annotation.Config
  * theme in light and dark, then the drawings at 200% font and right to left.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h2600dp-xhdpi")
+@Config(qualifiers = "w411dp-h2900dp-xhdpi")
 class DesignCatalogTest(private val look: Look) {
 
     data class Look(val theme: AppTheme, val mode: DarkMode, val font: Float = 1f, val rtl: Boolean = false) {
@@ -78,7 +78,7 @@ class DesignCatalogTest(private val look: Look) {
             LolloTheme(look.theme, look.mode, dynamicColor = false) {
                 CompositionLocalProvider(LocalLayoutDirection provides if (look.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     Column(
-                        Modifier.fillMaxWidth().height(2600.dp).background(BgTop).padding(Space.Screen.dp),
+                        Modifier.fillMaxWidth().height(2900.dp).background(BgTop).padding(Space.Screen.dp),
                         verticalArrangement = Arrangement.spacedBy(Space.Screen.dp),
                     ) { content() }
                 }
@@ -124,7 +124,7 @@ private fun ColorSamples() {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.Md.dp), verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
         for ((name, color) in listOf<Pair<String, Color>>(
             "accent" to Accent, "lift" to Lift, "accentFaint" to AccentFaint, "accentTint" to AccentTint,
-            "nodeline" to NodeLine, "line" to TraceLine, "card" to BgElevated, "sunken" to BgSunken,
+            "nodeline" to NodeLine, "line" to LocalPalette.current.line, "card" to BgElevated, "sunken" to BgSunken,
         )) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(80.dp, 40.dp).background(color, AppShapes.Cell))
@@ -148,6 +148,7 @@ private fun CardSamples() {
         Text("StatusCard, adjusted", color = OnBgBody, style = Type.Body)
     }
     StatusCard(StatusTone.Danger, "Pain", safety = true) { Text("StatusCard, danger", color = OnBgBody, style = Type.Body) }
+    RowsCard { for (row in listOf("RowsCard, one row", "Another row")) Text(row, Modifier.padding(Space.Card.dp), color = OnBgBody, style = Type.Body) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.Md.dp)) { TagTone.entries.forEach { Tag(it.name, it) } }
 }
 
@@ -155,6 +156,8 @@ private fun CardSamples() {
 @Composable
 private fun ControlSamples() {
     SectionTitle("Controls")
+    ScreenHead("ScreenHead", "One line under the title.")
+    SetupTrace(3, 8, 3 / 8f, Modifier.fillMaxWidth())
     PrimaryButton("Log set 1 of 4", {}, Modifier.fillMaxWidth(), minHeight = LargeControlHeight)
     Row(horizontalArrangement = Arrangement.spacedBy(Space.Md.dp), verticalAlignment = Alignment.CenterVertically) {
         SecondaryButton("Review sets", {})

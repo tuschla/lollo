@@ -132,7 +132,7 @@ class ThemeContrastTest {
 
     @Test
     fun warnText_clearsAaOnEveryGround() {
-        // WarnText is the warn ochre used AS text (the outlined CONTESTED marker
+        // WarnText is the warn ochre used AS text (the outlined Contested marker
         // inside the "?" panel), which can sit on any of the three grounds.
         for ((variant, p) in variants()) {
             assertAa(variant, "warnText on bgTop", p.warnText, p.bgTop)

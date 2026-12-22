@@ -231,7 +231,7 @@ fun LogRunEditor(
                 }
             }
         }
-        FormCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
             Box(Modifier.bringIntoViewRequester(fieldRequesters.getValue(RunField.Distance))) {
                 KeypadValueField(
                     stringResource(Res.string.log_field_distance), unit.distanceLabel, distText,
@@ -249,7 +249,9 @@ fun LogRunEditor(
             // impossible h:mm:ss, or numbers that are still zero.
             Box(Modifier.bringIntoViewRequester(fieldRequesters.getValue(RunField.Duration))) {
                 KeypadValueField(
-                    stringResource(Res.string.log_field_duration), stringResource(Res.string.log_unit_hms),
+                    stringResource(Res.string.log_field_duration),
+                    // The shape to type, until the first digit shows it.
+                    if (durDigits.isEmpty()) stringResource(Res.string.log_unit_hms) else "",
                     hmsDisplay(durDigits),
                     active = keypadOpen && active == RunField.Duration,
                     invalid = false,
@@ -295,18 +297,18 @@ fun LogRunEditor(
                 )
             }
             keypadUnder(RunField.HeartRate)
-            // Whole-session effort (CR-10): optional; tap the picked number again to
-            // clear it. Feeds the session-effort load series.
-            EffortScale(sessionRpe, { sessionRpe = it; dirty = true })
-            // Optional user-declared run type. USER DATA only; no coaching
-            // reads it. Tapping the active chip clears it back to untagged; the
-            // editor never fabricates a label the user didn't pick.
-            RunTypeChips(workoutType, { picked ->
-                workoutType = if (picked == workoutType) null else picked
-                dirty = true
-            })
-            ObservedAtRow(time.sec, withTime = true) { time.picked = it; dirty = true }
         }
+        // Whole-session effort (CR-10): optional; tap the picked number again to
+        // clear it. Feeds the session-effort load series.
+        EffortScale(sessionRpe, { sessionRpe = it; dirty = true })
+        // Optional user-declared run type. USER DATA only; no coaching
+        // reads it. Tapping the active chip clears it back to untagged; the
+        // editor never fabricates a label the user didn't pick.
+        RunTypeChips(workoutType, { picked ->
+            workoutType = if (picked == workoutType) null else picked
+            dirty = true
+        })
+        ObservedAtRow(time.sec, withTime = true) { time.picked = it; dirty = true }
     }
 }
 

@@ -45,8 +45,8 @@ import app.milestone.resources.activity_log_action
 import app.milestone.resources.activity_logged_this_week
 import app.milestone.resources.activity_minutes_hint
 import app.milestone.resources.activity_minutes_invalid
-import app.milestone.resources.activity_remove_cd
 import app.milestone.resources.activity_overline
+import app.milestone.resources.activity_remove_cd
 import app.milestone.resources.activity_removed
 import app.milestone.resources.activity_saved
 import app.milestone.resources.activity_strength_days
@@ -224,12 +224,12 @@ fun LogActivityEditor(
             }
         },
     ) {
-        FormCard {
-            ActivityKindField(kind) { picked ->
-                kind = picked
-                if (!strengtheningSet) strengthening = picked == ActivityKind.Strength
-                dirty = true
-            }
+        ActivityKindField(kind) { picked ->
+            kind = picked
+            if (!strengtheningSet) strengthening = picked == ActivityKind.Strength
+            dirty = true
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
             KeypadValueField(
                 stringResource(Res.string.activity_field_minutes), stringResource(Res.string.log_unit_min), minutesText,
                 active = keypadOpen,
@@ -248,17 +248,20 @@ fun LogActivityEditor(
             KeypadPanel(keypadOpen, onFold = { keypadOpen = false }) {
                 NumericKeypad(minutesText, fresh, { minutesText = it; fresh = false; dirty = true }, allowDecimal = false)
             }
-            ActivityEffortField(vigorous) { vigorous = it; dirty = true }
-            Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-                LabeledSwitchRow(stringResource(Res.string.activity_strengthening), strengthening) {
-                    strengthening = it
-                    strengtheningSet = true
-                    dirty = true
-                }
-                Text(stringResource(Res.string.activity_strengthening_hint), color = OnBgMuted, style = Type.Caption)
-            }
-            ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
         }
+        ActivityEffortField(vigorous) { vigorous = it; dirty = true }
+        PlainCard {
+            LabeledSwitchRow(
+                stringResource(Res.string.activity_strengthening),
+                strengthening,
+                subtitle = stringResource(Res.string.activity_strengthening_hint),
+            ) {
+                strengthening = it
+                strengtheningSet = true
+                dirty = true
+            }
+        }
+        ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
     }
 }
 

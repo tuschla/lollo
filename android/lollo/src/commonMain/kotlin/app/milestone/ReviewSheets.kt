@@ -3,7 +3,6 @@ package app.milestone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,6 +102,7 @@ fun SessionReviewSheet(
 
     EditorScaffold(
         title = stringResource(Res.string.log_review_title),
+        intro = stringResource(Res.string.log_review_intro),
         dirty = dirty,
         // Nothing answered → nothing to save (no fabricated "fine" review).
         saveEnabled = answered,
@@ -121,16 +121,11 @@ fun SessionReviewSheet(
             )
         },
     ) {
-        FormCard {
-            Text(
-                stringResource(Res.string.log_review_intro),
-                color = OnBgMuted,
-                style = Type.Caption,
-            )
+        PlainCard {
             LabeledSwitchRow(stringResource(Res.string.log_switch_off_day), badDay) { badDay = it }
         }
-        if (showRun) FormCard {
-            Text(stringResource(Res.string.log_review_run_header), color = OnBgBody, style = Type.Body)
+        if (showRun) PlainCard {
+            Text(stringResource(Res.string.log_review_run_header), color = OnBgMuted, style = Type.Caption)
             LabeledSwitchRow(stringResource(Res.string.log_switch_decoupling_recorded), hasDecoupling) { hasDecoupling = it }
             if (hasDecoupling) {
                 HalfPercentField(Res.string.log_field_decoupling_drift, driftPct) { driftPct = it }
@@ -138,6 +133,7 @@ fun SessionReviewSheet(
                 // switch records whether the run was one.
                 LabeledSwitchRow(stringResource(Res.string.log_switch_cool_steady), coolSteady) { coolSteady = it }
             }
+            RowHairline()
             LabeledSwitchRow(stringResource(Res.string.log_switch_easy_intensity), hasEasyIntensity) { hasEasyIntensity = it }
             if (hasEasyIntensity) {
                 FieldLabel(stringResource(Res.string.log_field_time_above_z2), stringResource(Res.string.log_value_pct, "$easyPctAboveZ1"))
@@ -145,6 +141,7 @@ fun SessionReviewSheet(
                     easyPctAboveZ1 = it
                 }
             }
+            RowHairline()
             LabeledSwitchRow(stringResource(Res.string.log_switch_positive_split), hasPositiveSplit) { hasPositiveSplit = it }
             if (hasPositiveSplit) {
                 // Second half slower than the first, as a percent; the core flags
@@ -312,24 +309,22 @@ fun WeeklyCheckinSheet(
             }
         },
     ) {
-        FormCard {
-            // Week-level fatigue rollup: ≥2 of any one trigger prompts an easier week.
-            WeekSessionCountScale(
-                label = stringResource(Res.string.log_weekly_failed_sessions),
-                selected = failedKeySessions,
-                onSelect = { failedKeySessions = it },
-                testTag = "weekly-failed",
-                // A full Space.Lg step before the next question, as in the morning check-in.
-                modifier = Modifier.padding(bottom = (Space.Lg - Space.Md).dp),
-            )
-            // rpe_load_gap_sessions: the target effort was reached at a load ≥7% below
-            // plan (a fatigue sign), said in plain words.
-            WeekSessionCountScale(
-                label = stringResource(Res.string.log_weekly_rpe_gap),
-                selected = rpeLoadGapSessions,
-                onSelect = { rpeLoadGapSessions = it },
-                testTag = "weekly-rpe-gap",
-            )
+        // Week-level fatigue rollup: ≥2 of any one trigger prompts an easier week.
+        WeekSessionCountScale(
+            label = stringResource(Res.string.log_weekly_failed_sessions),
+            selected = failedKeySessions,
+            onSelect = { failedKeySessions = it },
+            testTag = "weekly-failed",
+        )
+        // rpe_load_gap_sessions: the target effort was reached at a load ≥7% below
+        // plan (a fatigue sign), said in plain words.
+        WeekSessionCountScale(
+            label = stringResource(Res.string.log_weekly_rpe_gap),
+            selected = rpeLoadGapSessions,
+            onSelect = { rpeLoadGapSessions = it },
+            testTag = "weekly-rpe-gap",
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
             // Bar-speed drop is lab data (a velocity device): folded behind "More
             // details" and sent only once typed, never a fabricated 0.00.
             ExpandRow(stringResource(Res.string.log_weekly_more_details), moreDetails) { moreDetails = !moreDetails }
@@ -358,7 +353,7 @@ fun WeeklyCheckinSheet(
             }
         }
 
-        FormCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
             FieldLabel(stringResource(Res.string.log_weekly_signs_q))
             val (minWeeks, nforWeeks) = overtrainingWeekEdgeLabels()
             Text(
@@ -368,10 +363,15 @@ fun WeeklyCheckinSheet(
                 color = OnBgMuted,
                 style = Type.Caption,
             )
-            LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_performance), worsePerformance) { worsePerformance = it }
-            LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_mood), lowMood) { lowMood = it }
-            LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_rhr), higherRestingHr) { higherRestingHr = it }
-            LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_sleep), worseSleep) { worseSleep = it }
+            PlainCard {
+                LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_performance), worsePerformance) { worsePerformance = it }
+                RowHairline()
+                LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_mood), lowMood) { lowMood = it }
+                RowHairline()
+                LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_rhr), higherRestingHr) { higherRestingHr = it }
+                RowHairline()
+                LabeledSwitchRow(stringResource(Res.string.log_weekly_sign_sleep), worseSleep) { worseSleep = it }
+            }
             if (signs.anyTicked) {
                 val weekLabels = listOf(
                     pluralStringResource(Res.plurals.log_weekly_signs_lt1, OvertrainingWeeksMinQuantity, minWeeks),
@@ -385,31 +385,35 @@ fun WeeklyCheckinSheet(
             }
         }
 
-        SectionOverline(stringResource(Res.string.log_weekly_clinical_header))
-        FormCard {
-            ClinicalQuestion(
-                question = stringResource(Res.string.log_clinical_compulsive_q),
-                context = stringResource(Res.string.log_clinical_compulsive_ctx),
-                checked = compulsive,
-            ) { compulsive = it }
-            ClinicalQuestion(
-                question = stringResource(Res.string.log_clinical_bone_q),
-                context = stringResource(Res.string.log_clinical_bone_ctx),
-                checked = bonePain,
-            ) { bonePain = it }
-            // AUTOREG-10 / REDS-SCREEN-001: the low-energy screen in the wording
-            // that fits the athlete.
-            ClinicalQuestion(
-                question = stringResource(
-                    when (female) {
-                        true -> Res.string.log_clinical_reds_q_female
-                        false -> Res.string.log_clinical_reds_q_male
-                        null -> Res.string.log_clinical_reds_q_any
-                    },
-                ),
-                context = stringResource(Res.string.log_clinical_reds_ctx),
-                checked = reds,
-            ) { reds = it }
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+            SectionTitle(stringResource(Res.string.log_weekly_clinical_header))
+            PlainCard(spacing = Space.Card.dp) {
+                ClinicalQuestion(
+                    question = stringResource(Res.string.log_clinical_compulsive_q),
+                    context = stringResource(Res.string.log_clinical_compulsive_ctx),
+                    checked = compulsive,
+                ) { compulsive = it }
+                RowHairline()
+                ClinicalQuestion(
+                    question = stringResource(Res.string.log_clinical_bone_q),
+                    context = stringResource(Res.string.log_clinical_bone_ctx),
+                    checked = bonePain,
+                ) { bonePain = it }
+                RowHairline()
+                // AUTOREG-10 / REDS-SCREEN-001: the low-energy screen in the wording
+                // that fits the athlete.
+                ClinicalQuestion(
+                    question = stringResource(
+                        when (female) {
+                            true -> Res.string.log_clinical_reds_q_female
+                            false -> Res.string.log_clinical_reds_q_male
+                            null -> Res.string.log_clinical_reds_q_any
+                        },
+                    ),
+                    context = stringResource(Res.string.log_clinical_reds_ctx),
+                    checked = reds,
+                ) { reds = it }
+            }
         }
         ObservedAtRow(time.sec, withTime = false) { time.picked = it }
         if (checkinPresent) {
@@ -436,7 +440,6 @@ private fun WeekSessionCountScale(
     selected: Int?,
     onSelect: (Int?) -> Unit,
     testTag: String,
-    modifier: Modifier = Modifier,
 ) {
     val shown = WeekSessionCounts.associateWith { pluralStringResource(Res.plurals.rating_sessions, it, it) }
     RatingScale(
@@ -447,7 +450,6 @@ private fun WeekSessionCountScale(
         startCaption = shown.getValue(WeekSessionCounts.first()),
         endCaption = shown.getValue(WeekSessionCounts.last()),
         selectedText = { shown.getValue(it) },
-        modifier = modifier,
         clearable = false,
         testTag = testTag,
     )
@@ -472,7 +474,7 @@ private fun ClinicalQuestion(
     onCheck: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-        Text(question, color = OnBgBody, style = Type.Body)
+        Text(question, color = OnBgBody, style = Type.BodyBold)
         Text(context, color = OnBgMuted, style = Type.Caption)
         val no = stringResource(Res.string.log_no)
         val yes = stringResource(Res.string.log_yes)

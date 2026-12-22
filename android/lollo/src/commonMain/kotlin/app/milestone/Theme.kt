@@ -54,9 +54,6 @@ val AccentFaint: Color @Composable get() = LocalPalette.current.accentFaint()
 /** Lifting, wherever it stands beside running, which is [Accent]. */
 val Lift: Color @Composable get() = LocalPalette.current.lift
 
-/** The unfilled part of a drawn line: what is still ahead. */
-val TraceLine: Color @Composable get() = LocalPalette.current.line
-
 /** The outline of a mark that is not filled yet: a set to do, a planned session. */
 val NodeLine: Color @Composable get() = LocalPalette.current.nodeline
 
@@ -301,9 +298,6 @@ val ContentMaxWidth = 640.dp
 
 /** Widest one pane of a two-pane layout grows; the pair centres beyond it. */
 val PaneMaxWidth = 560.dp
-
-/** [AppShapes.Pill] under its earlier name. */
-internal val PillShape = AppShapes.Pill
 
 /** A card outline that says something: a [StatusCard]'s tone, a selected [PlainCard]. */
 val StatusRingWidth = 1.5.dp
