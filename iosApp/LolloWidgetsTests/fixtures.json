@@ -1438,6 +1438,8 @@
       "pauseLabel": "Pause",
       "resumeLabel": "Resume",
       "stopLabel": "Stop",
+      "staleTitle": "Tracking may have stopped",
+      "staleText": "Open lollo to check your run.",
       "accentLight": "#FF1A1A1A",
       "accentDark": "#FFF0F0EE"
     },
@@ -1459,6 +1461,8 @@
       "pauseLabel": "Pause",
       "resumeLabel": "Resume",
       "stopLabel": "Stop",
+      "staleTitle": "Tracking may have stopped",
+      "staleText": "Open lollo to check your run.",
       "accentLight": "#FF1A1A1A",
       "accentDark": "#FFF0F0EE"
     },
@@ -1480,6 +1484,8 @@
       "pauseLabel": "Pause",
       "resumeLabel": "Resume",
       "stopLabel": "Stop",
+      "staleTitle": "Tracking may have stopped",
+      "staleText": "Open lollo to check your run.",
       "accentLight": "#FF1A1A1A",
       "accentDark": "#FFF0F0EE"
     }

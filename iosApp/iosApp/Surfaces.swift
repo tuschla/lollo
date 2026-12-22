@@ -1,6 +1,7 @@
 import ActivityKit
 import Foundation
 import Lollo
+import UIKit
 import WidgetKit
 
 /// The app's side of its surfaces outside the window (`SurfaceHost` in the Kotlin
@@ -15,6 +16,9 @@ final class Surfaces: NSObject, SurfaceHost {
     func install() {
         if #available(iOS 16.2, *) {
             LiveActivities.shared.endLeftovers()
+            NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+                LiveActivities.shared.endRunBeforeExit()
+            }
         }
         LolloSurfaces.shared.install(host: self)
     }
@@ -87,9 +91,19 @@ final class LiveActivities {
 
     private typealias LolloActivity = Activity<LolloActivityAttributes>
 
+    /// How long a run frame holds without an update. The activity outlives the
+    /// app's process and its timer text counts on by itself, so past this it says
+    /// that tracking may have stopped.
+    private static let runStaleAfter: TimeInterval = 180
+
+    /// How often an unchanged frame is sent again with a later stale date: a paused
+    /// run or a runner standing still changes nothing for minutes.
+    private static let runRefreshInterval: TimeInterval = 60
+
     private var run: LolloActivity?
     private var lastRun: RunLive?
     private var lastAnchor: Date?
+    private var runRefresh: Timer?
     private var rest: LolloActivity?
     private var restEnd: Date?
     private var restEndWork: DispatchWorkItem?
@@ -116,15 +130,52 @@ final class LiveActivities {
         }
         lastRun = frame
         lastAnchor = anchor
-        let content = ActivityContent(state: LolloActivityAttributes.ContentState(run: frame, runAnchor: anchor, rest: nil), staleDate: nil)
+        let content = runContent(frame, anchor: anchor)
         if let run {
             Task { await run.update(content) }
         } else {
             run = request(content)
         }
+        if runRefresh == nil {
+            // The app's main run loop runs for as long as the run's location stream
+            // keeps the app alive, and stops with it.
+            runRefresh = Timer.scheduledTimer(withTimeInterval: Self.runRefreshInterval, repeats: true) { [weak self] _ in
+                self?.refreshRun()
+            }
+        }
+    }
+
+    private func refreshRun() {
+        guard let run, let lastRun, let lastAnchor else { return }
+        let content = runContent(lastRun, anchor: lastAnchor)
+        Task { await run.update(content) }
+    }
+
+    private func runContent(_ frame: RunLive, anchor: Date) -> ActivityContent<LolloActivityAttributes.ContentState> {
+        ActivityContent(
+            state: LolloActivityAttributes.ContentState(run: frame, runAnchor: anchor, rest: nil),
+            staleDate: Date().addingTimeInterval(Self.runStaleAfter)
+        )
+    }
+
+    /// The process is about to exit while a run records: end its activity, waiting
+    /// for the system to take the end, since no task runs after this returns. The
+    /// rest's stays, its countdown needs no app. A kill that sends no notification
+    /// leaves the run's activity to its stale date.
+    func endRunBeforeExit() {
+        guard let activity = run else { return }
+        run = nil
+        let ended = DispatchSemaphore(value: 0)
+        Task.detached {
+            await activity.end(nil, dismissalPolicy: .immediate)
+            ended.signal()
+        }
+        _ = ended.wait(timeout: .now() + 1)
     }
 
     func endRun() {
+        runRefresh?.invalidate()
+        runRefresh = nil
         lastRun = nil
         lastAnchor = nil
         guard let activity = run else { return }

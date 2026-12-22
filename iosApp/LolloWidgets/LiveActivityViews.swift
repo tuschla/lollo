@@ -10,10 +10,13 @@ import WidgetKit
 
 /// The run on the lock screen: the title and chip, the moving time (counting on
 /// its own while recording), distance and current pace, or Android's fixed line,
-/// a guided run's step, and Pause/Resume and Stop.
+/// a guided run's step, and Pause/Resume and Stop. Once [stale] (the app stopped
+/// updating it) only that tracking may have stopped: the figures and the timer
+/// would claim a recording nothing vouches for. A tap opens the tracker.
 struct RunLockScreen: View {
     let run: RunLive
     let anchor: Date?
+    let stale: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -21,29 +24,33 @@ struct RunLockScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 SurfaceIcon.mark.image.resizable().scaledToFit().frame(width: 18, height: 18).foregroundColor(accent)
-                Text(run.title).font(.headline).lineLimit(1)
+                Text(stale ? run.staleTitle : run.title).font(.headline).lineLimit(stale ? 2 : 1)
                 Spacer(minLength: 0)
-                if !run.recording {
+                if !run.recording && !stale {
                     Text(run.chip).font(.subheadline.weight(.semibold)).foregroundColor(accent).lineLimit(1)
                 }
             }
-            if let step = run.step {
-                Text(step).font(.subheadline).lineLimit(2)
-            }
-            if let text = run.text {
-                Text(text).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+            if stale {
+                Text(run.staleText).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
             } else {
-                HStack(alignment: .top, spacing: 20) {
-                    RunStat(label: run.movingLabel) { RunTime(run: run, anchor: anchor) }
-                    if let distance = run.distance {
-                        RunStat(label: run.distanceLabel) { Text(distance) }
-                    }
-                    if let pace = run.pace {
-                        RunStat(label: run.paceLabel) { Text(pace) }
+                if let step = run.step {
+                    Text(step).font(.subheadline).lineLimit(2)
+                }
+                if let text = run.text {
+                    Text(text).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+                } else {
+                    HStack(alignment: .top, spacing: 20) {
+                        RunStat(label: run.movingLabel) { RunTime(run: run, anchor: anchor) }
+                        if let distance = run.distance {
+                            RunStat(label: run.distanceLabel) { Text(distance) }
+                        }
+                        if let pace = run.pace {
+                            RunStat(label: run.paceLabel) { Text(pace) }
+                        }
                     }
                 }
+                RunButtons(run: run, accent: accent)
             }
-            RunButtons(run: run, accent: accent)
         }
         .padding(16)
     }
@@ -154,14 +161,17 @@ struct RestCountdown: View {
 }
 
 /// The Dynamic Island's compact and minimal parts: the route mark and Android's
-/// chip (the moving time, a state word, the rest countdown).
+/// chip (the moving time, a state word, the rest countdown); a warning sign for a
+/// stale run.
 struct ActivityChip: View {
     let state: LolloActivityState
     let minimal: Bool
 
     var body: some View {
         if let run = state.run {
-            if run.recording {
+            if state.stale {
+                Image(systemName: "exclamationmark.triangle.fill").accessibilityLabel(run.staleTitle)
+            } else if run.recording {
                 RunTime(run: run, anchor: state.runAnchor)
                     .frame(maxWidth: minimal ? 40 : 56)
             } else if minimal {
@@ -193,7 +203,7 @@ struct ActivityLockScreen: View {
 
     var body: some View {
         if let run = state.run {
-            RunLockScreen(run: run, anchor: state.runAnchor)
+            RunLockScreen(run: run, anchor: state.runAnchor, stale: state.stale)
         } else if let rest = state.rest {
             RestLockScreen(rest: rest, stale: state.stale)
         }
@@ -206,10 +216,10 @@ struct ActivityExpanded {
 
     @ViewBuilder
     var leading: some View {
-        if let run = state.run {
+        if let run = state.run, !state.stale {
             RunStat(label: run.movingLabel) { RunTime(run: run, anchor: state.runAnchor) }
                 .padding(.leading, 4)
-        } else if state.rest != nil {
+        } else {
             SurfaceIcon.mark.image.resizable().scaledToFit().frame(width: 20, height: 20).padding(.leading, 4)
         }
     }
@@ -217,7 +227,9 @@ struct ActivityExpanded {
     @ViewBuilder
     var trailing: some View {
         if let run = state.run {
-            if let distance = run.distance {
+            if state.stale {
+                EmptyView()
+            } else if let distance = run.distance {
                 RunStat(label: run.distanceLabel) { Text(distance) }.padding(.trailing, 4)
             } else {
                 Text(run.chip).font(.headline).lineLimit(1).padding(.trailing, 4)
@@ -233,7 +245,7 @@ struct ActivityExpanded {
     @ViewBuilder
     var center: some View {
         if let run = state.run {
-            Text(run.title).font(.headline).lineLimit(1)
+            Text(state.stale ? run.staleTitle : run.title).font(.headline).lineLimit(state.stale ? 2 : 1)
         } else if let rest = state.rest {
             Text(state.stale ? rest.doneTitle : rest.title).font(.headline).lineLimit(1)
         }
@@ -241,7 +253,10 @@ struct ActivityExpanded {
 
     @ViewBuilder
     var bottom: some View {
-        if let run = state.run {
+        if let run = state.run, state.stale {
+            Text(run.staleText).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let run = state.run {
             VStack(alignment: .leading, spacing: 6) {
                 if let step = run.step {
                     Text(step).font(.subheadline).lineLimit(1)
