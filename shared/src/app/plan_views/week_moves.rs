@@ -20,12 +20,15 @@ pub(super) const MISSED_SESSION_COSTS_LITTLE: &str = "One missed session costs l
 /// plain-language reason is kept on the day the session stays on. Validated
 /// against the current plan and logs, so a move's fate never depends on when
 /// the log was replayed.
+///
+/// A logged move is judged inside its week only. The options on offer
+/// ([`fill_move_options`]) also keep clear of the days either side, a rule newer
+/// than some logged moves, and an accepted move is not taken back.
 pub(super) fn week_arrangement(
     model: &Model,
     week_monday: i64,
     sessions: &[Session],
     idle: [bool; 7],
-    edges: WeekEdges,
 ) -> ([u16; 7], [Option<String>; 7]) {
     let mut source: [u16; 7] = [0, 1, 2, 3, 4, 5, 6];
     let mut notes: [Option<String>; 7] = Default::default();
@@ -36,7 +39,7 @@ pub(super) fn week_arrangement(
             continue;
         }
         let (from, to) = (from as usize, to as usize);
-        let loads = arranged_loads(&source, sessions, edges);
+        let loads = arranged_loads(&source, sessions, WeekEdges::OPEN);
         match crate::plan::move_conflict(&loads, idle, from, to) {
             None => {
                 source.swap(from, to);
@@ -63,6 +66,14 @@ pub(super) struct WeekEdges {
     pub(super) before: DayLoad,
     /// The Monday after.
     pub(super) after: DayLoad,
+}
+
+impl WeekEdges {
+    /// Nothing on either side.
+    const OPEN: Self = WeekEdges {
+        before: DayLoad::Rest,
+        after: DayLoad::Rest,
+    };
 }
 
 /// The load of the session planned on weekday `day`.

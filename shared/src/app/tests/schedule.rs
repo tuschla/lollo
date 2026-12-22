@@ -601,3 +601,16 @@ fn a_session_on_the_last_day_of_the_week_has_no_day_left_to_move_to() {
     let reason = sunday.move_blocked_reason.expect("explained");
     assert!(reason.starts_with("No day is left this week"), "{reason}");
 }
+
+/// Sunday is no longer offered for a Monday session, being next to the following
+/// Monday's, but a move there that an earlier version accepted is not taken back.
+#[test]
+fn an_accepted_move_to_sunday_stays() {
+    let (app, mut model) = planned_on(strength_profile(), [], MON);
+    assert!(!day_row(&app, &model, MON).move_targets.contains(&(MON + 6)));
+    move_session(&app, &mut model, MON, MON + 6);
+    set_today(&app, &mut model, MON + 3);
+    let sunday = day_row(&app, &model, MON + 6);
+    assert_eq!(sunday.moved_from_epoch_day, Some(MON));
+    assert_eq!(day_row(&app, &model, MON).move_note, None);
+}
