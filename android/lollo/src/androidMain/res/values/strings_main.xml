@@ -172,7 +172,6 @@
     <string name="plan_end_exercise">End exercise</string>
     <string name="plan_reopen">Reopen</string>
     <string name="plan_item_complete">Exercise complete</string>
-    <string name="plan_next_exercise">Next: %1$s</string>
     <string name="plan_ended_early">Ended early %1$d/%2$d</string>
     <string name="plan_run_logged">Logged %1$s</string>
     <string name="plan_since_last_set_label">Since last set</string>

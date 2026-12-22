@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -32,7 +34,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,12 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.ic_ui_close
@@ -102,22 +102,22 @@ internal fun loopSaveAccepted(lastCommitMillis: Long?, nowMillis: Long): Boolean
  * see [LocalEditorPinnedActions]) it is a close · title row, the form scrolling
  * in between, and a full-width primary action pinned to the bottom in thumb
  * reach, labelled with what it does ("Log set 2 of 4"); [bottomExtra] (the loop's
- * undo row) sits right above it. Under a host that scrolls the editor itself the
+ * effort row) sits right above it. Under a host that scrolls the editor itself the
  * same full-width action ends the form, so Save never moves to the header. A
  * dirty editor's close asks "Discard this entry?" first (05-log §3).
  */
 @Composable
 fun EditorScaffold(
-    title: String,
+    // Null when the form names itself (the set loop's exercise).
+    title: String?,
     dirty: Boolean,
     saveEnabled: Boolean,
     onClose: () -> Unit,
     onSave: () -> Unit,
     // Gym-floor loop (NEW set): the sheet stays open after Save so the next set is
     // one tap away. A repeat tap within [LoopRepeatGuardMs] of a commit is
-    // swallowed (a double tap must log ONE set) and each commit ticks the haptic so
-    // the lifter feels it registered. The closing path (EDIT / dismiss) latches
-    // after its single commit instead.
+    // swallowed (a double tap must log ONE set). The closing path (EDIT / dismiss)
+    // latches after its single commit instead.
     keepOpenAfterSave: Boolean = false,
     // What the primary action does; "Save" when null.
     actionLabel: String? = null,
@@ -132,11 +132,18 @@ fun EditorScaffold(
     controlsBeside: Boolean = false,
     // The host sheet must refuse a swipe or scrim tap (a set loop in progress).
     locksSheet: Boolean = false,
+    // The editor takes the whole height of its sheet and keeps it, so nothing that
+    // comes or goes changes the sheet: [lead] stays at the top, the form at the bottom.
+    fillsSheet: Boolean = false,
+    // A text action at the end of the title row.
+    titleAction: (@Composable () -> Unit)? = null,
+    // What stands over the form, or beside it above the controls ([controlsBeside]).
+    lead: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val guard = LocalEditorGuard.current
-    DisposableEffect(guard, dirty, locksSheet) {
-        guard?.report(dirty, locksSheet)
+    DisposableEffect(guard, dirty, locksSheet, fillsSheet) {
+        guard?.report(dirty, locksSheet, fillsSheet)
         onDispose { guard?.release() }
     }
     HoldsUnsavedInput(dirty || locksSheet)
@@ -147,7 +154,6 @@ fun EditorScaffold(
     // `remember`, so it resets when a new editor is mounted).
     var submitted by remember { mutableStateOf(false) }
     var lastCommitAt by remember { mutableStateOf<Long?>(null) }
-    val haptic = LocalHapticFeedback.current
     val label = actionLabel ?: stringResource(Res.string.main_save)
     val enabled = saveEnabled && (danger || !submitted)
     val commit: () -> Unit = {
@@ -155,7 +161,6 @@ fun EditorScaffold(
             val now = AppClock.nowMillis()
             if (saveEnabled && loopSaveAccepted(lastCommitAt, now)) {
                 lastCommitAt = now
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onSave()
             }
         } else if (!submitted) {
@@ -168,7 +173,7 @@ fun EditorScaffold(
         PrimaryButton(
             label,
             commit,
-            Modifier.fillMaxWidth().testTag("editor-primary"),
+            Modifier.fillMaxWidth().then(if (enabled) Modifier.pressesIn() else Modifier).testTag("editor-primary"),
             enabled = enabled,
             minHeight = LargeControlHeight,
             danger = danger,
@@ -179,19 +184,28 @@ fun EditorScaffold(
     // A host that scrolls the editor itself keeps its own Back while clean.
     BackHandler(enabled = LocalEditorPinnedActions.current || dirty) { requestClose() }
     if (LocalEditorPinnedActions.current && controlsBeside && LocalWindowLayout.current.sideControls) {
-        SideControlsEditor(title, requestClose, bottomExtra, primary, content)
+        SideControlsEditor(title, requestClose, titleAction, lead, bottomExtra, primary, content)
     } else if (LocalEditorPinnedActions.current) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            EditorTitleRow(title, requestClose)
+        Column(modifier = Modifier.fillMaxWidth().then(if (fillsSheet) Modifier.fillMaxHeight() else Modifier)) {
+            EditorTitleRow(title, requestClose, titleAction)
             val scroll = rememberScrollState()
-            Box(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
+            BoxWithConstraints(modifier = Modifier.weight(1f, fill = fillsSheet).fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(scroll)
-                        .padding(top = Space.Sm.dp, bottom = Space.Lg.dp),
-                    verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
-                ) { content() }
+                        .heightIn(min = if (fillsSheet) maxHeight else 0.dp)
+                        .padding(top = Space.Sm.dp, bottom = if (fillsSheet) Space.Sm.dp else Space.Lg.dp),
+                    verticalArrangement = if (fillsSheet) SpreadApart else Arrangement.spacedBy(Space.Md.dp),
+                ) {
+                    if (fillsSheet && lead != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) { lead() }
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) { content() }
+                    } else {
+                        lead?.invoke(this)
+                        content()
+                    }
+                }
                 if (scroll.canScrollForward) {
                     Box(
                         modifier = Modifier
@@ -215,7 +229,8 @@ fun EditorScaffold(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
         ) {
-            EditorTitleRow(title, requestClose)
+            EditorTitleRow(title, requestClose, titleAction)
+            lead?.invoke(this)
             content()
             bottomExtra()
             primary()
@@ -229,6 +244,15 @@ fun EditorScaffold(
     }
 }
 
+/** The free height goes between the children, never less than the form's own gap. */
+private val SpreadApart = object : Arrangement.Vertical {
+    override val spacing get() = Space.Md.dp
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        with(Arrangement.SpaceBetween) { arrange(totalSize, sizes, outPositions) }
+    }
+}
+
 /**
  * [EditorScaffold] on a landscape window: the close · title row and the form
  * scroll in the start column; the end column holds the keypad the form opens
@@ -236,13 +260,16 @@ fun EditorScaffold(
  * the primary action, bottom-aligned in thumb reach. A short window (a phone in
  * landscape) has the height for the keypad and Save or for the extras and Save,
  * not all three: there the extras give way while a keypad is open, and the
- * keypad's Done brings them back. TalkBack reads the form first, then the
- * controls.
+ * keypad's Done brings them back. A [lead] stands over the controls and gives way the
+ * same way; it is what scrolls there, so the extras stay on screen. TalkBack reads the
+ * form first, then the controls.
  */
 @Composable
 private fun SideControlsEditor(
-    title: String,
+    title: String?,
     requestClose: () -> Unit,
+    titleAction: (@Composable () -> Unit)?,
+    lead: (@Composable ColumnScope.() -> Unit)?,
     bottomExtra: @Composable ColumnScope.() -> Unit,
     primary: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
@@ -253,7 +280,7 @@ private fun SideControlsEditor(
         horizontalArrangement = Arrangement.spacedBy(Space.Lg.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight().traversalGroup()) {
-            EditorTitleRow(title, requestClose)
+            EditorTitleRow(title, requestClose, titleAction)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -269,16 +296,18 @@ private fun SideControlsEditor(
             modifier = Modifier.weight(1f).fillMaxHeight().padding(top = Space.Md.dp).traversalGroup(),
             verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
         ) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
+            val showExtras = dock.content == null || !LocalWindowLayout.current.shortHeight
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = if (lead != null && showExtras) Alignment.TopCenter else Alignment.BottomCenter) {
                 Column(
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
                 ) {
-                    val keypad = dock.content
-                    keypad?.invoke()
-                    if (keypad == null || !LocalWindowLayout.current.shortHeight) bottomExtra()
+                    if (showExtras) lead?.invoke(this)
+                    dock.content?.invoke()
+                    if (showExtras && lead == null) bottomExtra()
                 }
             }
+            if (showExtras && lead != null) bottomExtra()
             primary()
         }
     }
@@ -301,8 +330,8 @@ internal fun DiscardEntryDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit
 
 /**
  * What an editor host guards, as its [EditorScaffold] reports it: unsaved edits
- * ([dirty]) and a set loop the host must not let go of ([locked]). Both clear
- * when the editor leaves.
+ * ([dirty]), a set loop the host must not let go of ([locked]), and an editor that
+ * takes the sheet's whole height ([fills]). All clear when the editor leaves.
  */
 @Stable
 internal class EditorGuard {
@@ -310,10 +339,13 @@ internal class EditorGuard {
         private set
     var locked by mutableStateOf(false)
         private set
+    var fills by mutableStateOf(false)
+        private set
 
-    fun report(dirty: Boolean, locked: Boolean) {
+    fun report(dirty: Boolean, locked: Boolean, fills: Boolean = false) {
         this.dirty = dirty
         this.locked = locked
+        this.fills = fills
     }
 
     fun release() = report(dirty = false, locked = false)
@@ -429,7 +461,12 @@ internal fun EditorSheet(
     }
     // The guards above already kept a dirty or locked sheet up; by the time this
     // fires the hide is committed, so it only finishes the close.
-    AppSheet(onDismiss = { guard.release(); onClosed() }, sheetState = sheetState, sheetGesturesEnabled = !guard.locked) {
+    AppSheet(
+        onDismiss = { guard.release(); onClosed() },
+        sheetState = sheetState,
+        sheetGesturesEnabled = !guard.locked,
+        handle = !guard.fills,
+    ) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
             Column(Modifier.weight(1f, fill = false)) {
                 CompositionLocalProvider(LocalEditorGuard provides guard) { content(close) }
@@ -448,19 +485,21 @@ internal fun EditorSheet(
     }
 }
 
-/** An editor's top row: `ui-close` and the centered title. The
- *  primary action lives at the bottom, so the right side only balances the
- *  close box. */
+/** An editor's top row: `ui-close`, the centered title and an optional text [action].
+ *  The primary action lives at the bottom, so without one the right side only balances
+ *  the close box. */
 @Composable
-internal fun EditorTitleRow(title: String, onClose: () -> Unit) {
+internal fun EditorTitleRow(title: String?, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = ActionMinHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
+                // The cross, not its touch target, starts at the content edge.
+                .offset(x = -(ActionMinHeight - IconSize.Control) / 2)
                 .size(ActionMinHeight)
-                .clip(RoundedCornerShape(Space.Md.dp))
+                .clip(AppShapes.Pill)
                 .clickable(role = Role.Button, onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
@@ -468,11 +507,11 @@ internal fun EditorTitleRow(title: String, onClose: () -> Unit) {
                 painterResource(Res.drawable.ic_ui_close),
                 contentDescription = stringResource(Res.string.main_close),
                 tint = OnBgBody,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(IconSize.Control),
             )
         }
-        SheetTitle(title, Modifier.weight(1f), textAlign = TextAlign.Center)
-        Spacer(Modifier.size(ActionMinHeight))
+        if (title != null) SheetTitle(title, Modifier.weight(1f), textAlign = TextAlign.Center) else Spacer(Modifier.weight(1f))
+        if (action != null) action() else Spacer(Modifier.size(ActionMinHeight))
     }
 }
 

@@ -85,4 +85,34 @@ class SetEditorStateTest : PlatformTest() {
         assertEquals(-1, indexOfExercise(emptyList(), "Straße"))
         assertEquals(emptyList<String>(), nameKeys(emptyList()))
     }
+
+    private fun sent(id: Long, kg: Double, item: PrescriptionView) =
+        PendingSet(id, item.exercise, kg, counts = surelyCounts(item, kg), warmUp = false, before = typed, after = typed)
+
+    /** The loop marks a set on the tap only where the core is certain to count it. */
+    @Test
+    fun aSetAtThePrescribedLoadIsMarkedBeforeTheCoreAnswers() {
+        val squat = PrescriptionView(exercise = "Back squat", sets = 2, sets_done = 1, load_kg = 100.0)
+        val marked = squat.withPending(listOf(sent(7, 100.0, squat)))
+        assertEquals(2, marked.sets_done)
+        assertTrue(marked.done)
+        // 60 kg may be a warm-up: that is for the core to say.
+        assertEquals(squat, squat.withPending(listOf(sent(7, 60.0, squat))))
+        // Once the core's view has the set, its verdict counts and the mark is not added twice.
+        val answered = squat.copy(sets_done = 2, done = true, logged_sets = listOf(ItemSetView(entry_id = 7, weight_kg = 100.0, qualifies = true)))
+        assertEquals(answered, answered.withPending(listOf(sent(7, 100.0, squat))))
+        // Body weight only: every set carries the load.
+        val pushUp = PrescriptionView(exercise = "Push-up", sets = 3, added_kg = 0.0)
+        assertEquals(1, pushUp.withPending(listOf(sent(8, 0.0, pushUp))).sets_done)
+    }
+
+    @Test
+    fun aTypedCountIsThreeDigitsAndNeverZero() {
+        assertEquals(12, typed.typed(SetField.Reps, "12").reps)
+        assertEquals(123, typed.typed(SetField.Reps, "1234").reps)
+        assertNull(typed.typed(SetField.Reps, "0").reps)
+        assertNull(typed.typed(SetField.Reps, "").reps)
+        assertEquals("", typed.typed(SetField.Hold, "").buffer(SetField.Hold))
+        assertEquals(45, typed.typed(SetField.Hold, "45").holdSec)
+    }
 }

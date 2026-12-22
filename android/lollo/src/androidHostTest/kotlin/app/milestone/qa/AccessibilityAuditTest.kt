@@ -137,7 +137,7 @@ class AccessibilityAuditTest : UiProbeTest() {
         settle()
         where = "set loop"
         auditNow()
-        for (tag in listOf("reps-scale", "effort-scale")) {
+        "effort-scale".let { tag ->
             val group = unmergedNodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
             assertTrue("the loop shows $tag", group != null)
             val cells = mergedNodes().filter { n ->

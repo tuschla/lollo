@@ -21,11 +21,26 @@
     <string name="log_change_exercise_cd">Change exercise: %1$s</string>
     <string name="log_field_weight">Weight</string>
     <string name="log_field_reps">Reps</string>
-    <string name="log_field_hold">Hold (s)</string>
+    <string name="log_field_hold">Hold</string>
+    <!-- Small beside a figure: "3 reps", "30 s", "14 sets". -->
+    <plurals name="log_unit_reps">
+        <item quantity="one">rep</item>
+        <item quantity="other">reps</item>
+    </plurals>
+    <plurals name="log_unit_sets">
+        <item quantity="one">set</item>
+        <item quantity="other">sets</item>
+    </plurals>
+    <string name="log_unit_seconds">s</string>
+    <!-- Times a hold; the stop fills in the seconds held. -->
+    <string name="log_hold_start">Start timer</string>
+    <string name="log_hold_stop">Stop timer</string>
     <string name="log_field_added_load">Added weight</string>
     <!-- Effort in reps left (the core stores the RIR-based RPE: 10 − reps left). -->
-    <string name="log_field_rpe">Effort: reps left</string>
-    <!-- The coach's effort target, in reps left ("target ~2 left") -->
+    <string name="log_field_rpe">Reps left</string>
+    <!-- The same, naming the set about to be logged. -->
+    <string name="log_effort_after_set">Reps left after set %1$d</string>
+    <!-- The coach's effort target, in reps left ("target ~2", "target ~1–2") -->
     <string name="log_rpe_target_hint">target ~%1$s</string>
     <!-- Effort cells (reps left), spoken -->
     <string name="log_effort_cd">%1$s reps left</string>
@@ -40,21 +55,18 @@
     <string name="log_reps_left_range">%1$d–%2$d reps left</string>
     <string name="log_reps_left_4plus">4+ reps left</string>
     <!-- One logged set: "30 s hold", "30 s hold · +10 kg" (%2$s = load with unit),
-         "100 kg × 5", and with its effort "100 kg × 5 · 2 reps left". -->
+         "100 kg × 5", and with its effort "100 kg × 5 · 2 reps left". Without a load
+         it is log_band_reps. -->
     <string name="log_set_line_hold">%1$d\u00A0s hold</string>
     <string name="log_set_line_hold_loaded">%1$d\u00A0s hold · +%2$s</string>
     <string name="log_set_line_reps">%1$s × %2$d</string>
     <string name="log_set_line_effort">%1$s · %2$s</string>
-    <!-- The set editor header's prescribed band: a hold ("20–45 s", "30 s"), else
-         reps ("5–8 reps", "5 reps"), joined with the effort ("~2 reps left"). -->
-    <string name="log_band_hold_range">%1$d–%2$d s</string>
+    <!-- A hold's seconds and a set's reps in a line of text. -->
     <string name="log_band_hold">%1$d s</string>
-    <string name="log_band_reps_range">%1$d–%2$d reps</string>
     <plurals name="log_band_reps">
         <item quantity="one">%1$d rep</item>
         <item quantity="other">%1$d reps</item>
     </plurals>
-    <string name="log_band_effort">~%1$s</string>
     <string name="log_set_header_n_of_n">Set %1$d of %2$d</string>
     <string name="log_set_header_n">Set %1$d</string>
     <!-- Closes the loop and leaves today's session in progress (it does not end it). -->
@@ -70,17 +82,23 @@
     <string name="log_keypad_done">Done</string>
     <!-- First session with no load to start from: %1$d = target reps + reps in reserve. -->
     <string name="log_hint_first_weight">Pick a weight you could lift about %1$d times.</string>
-    <!-- Undo + edit the set just logged, from inside the loop -->
-    <string name="log_undo_logged">Logged %1$s</string>
+    <!-- The set just logged, where it is drawn: "Set 2: 120 kg × 3 · 2 reps left",
+         with Edit and Undo. -->
+    <string name="log_logged_set">Set %1$d: %2$s</string>
     <string name="log_undo">Undo</string>
     <string name="log_undo_cd">Undo: delete %1$s</string>
-    <string name="log_last_set">Last: %1$s</string>
     <string name="log_edit">Edit</string>
     <string name="log_edit_set_cd">Edit set: %1$s</string>
     <!-- The athlete's last top set of this movement from a prior session, and the
          plates to load on each side of the bar for the prescribed weight. -->
     <string name="log_last_time">Last session: %1$s</string>
     <string name="log_plates_per_side">Per side: %1$s %2$s</string>
+    <!-- The rest clock: how long the whole rest (or the hold's target) is, and the
+         line's start, the set behind it. -->
+    <string name="log_rest_of">of %1$s</string>
+    <string name="log_set_n_logged">Set %1$d logged</string>
+    <!-- After the session's last set, beside "Exercise complete" under "14 sets". -->
+    <string name="log_this_session">This session</string>
     <!-- Rest-end alert notifications -->
     <string name="log_rest_channel_countdown">Rest timer</string>
     <string name="log_rest_channel_done">Rest done</string>

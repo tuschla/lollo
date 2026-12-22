@@ -13,6 +13,8 @@ internal enum class Haptic(val type: HapticFeedbackType) {
     /** A finished session or run, and the new best shown after it. */
     Finished(HapticFeedbackType.Confirm),
     RestOver(HapticFeedbackType.LongPress),
+    /** A timed hold reached its seconds: the lifter can't see the clock. */
+    HoldReached(HapticFeedbackType.LongPress),
 }
 
 internal fun HapticFeedback.play(haptic: Haptic) = performHapticFeedback(haptic.type)

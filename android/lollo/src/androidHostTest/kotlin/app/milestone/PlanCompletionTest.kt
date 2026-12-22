@@ -5,7 +5,6 @@ import android.content.res.Resources
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -114,36 +113,6 @@ class PlanCompletionTest {
         // 61.23 kg is 134.99 lb: shown as 135, not "135.0".
         assertEquals(res.getString(R.string.log_set_line_reps, load("135", "lb"), 5), liftSetLine(res, null, 61.23, 5, 0.0, false, WeightUnit.Lb))
         assertEquals(res.getString(R.string.log_set_line_reps, load("101.25", "kg"), 3), liftSetLine(res, null, 101.25, 3, 0.0, false, WeightUnit.Kg))
-    }
-
-    @Test
-    fun setTargetBandBuildsRepAndRpeBands() {
-        assertEquals(
-            res.getString(R.string.log_band_reps_range, 5, 8) + " \u00b7 " + res.getString(R.string.log_band_effort, repsLeftText(res, 8.0)),
-            setTargetBand(res, PrescriptionView(reps_low = 5, reps_high = 8, target_rpe = 8.0)),
-        )
-        assertEquals(
-            res.getQuantityString(R.plurals.log_band_reps, 5, 5),
-            setTargetBand(res, PrescriptionView(reps_low = 5, reps_high = 5)),
-        )
-        assertEquals(
-            res.getQuantityString(R.plurals.log_band_reps, 3, 3) + " \u00b7 85% e1RM",
-            setTargetBand(res, PrescriptionView(reps_low = 3, reps_high = 3, intensity_label = "85% e1RM")),
-        )
-        // A single: the singular, never "1 reps".
-        assertEquals(
-            res.getQuantityString(R.plurals.log_band_reps, 1, 1),
-            setTargetBand(res, PrescriptionView(reps_low = 1, reps_high = 1)),
-        )
-        assertNotEquals(res.getQuantityString(R.plurals.log_band_reps, 2, 1), setTargetBand(res, PrescriptionView(reps_low = 1, reps_high = 1)))
-        assertEquals(
-            res.getString(R.string.log_band_hold_range, 20, 45),
-            setTargetBand(res, PrescriptionView(timed_hold = true, hold_low_sec = 20, hold_high_sec = 45)),
-        )
-        assertEquals(
-            res.getString(R.string.log_band_hold, 30),
-            setTargetBand(res, PrescriptionView(timed_hold = true, hold_low_sec = 30, hold_high_sec = 30)),
-        )
     }
 
     @Test
