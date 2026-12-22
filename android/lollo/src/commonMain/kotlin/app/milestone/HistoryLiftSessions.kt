@@ -4,8 +4,9 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,9 +19,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.history_delete_session
@@ -39,7 +39,10 @@ import app.milestone.resources.history_e1rm_change_pill
 import app.milestone.resources.history_e1rm_flat
 import app.milestone.resources.history_e1rm_flat_pill
 import app.milestone.resources.history_exercise_count
+import app.milestone.resources.history_exercise_open
 import app.milestone.resources.history_load
+import app.milestone.resources.history_new_best
+import app.milestone.resources.history_new_best_cd
 import app.milestone.resources.history_session_deleted
 import app.milestone.resources.history_session_e1rm
 import app.milestone.resources.history_session_undated
@@ -65,93 +68,58 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * One lifting session in History: every set logged on one local calendar day.
- * [epochDay] is null for legacy undated sets (observed_at 0), which share one
- * trailing group. [sets] are in logged order (observed_at, stable for ties).
+ * One lifting session in History: every set logged on one local calendar day, a set
+ * after midnight with the evening it belongs to. [epochDay] is null for legacy undated
+ * sets (observed_at 0), which share one trailing group. [sets] are in logged order
+ * (observed_at, stable for ties); [keyOf] has the match key of each of their names
+ * ([nameKeys], the core's `names::exercise_key`, the key of its bests and records).
  */
-internal data class LiftSession(val epochDay: Long?, val sets: List<LiftResultView>) {
+@Immutable
+internal class LiftSession(val epochDay: Long?, val sets: List<LiftResultView>, keyOf: Map<String, String>) {
     /** Stable, saveable selection + list key. */
     val key: String = epochDay?.toString() ?: "undated"
 
-    /** Exercises in first-logged order, grouped by match key ([nameKeys], the
-     *  core's `names::exercise_key`, the key its e1RM chains and PRs use) and named
-     *  by their first-logged spelling, each with its own sets in logged order. */
+    /** Exercises in first-logged order, grouped by match key and named by their
+     *  first-logged spelling, each with its own sets in logged order. */
     val exercises: List<Pair<String, List<LiftResultView>>>
 
     /** The match key of each of [exercises], in order. */
     val exerciseKeys: List<String>
 
     init {
-        val keys = nameKeys(sets.map { it.exercise })
-        val groups = LinkedHashMap<String, MutableList<LiftResultView>>()
-        sets.forEachIndexed { i, s -> groups.getOrPut(keys[i]) { ArrayList() } += s }
+        val groups = sets.groupBy { keyOf.getValue(it.exercise) }
         exerciseKeys = groups.keys.toList()
         exercises = groups.values.map { it.first().exercise to it }
     }
 
-    /** Stamp of the session's first set (0 when undated): dates the card and its month header. */
+    /** Stamp of the session's first set (0 when undated): dates the row and its month header. */
     val firstObservedAt: Long get() = sets.firstOrNull()?.observed_at ?: 0L
 }
 
 /**
  * Group the set stream into per-local-day sessions, newest day first; undated
- * sets form one trailing group. Bucketing uses the device [zone] (shell-side, so
- * the core stays clock- and zone-free), so a DST shift never splits one day.
+ * sets form one trailing group. A set goes to the local day its session of [sessions]
+ * (the core's, oldest first) started on, so one across midnight stays whole. The day
+ * itself is read in the device [zone], so a DST shift never splits it.
  */
-internal fun groupLiftSessions(lifts: List<LiftResultView>, zone: TimeZone): List<LiftSession> {
+internal fun groupLiftSessions(lifts: List<LiftResultView>, zone: TimeZone, sessions: List<LiftSessionView> = emptyList()): List<LiftSession> {
     val byDay = HashMap<Long, MutableList<LiftResultView>>()
     val undated = ArrayList<LiftResultView>()
     for (l in lifts) {
         if (l.observed_at <= 0L) {
             undated += l
         } else {
-            byDay.getOrPut(localEpochDay(l.observed_at, zone)) { ArrayList() } += l
+            val i = sessions.binarySearch { if (it.last_at < l.observed_at) -1 else if (it.first_at > l.observed_at) 1 else 0 }
+            val startedAt = if (i >= 0) sessions[i].first_at else l.observed_at
+            byDay.getOrPut(localEpochDay(startedAt, zone)) { ArrayList() } += l
         }
     }
+    val names = lifts.mapTo(LinkedHashSet()) { it.exercise }.toList()
+    val keyOf = names.zip(nameKeys(names)).toMap()
     val dated = byDay.entries
         .sortedByDescending { it.key }
-        .map { (day, sets) -> LiftSession(day, sets.sortedBy { it.observed_at }) }
-    return if (undated.isEmpty()) dated else dated + LiftSession(null, undated)
-}
-
-/**
- * Activity-heatmap days: per local day, whether any set was lifted (a lifting day is
- * ONE session, however many sets) and how many runs STARTED that day ([runLocalDay],
- * the day a run's title names). Undated entries are skipped (they have no day to land on).
- */
-internal fun historyActivityDays(
-    lifts: List<LiftResultView>,
-    runs: List<RunResultView>,
-    zone: TimeZone,
-): Map<Long, DayActivity> {
-    val days = HashMap<Long, DayActivity>()
-    for (l in lifts) {
-        if (l.observed_at <= 0L) continue
-        val day = localEpochDay(l.observed_at, zone)
-        days[day] = (days[day] ?: DayActivity(lifted = false, runs = 0)).copy(lifted = true)
-    }
-    for (r in runs) {
-        val day = runLocalDay(r, zone) ?: continue
-        val prev = days[day] ?: DayActivity(lifted = false, runs = 0)
-        days[day] = prev.copy(runs = prev.runs + 1)
-    }
-    return days
-}
-
-/** History's LAST 7 DAYS tiles: the [DayActivity.sessions] of the rolling 7 days
- *  before [nowSec], their lifted tonnage and run distance. A run counts by its start
- *  ([runDaySec]), as everywhere else that dates it. */
-internal class LastSevenDays(val sessions: Int, val liftKg: Double, val runKm: Double)
-
-internal fun lastSevenDays(lifts: List<LiftResultView>, runs: List<RunResultView>, nowSec: Long, zone: TimeZone): LastSevenDays {
-    val windowStart = nowSec - 7L * 86400L
-    val weekLifts = lifts.filter { it.observed_at >= windowStart }
-    val weekRuns = runs.filter { runDaySec(it) >= windowStart }
-    return LastSevenDays(
-        sessions = historyActivityDays(weekLifts, weekRuns, zone).values.sumOf { it.sessions },
-        liftKg = weekLifts.sumOf { it.tonnage_kg },
-        runKm = weekRuns.sumOf { it.distance_km },
-    )
+        .map { (day, sets) -> LiftSession(day, sets.sortedBy { it.observed_at }, keyOf) }
+    return if (undated.isEmpty()) dated else dated + LiftSession(null, undated, keyOf)
 }
 
 /**
@@ -215,7 +183,7 @@ private const val SESSION_DATE_SKELETON = "EEEMMMd"
 
 /** Session title: the local date ("Mon, Sep 21", device locale), or "Undated sets". */
 @Composable
-private fun liftSessionTitle(session: LiftSession): String {
+internal fun liftSessionTitle(session: LiftSession): String {
     val day = session.epochDay ?: return stringResource(Res.string.history_session_undated)
     return localizedDayFormatter(SESSION_DATE_SKELETON).formatEpochDay(day)
 }
@@ -228,52 +196,6 @@ private fun sessionCounts(session: LiftSession): List<String> {
         pluralStringResource(Res.plurals.history_exercise_count, exercises, exercises),
         pluralStringResource(Res.plurals.history_set_count, sets, sets),
     )
-}
-
-/** Card header: date title + "3 exercises · 12 sets", and a "Today" / "Yesterday" chip
- *  on the two most recent days ([todayLocalDay]); older days rely on the date title
- *  alone, so the day is never stated twice. */
-@Composable
-private fun LiftSessionHeader(session: LiftSession, nowMillis: Long, todayLocalDay: Long) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.Md.dp + Space.Xs.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                liftSessionTitle(session),
-                style = Type.CardTitle,
-                color = OnBgBody,
-            )
-            Text(
-                sessionCounts(session).joinToString(" · "),
-                color = OnBgFaint,
-                style = Type.Caption.merge(TabularFigures),
-            )
-        }
-        val day = session.epochDay
-        if (day != null && todayLocalDay - day in 0L..1L) {
-            DateBadge(formatLogDate(session.firstObservedAt, nowMillis))
-        }
-    }
-}
-
-/** "e1RM 140 kg", plus its glossary "?" on the first e1RM line of a card or sheet
- *  only ([glossary]): the term is explained once, not once per exercise. */
-@Composable
-private fun BestE1rmRow(e1rmKg: Double, weightUnit: WeightUnit, glossary: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.Xs.dp),
-    ) {
-        Text(
-            stringResource(Res.string.history_session_e1rm, weightFigure(e1rmKg, weightUnit), weightSuffix(weightUnit)),
-            color = OnBgFaint,
-            style = Type.Caption.merge(TabularFigures),
-        )
-        if (glossary) GlossaryInfo("e1rm")
-    }
 }
 
 /** Index of the session's first exercise that carries an e1RM (the one whose e1RM
@@ -300,78 +222,26 @@ private fun e1rmChangeLabels(deltaKg: Double, sessions: Int, weightUnit: WeightU
 /** The day's volume (the sum of the core's per-set [LiftResultView.tonnage_kg]),
  *  whole units in the display unit as a [groupedFigure] ("4 690"), or null for a
  *  bodyweight-only day. */
-private fun sessionVolume(sets: List<LiftResultView>, weightUnit: WeightUnit): String? {
+internal fun sessionVolume(sets: List<LiftResultView>, weightUnit: WeightUnit): String? {
     val kg = sets.sumOf { it.tonnage_kg }
     if (kg <= 0.0) return null
     val shown = if (weightUnit == WeightUnit.Lb) kgToLb(kg) else kg
     return groupedFigure(shown.roundOrZero())
 }
 
-/** The hairline that keeps a non-safety evidence card readable as a card on the
- *  sheet ground, where the `bgSunken` → `bgElevated` step is slight on the light
- *  palettes (a safety card keeps its danger border). */
-internal val SheetCardBorder: Color @Composable get() = OnBgFaint.copy(alpha = 0.25f)
-
-/** An exercise's name in bold (or "Set" when blank), with "New best" when a set
- *  beat every prior e1RM of the exercise: right after the name, or [endAligned]. */
+/** The mark of a set, or an exercise, that set a new best; TalkBack hears which. */
 @Composable
-private fun ExerciseNameRow(name: String, sets: List<LiftResultView>, endAligned: Boolean) {
-    Row(
-        modifier = if (endAligned) Modifier.fillMaxWidth() else Modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-    ) {
-        Text(
-            name.ifBlank { stringResource(Res.string.main_set) },
-            color = OnBgBody,
-            style = Type.BodyBold,
-            modifier = Modifier.weight(1f, fill = endAligned),
-        )
-        if (sets.any { it.e1rm_pr }) NewBestChip(name)
-    }
-}
-
-/**
- * History "Lifts" card for one session (a local day): date header, then one row
- * per exercise with its folded set line and best e1RM. The card face carries no
- * trend line (an axis-less sparkline on a face reads as decoration); the e1RM trend
- * per exercise lives in [LiftSessionSheet]. Tapping opens that sheet. [selected]:
- * see [PlainCard] (History's list beside the detail pane).
- */
-@Composable
-internal fun LiftSessionCard(
-    session: LiftSession,
-    nowMillis: Long,
-    // The screen's local day, bucketed in the same zone as the sessions.
-    todayLocalDay: Long,
-    weightUnit: WeightUnit,
-    selected: Boolean = false,
-    onClick: () -> Unit,
-) {
-    PlainCard(onClick = onClick, selected = selected) {
-        LiftSessionHeader(session, nowMillis, todayLocalDay)
-        val glossaryAt = session.firstE1rmIndex()
-        session.exercises.forEachIndexed { i, (name, sets) ->
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
-            ) {
-                ExerciseNameRow(name, sets, endAligned = false)
-                Text(
-                    exerciseSetsSummary(currentResources(), sets, weightUnit),
-                    color = OnBgMuted,
-                    style = Type.Body.merge(TabularFigures),
-                )
-                bestE1rmKg(sets)?.let { BestE1rmRow(it, weightUnit, glossary = i == glossaryAt) }
-            }
-        }
-    }
+internal fun NewBestTag(best: BestView) {
+    Tag(
+        stringResource(Res.string.history_new_best), TagTone.Record,
+        description = stringResource(Res.string.history_new_best_cd, best.exercise, best.measure, bestFigure(best)),
+    )
 }
 
 /**
  * Session detail sheet: the day as a title with its exercise/set count and volume,
- * then one card per exercise (name, best e1RM with its change pill, and a set table
- * of 48dp rows). Each set row opens the per-set detail (edit/delete via
+ * then one card per exercise (its name, which opens the exercise's page through
+ * [onOpenExercise], best e1RM with its change pill, and a set table of 48dp rows). Each set row opens the per-set detail (edit/delete via
  * [EntryActionSheets], hosted by the caller through [onOpenSet]). The newest session
  * also carries the core's session notes (lift audit) + e1RM trend. The [ActionRows] footer's
  * "Delete session" removes the whole day behind ONE confirm, emitting one
@@ -388,6 +258,7 @@ internal fun LiftSessionSheet(
     // Hoisted by the caller so the sheet returns to the set the user just edited.
     scrollState: ScrollState,
     onOpenSet: (LiftResultView) -> Unit,
+    onOpenExercise: (key: String) -> Unit,
     onDismiss: () -> Unit,
     onEvent: (Event) -> Unit,
 ) {
@@ -420,6 +291,7 @@ internal fun LiftSessionSheet(
                     glossary = i == glossaryAt,
                     weightUnit = weightUnit,
                     onOpenSet = onOpenSet,
+                    onOpenExercise = { onOpenExercise(session.exerciseKeys[i]) },
                 )
             }
             // Session-level audit + longitudinal trend are core fields scoped to the
@@ -433,7 +305,6 @@ internal fun LiftSessionSheet(
                 model.trend?.let { t ->
                     EvidenceCard(
                         t.summary, t.evidence,
-                        border = if (t.safety_critical) null else SheetCardBorder,
                         why = t.why,
                         glossary = t.glossary, spokenSubject = t.subject, proseSummary = t.prose,
                     )
@@ -442,7 +313,6 @@ internal fun LiftSessionSheet(
                     EvidenceCard(
                         g.summary, g.evidence,
                         g.section.takeIf { it.isNotBlank() },
-                        border = if (g.safety_critical) null else SheetCardBorder,
                         why = g.why,
                         glossary = g.glossary, spokenSubject = g.subject, proseSummary = g.prose,
                     )
@@ -499,6 +369,7 @@ private val SetIndexWidth = 24.dp
 
 /** [e1rmSeries]: the exercise's best e1RM of each session up to this one (one point
  *  per session); its first-to-last change shows as a pill. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseSetsCard(
     name: String,
@@ -507,39 +378,55 @@ private fun ExerciseSetsCard(
     glossary: Boolean,
     weightUnit: WeightUnit,
     onOpenSet: (LiftResultView) -> Unit,
+    onOpenExercise: () -> Unit,
 ) {
     val res = currentResources()
     PlainCard(
-        contentPadding = PaddingValues(start = Space.Card.dp, end = Space.Card.dp, top = Space.Card.dp, bottom = Space.Xs.dp),
+        contentPadding = PaddingValues(start = Space.Sheet.dp, end = Space.Sheet.dp, top = Space.Sm.dp, bottom = Space.Sm.dp),
         spacing = 0.dp,
     ) {
         Column(
             modifier = Modifier.padding(bottom = Space.Md.dp),
             verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
         ) {
-            ExerciseNameRow(name, sets, endAligned = true)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ActionMinHeight)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.history_exercise_open), onClick = onOpenExercise)
+                    .testTag("lift-exercise-open"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
+            ) {
+                Text(name.ifBlank { stringResource(Res.string.main_set) }, color = OnBgBody, style = Type.CardTitle, modifier = Modifier.weight(1f))
+                strongestBest(sets)?.let { NewBestTag(it) }
+                RowChevron()
+            }
             bestE1rmKg(sets)?.let { best ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
                 ) {
-                    Text(
-                        stringResource(Res.string.history_session_e1rm, weightFigure(best, weightUnit), weightSuffix(weightUnit)),
-                        color = OnBgMuted,
-                        style = Type.Caption.merge(TabularFigures),
-                    )
-                    Box(Modifier.weight(1f)) {
+                    FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(Res.string.history_session_e1rm, weightFigure(best, weightUnit), weightSuffix(weightUnit)),
+                            color = OnBgMuted,
+                            style = Type.Caption,
+                        )
                         if (e1rmSeries.size >= 2) {
-                            val (pill, spoken) = e1rmChangeLabels(
-                                e1rmSeries.last() - e1rmSeries.first(), e1rmSeries.size, weightUnit,
-                            )
+                            val (pill, spoken) = e1rmChangeLabels(e1rmSeries.last() - e1rmSeries.first(), e1rmSeries.size, weightUnit)
                             Text(
                                 pill,
                                 color = OnBgBody,
-                                style = Type.Chip.merge(TabularFigures).copy(fontWeight = FontWeight.Bold),
+                                style = Type.Chip,
                                 modifier = Modifier
-                                    .background(AccentTint, ChoiceCellShape)
+                                    .background(AccentTint, AppShapes.Chip)
                                     .padding(horizontal = Space.Sm.dp, vertical = Space.Xs.dp)
                                     .semantics { contentDescription = spoken },
                             )

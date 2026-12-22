@@ -189,7 +189,7 @@ class LayoutRegressionTest : UiProbeTest() {
         rule.launchApp()
         rule.onNode(hasText(str(R.string.main_dest_history)) and hasClickAction()).performClick()
         settle()
-        rule.onNode(hasClickAction() and SemanticsMatcher("a lift session card") { n ->
+        rule.onNode(hasClickAction() and SemanticsMatcher("a lift session row") { n ->
             n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { LIFT_COUNT.matches(it.text) }
         }).performSemanticsAction(SemanticsActions.OnClick)
         settle()
@@ -454,7 +454,7 @@ class LayoutRegressionTest : UiProbeTest() {
         /** More than any sheet form scrolls. */
         const val SCROLL_PAST_END = 100_000f
 
-        /** A History lift-session card's count line ("1 exercise · 1 set"). */
-        val LIFT_COUNT = Regex("""^\d+ exercises? · \d+ sets?$""")
+        /** A History lift-session row's count line ("1 exercise, 1 set, 500 kg"). */
+        val LIFT_COUNT = Regex("""^\d+ exercises?, \d+ sets?(, [\d\u202F]+ (kg|lb))?$""")
     }
 }

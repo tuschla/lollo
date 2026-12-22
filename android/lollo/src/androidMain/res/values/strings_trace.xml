@@ -16,6 +16,11 @@
     <string name="trace_route_cd">Route of the run</string>
     <!-- Opens a day of the training block. %1$s = the weekday ("Tuesday"). -->
     <string name="trace_open_day">Open %1$s</string>
+    <!-- The block's two marks. -->
+    <string name="trace_kind_lift">Lift</string>
+    <string name="trace_kind_run">Run</string>
     <!-- Under the block's rows, after the Lift and Run marks. -->
     <string name="trace_block_caption">Larger marks are longer sessions. Outlines are planned.</string>
+    <!-- The same where no week has a planned session. -->
+    <string name="trace_block_caption_done">Larger marks are longer sessions.</string>
 </resources>

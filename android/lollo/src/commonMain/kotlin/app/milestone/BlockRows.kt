@@ -37,9 +37,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.milestone.resources.Res
-import app.milestone.resources.history_heatmap_lift
-import app.milestone.resources.history_heatmap_run
 import app.milestone.resources.trace_block_caption
+import app.milestone.resources.trace_block_caption_done
+import app.milestone.resources.trace_kind_lift
+import app.milestone.resources.trace_kind_run
 import app.milestone.resources.trace_open_day
 import kotlinx.datetime.DayOfWeek
 import org.jetbrains.compose.resources.stringResource
@@ -61,12 +62,13 @@ data class BlockWeek(
     val current: Boolean = false,
 )
 
-private val RowHeight = 28.dp
+private val RowHeight = 34.dp
 /** A narrower day would let the marks, or the weekday initials, touch: the week's label
  *  then takes its own line. */
 private val LeastDayWidth = 20.dp
 private const val SmallMark = 4.5f
-private const val LargeMark = 8.5f
+/** The longest session's, where a day is wide enough for it. */
+private const val LargeMark = 12f
 /** Each of two marks that share a day, at most. */
 private const val PairMark = 5.5f
 
@@ -156,9 +158,10 @@ internal fun BlockRows(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.Card.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             val kinds = remember(weeks) { weeks.flatMap { w -> w.days.flatten().map { it.kind } }.toSet() }
-            if (TraceKind.Lift in kinds) LegendMark(TraceKind.Lift, stringResource(Res.string.history_heatmap_lift), ink)
-            if (TraceKind.Run in kinds) LegendMark(TraceKind.Run, stringResource(Res.string.history_heatmap_run), ink)
-            Text(stringResource(Res.string.trace_block_caption), color = OnBgMuted, style = Type.Caption)
+            if (TraceKind.Lift in kinds) LegendMark(TraceKind.Lift, stringResource(Res.string.trace_kind_lift), ink)
+            if (TraceKind.Run in kinds) LegendMark(TraceKind.Run, stringResource(Res.string.trace_kind_run), ink)
+            val planned = remember(weeks) { weeks.any { w -> w.days.any { day -> day.any { !it.done } } } }
+            Text(stringResource(if (planned) Res.string.trace_block_caption else Res.string.trace_block_caption_done), color = OnBgMuted, style = Type.Caption)
         }
     }
 }
@@ -196,6 +199,7 @@ private fun DrawScope.drawWeek(week: BlockWeek, ink: TraceInk, rtl: Boolean) {
     val y = size.height / 2
     drawLine(ink.line, Offset(slot / 2, y), Offset(size.width - slot / 2, y), 3 * d)
     week.days.forEachIndexed { i, sessions ->
+        val large = minOf(LargeMark * d, slot / 2 - d)
         val center = Offset(((if (rtl) n - 1 - i else i) + 0.5f) * slot, y)
         if (sessions.isEmpty()) {
             drawCircle(ink.node, 2.2f * d, center)
@@ -204,7 +208,7 @@ private fun DrawScope.drawWeek(week: BlockWeek, ink: TraceInk, rtl: Boolean) {
         val shown = sessions.take(2)
         shown.forEachIndexed { k, s ->
             val single = shown.size == 1
-            val r = lerp(SmallMark, if (single) LargeMark else PairMark, s.size.coerceIn(0f, 1f)) * d
+            val r = lerp(SmallMark * d, if (single) large else PairMark * d, s.size.coerceIn(0f, 1f))
             val side = if (single) 0f else (k * 2 - 1) * PairMark * d * if (rtl) -1 else 1
             val at = center + Offset(side, 0f)
             if (s.done) {

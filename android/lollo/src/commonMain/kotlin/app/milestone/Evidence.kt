@@ -123,7 +123,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The single unified disclosure affordance: a small circular "?" that toggles a
  *  card's evidence panel (grade badge, confidence, citation, why) on every card
- *  that has one (EvidenceCard, RunCard, prescription/adjustment/calculator/
+ *  that has one (EvidenceCard, a run's findings, prescription/adjustment/calculator/
  *  reference cards), so the collapsed face never leads with evidence chrome; only
  *  the summary and the SAFETY chip sit on the face (SAFETY stays, HARD RULE).
  *  The "?" is the app's ONE "explain this" glyph: the glossary affordance

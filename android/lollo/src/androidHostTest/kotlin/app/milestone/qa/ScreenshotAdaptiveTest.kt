@@ -217,11 +217,11 @@ class ScreenshotAdaptiveTest(private val window: Window, private val variant: Va
         rule.selectTab(str(R.string.main_dest_history))
         rule.waitForIdle()
         shot("history-lifts")
-        val header = plural(R.plurals.history_exercise_count, 2, 2) + " · " + plural(R.plurals.history_set_count, 6, 6)
+        val header = str(R.string.history_row_join, plural(R.plurals.history_exercise_count, 2, 2), plural(R.plurals.history_set_count, 6, 6))
         // The list is the first scroller (two panes: the list pane).
         rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(header, substring = true))
         rule.waitForIdle()
-        rule.onAllNodesWithText(header).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onAllNodesWithText(header, substring = true).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForText(str(R.string.history_delete_session))
         shot("history-lift-session")
     }

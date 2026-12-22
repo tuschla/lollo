@@ -221,21 +221,21 @@
     <string name="main_plan_phase_deload">lighter week</string>
 
     <!-- History destination -->
-    <string name="main_overline_last_7_days">Last 7 days</string>
-    <!-- Label under the 7-day session count (the count itself is the tile figure). -->
-    <plurals name="history_stat_sessions">
-        <item quantity="one">session</item>
-        <item quantity="other">sessions</item>
-    </plurals>
     <string name="history_last_7_days_empty">Nothing logged in the last 7 days</string>
-    <string name="main_stat_tonnage">lifted</string>
-    <string name="main_stat_running">running</string>
+    <!-- Under the week's large figures ("12.5 t", "28.2 km", "24 sets"). -->
+    <string name="main_stat_tonnage">lifted in 7 days</string>
+    <string name="main_stat_running">run in 7 days</string>
+    <string name="main_stat_sets">done in 7 days</string>
+    <!-- The unit after a set count set in a large figure. -->
+    <plurals name="main_unit_sets">
+        <item quantity="one">set</item>
+        <item quantity="other">sets</item>
+    </plurals>
     <string name="main_unit_km">km</string>
     <string name="main_unit_klb">klb</string>
     <string name="main_unit_t">t</string>
     <string name="main_segment_lifts">Lifts</string>
     <string name="main_segment_runs">Runs</string>
-    <string name="main_overline_last_12_weeks">Last 12 weeks</string>
     <string name="main_today_axis">Today</string>
     <string name="main_jump_to_month">Jump to month</string>
 
@@ -376,7 +376,7 @@
     <string name="main_glossary_trimp_term">TRIMP</string>
     <string name="main_glossary_trimp_def">Training Impulse: a single number summarizing one session\'s load from its duration and heart-rate intensity. It feeds the CTL/ATL/TSB bookkeeping.</string>
     <string name="main_glossary_hrzones_term">HR zones</string>
-    <string name="main_glossary_hrzones_def">Heart-rate ranges set from your HRmax. Run cards use three: Z1 is easy running you can talk through, where most weekly time goes; Z2 is steady and too hard to chat; Z3 is hard running. The heart-rate zones calculator shows five finer bands: Easy, Marathon, Threshold, Interval and Repetition. The last two go by pace, not heart rate.</string>
+    <string name="main_glossary_hrzones_def">Heart-rate ranges set from your HRmax. A run in History uses three: Z1 is easy running you can talk through, where most weekly time goes; Z2 is steady and too hard to chat; Z3 is hard running. The heart-rate zones calculator shows five finer bands: Easy, Marathon, Threshold, Interval and Repetition. The last two go by pace, not heart rate.</string>
     <string name="main_glossary_volume_term">MEV / MAV / MRV</string>
     <string name="main_glossary_volume_def">Weekly training-volume landmarks, counted as sets per muscle: MEV is the minimum effective volume, MAV the productive middle range, and MRV the maximum you can recover from. They shift with your training age and recovery.</string>
     <string name="main_glossary_maf_term">MAF</string>
@@ -428,7 +428,7 @@
     <string name="profile_export_data_sub">Save every logged set, run and check-in to a file you keep.</string>
     <string name="profile_import_data_sub">Restore from a file you exported. Replaces everything logged now.</string>
 
-    <!-- History: lift session cards + session sheet (URH-3) -->
+    <!-- History: lift session rows + session sheet (URH-3) -->
     <string name="history_session_undated">Undated sets</string>
     <plurals name="history_exercise_count">
         <item quantity="one">%d exercise</item>
@@ -466,12 +466,6 @@
         <item quantity="one">Deletes the %d set logged that day.</item>
         <item quantity="other">Deletes all %d sets logged that day.</item>
     </plurals>
-    <!-- History: activity heatmap legend + spoken summary (URH-3) -->
-    <string name="history_heatmap_desc">%1$d-week activity: %2$s, busiest week %3$s</string>
-    <plurals name="history_active_days">
-        <item quantity="one">%d active day</item>
-        <item quantity="other">%d active days</item>
-    </plurals>
     <plurals name="history_sessions">
         <item quantity="one">%d session</item>
         <item quantity="other">%d sessions</item>
@@ -485,7 +479,7 @@
     <!-- Spoken: %1$s window ("14 days"), %2$s and %3$s distances with spoken units ("12 kilometers"), %4$s day. -->
     <string name="history_bars_desc">%1$s, total %2$s, longest %3$s on %4$s</string>
     <string name="history_bars_desc_empty">%1$s, no distance logged</string>
-    <!-- History: run card titles + duration (URH-12) -->
+    <!-- History: run titles (URH-12) -->
     <string name="history_run_steady">Steady run</string>
     <string name="history_run_interval">Interval run</string>
     <string name="history_run_tempo">Tempo run</string>
@@ -515,7 +509,7 @@
     <string name="plan_set_not_counted">not counted (warm-up or light)</string>
     <string name="plan_skip_exercise">Skip exercise</string>
     <!-- One label and its value, written and spoken: "Skip exercise: Bench press", a
-         coach-export lift line, a heatmap cell, a session-done row. -->
+         coach-export lift line, a session-done row. -->
     <string name="ui_label_value">%1$s: %2$s</string>
     <!-- Keyed on the planned count (%2$d): one planned set reads "0 of 1 set done". -->
     <plurals name="plan_sets_done_cd">
@@ -532,8 +526,8 @@
     <string name="ui_cd_decimal_point">Decimal point</string>
 
     <!-- History (Wave 3): run progress, best efforts, run rating, lift bests (URH-2/4/12) -->
-    <string name="history_progress_overline">Progress</string>
-    <!-- Weekly chart legend for the dashed mark over this week's bar: the plan's run distance this week. -->
+    <string name="history_progress_overline">Distance</string>
+    <!-- Weekly chart legend for the outlined bar of this week: the plan's run distance this week. -->
     <string name="history_weekly_plan_legend">This week\'s plan: %1$s %2$s</string>
     <string name="history_weekly_this_week">This week</string>
     <!-- Spoken: %2$s, %3$s and %5$s distances with spoken units ("46 kilometers"), %4$s the busiest week's Monday. -->
@@ -560,7 +554,8 @@
     <string name="history_workout_type">Run type</string>
     <string name="history_workout_type_cd">Run type, %1$s</string>
     <string name="history_new_best">New best</string>
-    <string name="history_new_best_cd">New best estimated max for %1$s</string>
+    <!-- The mark beside a set or an exercise, spoken: %1$s = the exercise, %2$s = what is measured, %3$s = the figure. -->
+    <string name="history_new_best_cd">New best for %1$s, %2$s %3$s</string>
 
     <!-- Today wiring (Wave 3): plan-item face lines (UXT-7/8, UXL-7/13), run targets -->
     <string name="plan_face_per_side">Per side: %1$s %2$s</string>

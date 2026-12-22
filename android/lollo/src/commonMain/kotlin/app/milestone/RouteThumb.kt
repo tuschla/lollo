@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -21,19 +20,15 @@ import app.milestone.resources.trace_route_cd
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Points a thumbnail draws at most: more would fall on the same pixels. */
-private const val ThumbPoints = 160
-
 /**
- * The shape of a run's route in [Accent], without a map. [segments] is the run's
- * track, split at its GPS pauses; a run without one shows the run icon at the same
- * size, unspoken. North is up in every layout direction.
+ * The shape of a run's route in [Accent], without a map: [route] is
+ * [RunResultView.route], x and y in turn. A run without one shows the run icon at the
+ * same size, unspoken. North is up in every layout direction.
  */
 @Composable
-internal fun RouteThumb(segments: List<List<GpsPoint>>, modifier: Modifier = Modifier) {
-    val track = remember(segments) { RouteTrack(segments) }
+internal fun RouteThumb(route: List<Int>, modifier: Modifier = Modifier) {
     val frame = modifier.size(64.dp, 56.dp)
-    if (track.isEmpty) {
+    if (route.size < 4) {
         Box(frame, contentAlignment = Alignment.Center) {
             Icon(painterResource(Res.drawable.ic_content_run), contentDescription = null, tint = Accent, modifier = Modifier.size(IconSize.Control))
         }
@@ -44,16 +39,25 @@ internal fun RouteThumb(segments: List<List<GpsPoint>>, modifier: Modifier = Mod
     Box(
         frame.clearAndSetSemantics { contentDescription = desc }.drawWithCache {
             val stroke = Stroke(3.5f * density, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            val fit = MercatorFit().apply { fit(track, size.width, size.height, stroke.width, 0f, 0f, 1f, 0f, 0f) }
-            val step = (track.segs.sumOf { it.size } / ThumbPoints).coerceAtLeast(1)
-            val at = FloatArray(2)
+            var maxX = 0
+            var maxY = 0
+            var minX = Int.MAX_VALUE
+            var minY = Int.MAX_VALUE
+            for (i in 0 until route.size - 1 step 2) {
+                minX = minOf(minX, route[i])
+                maxX = maxOf(maxX, route[i])
+                minY = minOf(minY, route[i + 1])
+                maxY = maxOf(maxY, route[i + 1])
+            }
+            val scale = minOf(
+                (size.width - stroke.width) / (maxX - minX).coerceAtLeast(1),
+                (size.height - stroke.width) / (maxY - minY).coerceAtLeast(1),
+            )
             val path = Path()
-            for (seg in track.segs) {
-                for (i in seg.indices) {
-                    if (i % step != 0 && i != seg.lastIndex) continue
-                    fit.project(seg[i].lat, seg[i].lon, at)
-                    if (i == 0) path.moveTo(at[0], at[1]) else path.lineTo(at[0], at[1])
-                }
+            for (i in 0 until route.size - 1 step 2) {
+                val x = size.width / 2 + (route[i] - (minX + maxX) / 2f) * scale
+                val y = size.height / 2 + (route[i + 1] - (minY + maxY) / 2f) * scale
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             onDrawBehind { drawPath(path, color, style = stroke) }
         },
