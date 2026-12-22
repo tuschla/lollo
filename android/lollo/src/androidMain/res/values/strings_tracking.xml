@@ -19,6 +19,9 @@
     <string name="track_notif_progress_pace">Moving %1$s · %2$s now</string>
     <!-- The figures inside the progress line: %1$s = moving time ("23:41"), %2$s = distance ("4.12 km"). -->
     <string name="track_notif_progress_figures">%1$s · %2$s</string>
+    <!-- iOS lock screen, once the app has stopped updating the run's activity. -->
+    <string name="track_live_stale_title">Tracking may have stopped</string>
+    <string name="track_live_stale_text">Open lollo to check your run.</string>
     <string name="track_notif_signal_lost">GPS signal lost. Searching…</string>
     <!-- Guided run: %1$s = the step line ("Rep 2 of 6 · 320 m left"), %2$s = the progress line. -->
     <string name="track_notif_step">%1$s · %2$s</string>

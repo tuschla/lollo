@@ -31,9 +31,10 @@ import kotlinx.serialization.json.put
 internal object ActiveRunStore : AppFeature {
     private const val TAG = "ActiveRunStore"
 
-    // First line marks an active run even before the first fix arrives. Presence
-    // of the file is the real "run in progress" signal; this makes it explicit.
-    private const val HEADER = "{\"run\":\"active\"}"
+    // First line marks an active run even before the first fix arrives, and holds the
+    // id the run is logged under. Presence of the file is the real "run in progress"
+    // signal; this makes it explicit.
+    private fun header(entryId: Long) = "{\"run\":\"active\",\"entry_id\":$entryId}"
 
     // [flush] gives up after this: it runs on the main thread (onTaskRemoved), where
     // a disk hiccup stalling the io thread must not become an ANR.
@@ -59,12 +60,14 @@ internal object ActiveRunStore : AppFeature {
         store.file = path
     }
 
-    /** Start a fresh run's sidecar: truncate and write the active marker. */
+    /** Start a fresh run's sidecar: truncate and write the active marker with the
+     *  run's id ([RunSession.entryId]). */
     fun begin() {
         val s = store
         val f = s.path
+        val header = header(RunSession.entryId())
         s.io.post {
-            runCatching { AppFiles.writeText(f, HEADER + "\n") }
+            runCatching { AppFiles.writeText(f, header + "\n") }
                 .onFailure { PlatformLog.w(TAG, "could not start the run's sidecar", it) }
         }
     }
@@ -116,11 +119,17 @@ internal object ActiveRunStore : AppFeature {
         if (!AppFiles.exists(f)) return RecoveredTrack(emptyList(), emptyList())
         val out = ArrayList<GpsPoint>()
         val starts = ArrayList<Int>()
+        var entryId = 0L
         var unreadable = 0
         runCatching {
             AppFiles.forEachLine(f) { line ->
                 val t = line.trim()
-                if (t.isEmpty() || t.startsWith("{\"run\"")) return@forEachLine
+                if (t.isEmpty()) return@forEachLine
+                if (t.startsWith("{\"run\"")) {
+                    runCatching { coreJson.parseToJsonElement(t).jsonObject["entry_id"]?.jsonPrimitive?.long }
+                        .getOrNull()?.let { entryId = it }
+                    return@forEachLine
+                }
                 runCatching {
                     val o = coreJson.parseToJsonElement(t).jsonObject
                     val p = GpsPoint(
@@ -137,7 +146,7 @@ internal object ActiveRunStore : AppFeature {
         if (unreadable > 0) PlatformLog.w(TAG, "skipped $unreadable unreadable sidecar lines")
         // Thin to the save cap so RunSession's restored track holds what a save would
         // send (this list still peaks at every recorded fix while reading).
-        return thinForRecovery(out, segmentStarts = starts)
+        return thinForRecovery(out, segmentStarts = starts, entryId = entryId)
     }
 
     /** Clean stop / abandon: delete the sidecar so no recovery is offered. Queued
@@ -194,8 +203,9 @@ internal object ActiveRunStore : AppFeature {
         pts: List<GpsPoint>,
         maxPoints: Int = CoreConstants.TRACK_DECIMATION_CAP,
         segmentStarts: Collection<Int> = emptyList(),
+        entryId: Long = 0L,
     ): RecoveredTrack {
         val (thinned, starts) = thinTrack(pts, maxPoints, segmentStarts)
-        return RecoveredTrack(thinned, starts)
+        return RecoveredTrack(thinned, starts, entryId)
     }
 }

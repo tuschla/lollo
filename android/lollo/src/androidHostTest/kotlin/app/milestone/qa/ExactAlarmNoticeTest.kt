@@ -1,13 +1,17 @@
 package app.milestone.qa
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.LoopRepeatGuardMs
 import app.milestone.EventDispatcher
@@ -26,10 +30,11 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
 
 /**
- * The set loop's exact-alarm notice over the real core (SDK 34, exact alarms not
- * allowed, as on a new Android 14+ install): it shows after the first logged set
- * starts a rest, "Dismiss" ends it for good, and "Allow exact alarms" opens the
- * system screen for this app.
+ * The set loop's notice about the rest-done alert over the real core (SDK 34, exact
+ * alarms not allowed, as on a new Android 14+ install): it shows after the first
+ * logged set starts a rest, "Dismiss" ends it for good, and "Allow exact alarms"
+ * opens the system screen for this app. While notifications are not allowed either it
+ * asks for those.
  */
 @RunWith(RobolectricTestRunner::class)
 class ExactAlarmNoticeTest {
@@ -39,17 +44,19 @@ class ExactAlarmNoticeTest {
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
     private val notice = hasTestTag("exact-alarm-notice")
+    private val notificationsNotice = hasTestTag("notifications-notice")
 
     @Before
     fun setUp() {
         QaHarness.reset(ctx)
+        shadowOf(ctx as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
     }
 
     @After
     fun tearDown() = QaHarness.teardown()
 
-    private fun noticeShown() = rule.onAllNodes(notice).fetchSemanticsNodes().isNotEmpty()
+    private fun noticeShown(node: SemanticsMatcher = notice) = rule.onAllNodes(node).fetchSemanticsNodes().isNotEmpty()
 
     /** Open today's first plan item in the set loop; returns its planned set count. */
     private fun openLoop(): Int {
@@ -100,5 +107,42 @@ class ExactAlarmNoticeTest {
         assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, started.action)
         assertEquals("package:${ctx.packageName}", started.dataString)
         assertEquals("gone once used", false, noticeShown())
+    }
+
+    /** A new Android 13+ install, notifications not allowed: no rest-done alert can
+     *  show, so the loop asks for notifications and says nothing of exact alarms. */
+    @Test
+    fun withoutNotificationsTheLoopAsksForThemInstead() {
+        shadowOf(ctx as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val sets = openLoop()
+        logSet(1, sets)
+        assertEquals("notice about exact alarms", false, noticeShown())
+        assertEquals("notice about notifications", true, noticeShown(notificationsNotice))
+    }
+
+    /** The action opens the system prompt; answered "no" for good, it opens the app's
+     *  notification settings, and the notice goes once they allow notifications. */
+    @Test
+    fun allowNotificationsAsksTheSystemThenOpensTheSettings() {
+        shadowOf(ctx as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        logSet(1, openLoop())
+        rule.onNode(hasText(str(R.string.log_rest_notifications_allow)) and hasClickAction()).performClick()
+        rule.waitForIdle()
+        lastScenario!!.onActivity { activity ->
+            val asked = checkNotNull(shadowOf(activity).lastRequestedPermission) { "no system prompt" }
+            assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), asked.requestedPermissions.toList())
+            activity.onRequestPermissionsResult(asked.requestCode, asked.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED))
+        }
+        rule.waitForIdle()
+        assertEquals("not allowed yet", true, noticeShown(notificationsNotice))
+        rule.onNode(hasText(str(R.string.reminder_open_settings)) and hasClickAction()).performClick()
+        rule.waitForIdle()
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(ctx as Application).nextStartedActivity.action)
+
+        lastScenario!!.moveToState(Lifecycle.State.STARTED)
+        shadowOf(ctx as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        lastScenario!!.moveToState(Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+        assertEquals("gone once allowed", false, noticeShown(notificationsNotice))
     }
 }

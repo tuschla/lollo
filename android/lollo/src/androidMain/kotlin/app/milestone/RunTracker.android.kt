@@ -10,13 +10,13 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
@@ -96,15 +96,8 @@ private object ServiceGrants : RunServiceGrants {
     override fun openNotificationSettings(ctx: Context) = ctx.openFirst(appNotificationSettingsIntent(ctx))
 
     @Composable
-    override fun rememberNotificationPrompt(onResult: () -> Unit): () -> Unit {
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onResult() }
-        return remember(launcher) {
-            {
-                // Below API 33 posting needs no runtime grant, so there is nothing to ask.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
+    override fun rememberNotificationPrompt(onResult: () -> Unit): () -> Unit =
+        rememberNotificationPermissionRequest(LocalContext.current, onResult)
 
     override fun isBatteryUnrestricted(ctx: Context): Boolean {
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager

@@ -138,6 +138,8 @@ struct RunLive: Codable, Hashable {
     var pauseLabel: String
     var resumeLabel: String
     var stopLabel: String
+    var staleTitle: String
+    var staleText: String
     var accentLight: String
     var accentDark: String
 }

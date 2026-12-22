@@ -74,6 +74,8 @@ jobs:
             || { echo "::error::the APK isn't signed with the release key"; exit 1; }
           mkdir -p build/release
           cp "$apk" "build/release/lollo-$VERSION.apk"
+          # Turns the minified names in a user's stack trace back into the source's.
+          cp android/app/build/outputs/mapping/release/mapping.txt "build/release/lollo-$VERSION-mapping.txt"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -111,7 +113,7 @@ jobs:
         run: |
           cd build/release
           mv lollo-unsigned.ipa "lollo-$VERSION-unsigned.ipa"
-          sha256sum "lollo-$VERSION.apk" "lollo-$VERSION-unsigned.ipa" > SHA256SUMS
+          sha256sum "lollo-$VERSION.apk" "lollo-$VERSION-unsigned.ipa" "lollo-$VERSION-mapping.txt" > SHA256SUMS
           cat SHA256SUMS
           previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
           {
@@ -128,4 +130,4 @@ jobs:
             fi
           } > notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "lollo $VERSION" --notes-file notes.md \
-            "lollo-$VERSION.apk" "lollo-$VERSION-unsigned.ipa" SHA256SUMS
+            "lollo-$VERSION.apk" "lollo-$VERSION-unsigned.ipa" "lollo-$VERSION-mapping.txt" SHA256SUMS

@@ -84,6 +84,10 @@ internal fun runSurfaceLine(phase: RunSurfacePhase, progress: String?, paceNow: 
     RunSurfacePhase.Locating -> RunSurfaceLine.Literal(Res.string.track_notif_locate_text)
 }
 
+/** Skip step shows while a guided run records and a step is left. */
+internal val RunSurfaceState.canSkipStep: Boolean
+    get() = phase == RunSurfacePhase.Recording && step?.finished == false
+
 /**
  * One frame of a run for its system surface: the phase, moving time, distance, the
  * current pace (canonical min/km, NaN while there is none), the user's distance
@@ -114,7 +118,9 @@ internal fun RunRecorder.surfaceState(): RunSurfaceState = RunSurfaceState(
  * [RunSurfaceState] in words: [title]; [chip]; [line], the notification's whole
  * content line; its parts for the Live Activity's tiles: [text] where the line is
  * fixed, else the moving [time], [distance] and current [pace] (null where the line
- * has none); a guided run's [step] line (it leads the line while recording).
+ * has none); a guided run's step for the activity's own line ([step]), which leads
+ * [line] while recording. An open step's [line] names the notification's Skip step
+ * button; the activity has no such button, so its [step] is the step's title alone.
  */
 internal data class RunSurfaceText(
     val title: String,
@@ -139,7 +145,7 @@ internal fun runSurfaceText(state: RunSurfaceState, res: PlatformResources): Run
     val distance = if (state.hasTrack) runDistLabel(state.distanceKm, unit) else null
     val paceNow = state.paceMinPerKm.takeIf { it.isFinite() }?.let { "${formatPaceMinutes(paceInUnit(it, unit))} ${unit.paceSuffix}" }
     val spec = runSurfaceLine(state.phase, distance?.let { res.getString(Res.string.track_notif_progress_figures, time, it) }, paceNow)
-    val step = state.step?.takeIf { state.phase == RunSurfacePhase.Recording }?.let { runStepLine(res, it) }
+    val step = state.step?.takeIf { state.phase == RunSurfacePhase.Recording }
     val line = when (spec) {
         is RunSurfaceLine.Literal -> res.getString(spec.res)
         is RunSurfaceLine.Progress -> {
@@ -148,7 +154,7 @@ internal fun runSurfaceText(state: RunSurfaceState, res: PlatformResources): Run
             } else {
                 res.getString(Res.string.track_notif_progress, spec.text)
             }
-            if (step != null) res.getString(Res.string.track_notif_step, step, base) else base
+            if (step != null) res.getString(Res.string.track_notif_step, runStepLine(res, step), base) else base
         }
         is RunSurfaceLine.PausedProgress -> res.getString(spec.res, spec.progress)
     }
@@ -160,6 +166,6 @@ internal fun runSurfaceText(state: RunSurfaceState, res: PlatformResources): Run
         time = time,
         distance = if (spec is RunSurfaceLine.Literal) null else distance,
         pace = (spec as? RunSurfaceLine.Progress)?.paceNow,
-        step = step,
+        step = step?.let { p -> p.step?.takeIf { p.open }?.let { runStepTitle(res, it) } ?: runStepLine(res, p) },
     )
 }

@@ -68,9 +68,6 @@ import app.milestone.resources.log_discard_confirm
 import app.milestone.resources.log_effort_cd
 import app.milestone.resources.log_effort_cd_1
 import app.milestone.resources.log_effort_cd_4plus
-import app.milestone.resources.log_exact_alarm_allow
-import app.milestone.resources.log_exact_alarm_caption
-import app.milestone.resources.log_exact_alarm_dismiss
 import app.milestone.resources.log_exercise_search_hint
 import app.milestone.resources.log_field_added_load
 import app.milestone.resources.log_field_exercise
@@ -640,22 +637,7 @@ fun LogSetEditor(
                     showDone = loggedToday && primary != LoopPrimary.FinishSession,
                 )
             }
-            // Shown once, after the first rest started without exact alarms
-            // (Android 12+): the rest-done alert may then come late while the app
-            // is in the background. Either action ends it for good.
-            val askExactAlarms by RestAlarm.exactAlarmPrompt.collectAsState()
-            if (askExactAlarms) {
-                Column(Modifier.fillMaxWidth().testTag("exact-alarm-notice")) {
-                    InlineNotice(stringResource(Res.string.log_exact_alarm_caption))
-                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
-                        TextAction(stringResource(Res.string.log_exact_alarm_dismiss), onClick = { RestAlarm.dismissExactAlarmPrompt(ctx) })
-                        TextAction(stringResource(Res.string.log_exact_alarm_allow), onClick = {
-                            RestAlarm.dismissExactAlarmPrompt(ctx)
-                            RestAlarm.openExactAlarmSettings(ctx)
-                        })
-                    }
-                }
-            }
+            RestAlarmNotice()
             if (confirmDone) {
                 AppDialog(
                     onDismiss = { confirmDone = false },
@@ -1046,8 +1028,8 @@ private const val UnsetRepsCentre = 9
  *  covers the rest end and no notification is posted. Lives for the whole loop
  *  sheet, not one exercise's readout: switching exercise mid-rest never hands
  *  the countdown to a notification while the app is open. Each resume also
- *  re-checks the exact-alarm grant (the user may be back from the system screen
- *  the loop's notice opens). */
+ *  re-checks the alert's grants (the user may be back from the system prompt or
+ *  screen that [RestAlarmNotice] opens). */
 @Composable
 internal fun RestAlarmInAppScope() {
     val ctx = currentPlatformContext()
@@ -1057,7 +1039,7 @@ internal fun RestAlarmInAppScope() {
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     RestAlarm.setInAppVisible(ctx, true)
-                    RestAlarm.recheckExactAlarms(ctx)
+                    RestAlarm.recheckGrants(ctx)
                 }
                 Lifecycle.Event.ON_PAUSE -> RestAlarm.setInAppVisible(ctx, false)
                 else -> Unit

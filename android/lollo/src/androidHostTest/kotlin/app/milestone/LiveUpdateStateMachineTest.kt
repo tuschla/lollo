@@ -269,7 +269,7 @@ class LiveUpdateStateMachineTest {
                 w < 97 -> {
                     val exact = rng.nextBoolean()
                     ShadowAlarmManager.setCanScheduleExactAlarms(exact)
-                    RestAlarm.recheckExactAlarms(app)
+                    RestAlarm.recheckGrants(app)
                     "exact alarms=$exact"
                 }
                 else -> { val on = rng.nextBoolean(); AppSettings.setRestAlert(app, on); "rest alert=$on" }

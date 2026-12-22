@@ -104,7 +104,7 @@ class SessionReminderTest {
     private fun text(n: Notification?) = n?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
     private fun destOf(pi: PendingIntent): String? = shadowOf(pi).savedIntent.getStringExtra(EXTRA_DEST)
     private fun alarms(): List<ShadowAlarmManager.ScheduledAlarm> = shadowOf(am).scheduledAlarms
-    private fun fire() = SessionReminderReceiver().onReceive(app, Intent(AndroidReminder.ACTION_FIRE))
+    private fun fire() = fireReminder(app)
     private fun millis(at: String, z: String) = LocalDateTime.parse(at).atZone(ZoneId.of(z)).toInstant().toEpochMilli()
 
     /** Forget the days already reminded (one reminder per local day), so a test
@@ -564,6 +564,30 @@ class SessionReminderTest {
         TestClock.offsetMillis = millis("2026-10-30T08:00:00", "Europe/Berlin") - System.currentTimeMillis()
         store(liftDay())
         assertNull("Thursday's reminder on Friday", posted())
+    }
+
+    /** The alarm is inexact: a 23:30 reminder delivered at 00:15 is for the day that
+     *  ended. It posts nothing for the new day, whose own 23:30 reminder still comes. */
+    @Test
+    fun aReminderDeliveredAfterMidnightLeavesTheNewDaysReminder() {
+        fun at(time: String) {
+            TestClock.offsetMillis = millis(time, "Europe/Berlin") - System.currentTimeMillis()
+        }
+        fun dueIntent() = Intent(shadowOf(alarms().single().operation).savedIntent)
+        at("2026-10-29T22:00:00")
+        SessionReminder.setMinuteOfDay(app, 23 * 60 + 30)
+        SessionReminder.setEnabled(app, true)
+        val thursdays = dueIntent()
+
+        at("2026-10-30T00:15:00")
+        store(liftDay())
+        SessionReminderReceiver().onReceive(app, thursdays)
+        assertNull("Friday's session at 00:15", posted())
+        assertEquals(millis("2026-10-30T23:30:00", "Europe/Berlin"), alarms().single().triggerAtTime)
+
+        at("2026-10-30T23:30:30")
+        SessionReminderReceiver().onReceive(app, dueIntent())
+        assertEquals("Friday's own reminder", "Upper body", title(posted()))
     }
 
     private fun fireOn(day: Long, snapshot: WidgetSnapshot) {

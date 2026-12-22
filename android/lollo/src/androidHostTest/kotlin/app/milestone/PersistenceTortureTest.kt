@@ -357,6 +357,21 @@ class PersistenceTortureTest {
         assertEquals("the unsaved event stays unsaved", 0, entryIdCount(torn.entryId))
     }
 
+    /**
+     * The recovery file of a saved run is deleted once the save is reported
+     * persisted, so the run must be on disk by then. `/dev/null` takes the append
+     * and refuses the sync (EINVAL): a run is not persisted there, while a set, which
+     * has no recovery file, is not synced.
+     */
+    @Test
+    fun aRunIsPersistedOnlyOnceTheLogIsSynced() {
+        fun engine() = DurableCore(FakeCore()).also { it.restore(File("/dev/null")) }
+        val run = Event.LogRunTrack(points = emptyList(), hrPctMax = 0.0)
+        assertTrue("a set", engine().send(next).persisted)
+        assertFalse("a run", engine().send(run).persisted)
+        assertFalse("a batch with a run", engine().sendAll(listOf(run, next)).persisted)
+    }
+
     /** Read-only storage: boot still restores, a torn tail it can't heal arms the
      *  newline guard, an append is reported not persisted (never a crash), and the
      *  run sidecar and settings degrade silently. */

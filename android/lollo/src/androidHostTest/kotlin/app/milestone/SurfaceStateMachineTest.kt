@@ -461,7 +461,7 @@ class SurfaceStateMachineTest {
         private fun deliver(intent: Intent) {
             when (intent.action) {
                 AndroidReminder.ACTION_FIRE -> {
-                    val expect = expectPost()
+                    val expect = expectPost(intent.getLongExtra(AndroidReminder.EXTRA_DAY, -1L))
                     SessionReminderReceiver().onReceive(app, intent)
                     observe("reminder alarm", fromAlarm = true)
                     if (expect != null) assertNotNull("the reminder alarm posted nothing for ${world.describe(today)}", shown)
@@ -473,8 +473,9 @@ class SurfaceStateMachineTest {
 
         /** Today's open session when the stored snapshot itself is today's and fresh
          *  and the alarm has not posted a reminder for today's date yet (the reminder
-         *  must then post); null when it need not. */
-        private fun expectPost(): Session? {
+         *  must then post); null when it need not, as after the alarm's own [day]. */
+        private fun expectPost(day: Long): Session? {
+            if (day != today) return null
             val s = WidgetSnapshotStore.read(app) ?: return null
             if (!SessionReminder.setting(app).enabled || s.stale || s.epochDay != today || today in alarmDays) return null
             val open = world.openToday(today) ?: return null

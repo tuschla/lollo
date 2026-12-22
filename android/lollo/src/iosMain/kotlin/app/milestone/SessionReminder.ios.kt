@@ -19,8 +19,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
+import platform.Foundation.NSCalendar
+import platform.Foundation.NSCalendarIdentifierGregorian
 import platform.Foundation.NSDateComponents
+import platform.Foundation.NSTimeZone
 import platform.Foundation.NSURL
+import platform.Foundation.localTimeZone
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationOpenNotificationSettingsURLString
 import platform.UserNotifications.UNCalendarNotificationTrigger
@@ -166,16 +170,24 @@ internal object IosReminder : SessionReminderPort {
             setCategoryIdentifier(reminder.action.category)
             setUserInfo(mapOf<Any?, Any?>(NOTIF_KEY_DEST to OpenDest.Today.wire, NOTIF_KEY_ACTION_DEST to reminder.action.dest.wire))
         }
-        val date = LocalDate.fromEpochDays(day.toInt())
-        val components = NSDateComponents().apply {
-            year = date.year.toLong()
-            month = date.month.number.toLong()
-            this.day = date.day.toLong()
-            hour = (minuteOfDay / 60).toLong()
-            minute = (minuteOfDay % 60).toLong()
-        }
-        val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = false)
+        val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(reminderComponents(day, minuteOfDay), repeats = false)
         return UNNotificationRequest.requestWithIdentifier(idOf(day), content, trigger)
+    }
+}
+
+/** Local [minuteOfDay] of epoch [day] for a calendar trigger. The numbers are
+ *  Gregorian and say so: without a calendar the system reads them in the phone's,
+ *  where 2026 is a year long past or far ahead (Buddhist, Japanese). The time zone
+ *  follows the phone's, as it does without a calendar. */
+internal fun reminderComponents(day: Long, minuteOfDay: Int): NSDateComponents {
+    val date = LocalDate.fromEpochDays(day.toInt())
+    return NSDateComponents().apply {
+        calendar = NSCalendar.calendarWithIdentifier(NSCalendarIdentifierGregorian)?.apply { timeZone = NSTimeZone.localTimeZone }
+        year = date.year.toLong()
+        month = date.month.number.toLong()
+        this.day = date.day.toLong()
+        hour = (minuteOfDay / 60).toLong()
+        minute = (minuteOfDay % 60).toLong()
     }
 }
 

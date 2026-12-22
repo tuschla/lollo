@@ -102,6 +102,9 @@ internal data class StepProgress(
     val next: RunStep?,
 ) {
     val finished: Boolean get() = step == null
+
+    /** The current step has no length: it ends when the runner skips it. */
+    val open: Boolean get() = step != null && remainingSec == null && remainingM == null
 }
 
 /**

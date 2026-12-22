@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 internal object RestAlarm {
     private class State {
         val running = MutableStateFlow<RestRun?>(null)
-        val exactAlarmPrompt = MutableStateFlow(false)
+        val notice = MutableStateFlow<RestNotice?>(null)
 
         // The running rest's end alert is still to come.
         var pending = false
@@ -44,10 +44,10 @@ internal object RestAlarm {
 
     val running: StateFlow<RestRun?> get() = state.running
 
-    /** The set loop shows its one-time notice: exact alarms are not allowed, so
-     *  the rest-done alert may come late while the app is in the background.
-     *  Always false where the platform has no such permission (iOS). */
-    val exactAlarmPrompt: StateFlow<Boolean> get() = state.exactAlarmPrompt
+    /** What the set loop says about the rest-done alert ([RestAlarmNotice]); null
+     *  when it comes on time or the user dismissed the notice. Always null where the
+     *  system asks by itself (iOS). */
+    val notice: StateFlow<RestNotice?> get() = state.notice
 
     /** The loop's rest readout is on a resumed screen: its own cue covers the rest end. */
     val inAppVisible: Boolean get() = state.inAppVisible
@@ -71,8 +71,25 @@ internal object RestAlarm {
             }
             RestCountdown.WholeRest -> RestAlarmPlatform.showCountdown(ctx, run, null)
         }
-        if (s.alarmInexact && RestAlarmPlatform.exactAlarms?.promptDone(ctx) == false) s.exactAlarmPrompt.value = true
+        s.notice.value = dueNotice(ctx, s.alarmInexact)
     }
+
+    /** Without notifications there is no alert at all, so nothing is said of a late one. */
+    private fun dueNotice(ctx: PlatformContext, inexact: Boolean): RestNotice? {
+        val notifications = RestAlarmPlatform.notifications
+        val due = when {
+            notifications != null && !notifications.allowed(ctx) -> RestNotice.NotificationsOff
+            inexact -> RestNotice.LateAlarm
+            else -> return null
+        }
+        return due.takeIf { it.grant?.noticeDone(ctx) == false }
+    }
+
+    private val RestNotice.grant: RestGrant?
+        get() = when (this) {
+            RestNotice.NotificationsOff -> RestAlarmPlatform.notifications
+            RestNotice.LateAlarm -> RestAlarmPlatform.exactAlarms
+        }
 
     /** Drop the running rest (an undone set, the loop closed with "Done for now"
      *  or "Finish session"), its alert and anything it posted. */
@@ -152,27 +169,31 @@ internal object RestAlarm {
         if (RestAlarmPlatform.countdown == RestCountdown.OffLoop) RestAlarmPlatform.hideCountdown(ctx)
     }
 
-    /** The set loop is in front again: once exact alarms are allowed (the user is
-     *  back from the system screen) the notice goes, and a running rest's inexact
-     *  alarm is set again as an exact one. */
-    fun recheckExactAlarms(ctx: PlatformContext) {
-        val exact = RestAlarmPlatform.exactAlarms ?: return
-        if (!exact.allowed(ctx)) return
+    /** The set loop is in front again, maybe back from a system prompt or screen: the
+     *  notice goes once what it asked for is allowed, and with exact alarms allowed a
+     *  running rest's inexact alarm is set again as an exact one. */
+    fun recheckGrants(ctx: PlatformContext) {
         val s = state
-        s.exactAlarmPrompt.value = false
+        if (s.notice.value?.grant?.allowed(ctx) == true) s.notice.value = null
+        if (RestAlarmPlatform.exactAlarms?.allowed(ctx) != true) return
         val run = s.running.value ?: return
         val left = run.endAtMillis - AppClock.nowMillis()
         if (s.pending && s.alarmInexact && left > 0) s.alarmInexact = RestAlarmPlatform.arm(ctx, run, left)
     }
 
-    /** The notice was dismissed or its action used: it is not shown again. */
-    fun dismissExactAlarmPrompt(ctx: PlatformContext) {
-        RestAlarmPlatform.exactAlarms?.setPromptDone(ctx)
-        state.exactAlarmPrompt.value = false
+    /** The shown notice is done with: that one is not shown again. */
+    fun dismissNotice(ctx: PlatformContext) {
+        val s = state
+        s.notice.value?.grant?.setNoticeDone(ctx)
+        s.notice.value = null
     }
 
-    /** The notice's action: the system screen where the user allows exact alarms
-     *  for this app (the notice only shows where there is one). */
+    /** Asking for notifications would show no system prompt: only the settings can
+     *  allow them. */
+    fun notificationPromptBlocked(ctx: PlatformContext): Boolean = RestAlarmPlatform.notifications?.promptBlocked(ctx) == true
+
+    /** The late-alarm notice's action: the system screen where the user allows exact
+     *  alarms for this app (the notice only shows where there is one). */
     fun openExactAlarmSettings(ctx: PlatformContext) {
         RestAlarmPlatform.exactAlarms?.openSettings(ctx)
     }
@@ -191,16 +212,35 @@ internal enum class RestCountdown {
     WholeRest,
 }
 
-/** The user's grant for exact alarms (Android 12+): without it the rest-end
- *  alert may come late, and the set loop asks once. */
-internal interface ExactAlarms {
+/** What the set loop says about a rest-done alert that will not come as it should. */
+internal enum class RestNotice {
+    /** The app may not post notifications: no alert while it is in the background. */
+    NotificationsOff,
+
+    /** Exact alarms are not allowed: the alert may come late. */
+    LateAlarm,
+}
+
+/** A grant the rest-done alert needs from the user; without it the set loop asks,
+ *  until its notice is done with. */
+internal interface RestGrant {
     fun allowed(ctx: PlatformContext): Boolean
 
-    /** The loop's notice was dismissed or its action used (kept across processes). */
-    fun promptDone(ctx: PlatformContext): Boolean
+    /** The loop's notice is not shown again (kept across processes). */
+    fun noticeDone(ctx: PlatformContext): Boolean
 
-    fun setPromptDone(ctx: PlatformContext)
+    fun setNoticeDone(ctx: PlatformContext)
+}
 
+/** The grant to post notifications (asked by the system prompt from Android 13 on). */
+internal interface NotificationGrant : RestGrant {
+    /** The system would show no prompt; its settings are the only way left. */
+    fun promptBlocked(ctx: PlatformContext): Boolean
+}
+
+/** The user's grant for exact alarms (Android 12+): without it the rest-end alert
+ *  may come late. */
+internal interface ExactAlarms : RestGrant {
     /** The system screen where the user allows exact alarms for this app. */
     fun openSettings(ctx: PlatformContext)
 }
@@ -208,6 +248,9 @@ internal interface ExactAlarms {
 /** What a platform shows of the rest timer; [RestAlarm] decides when. */
 internal expect object RestAlarmPlatform {
     val countdown: RestCountdown
+
+    /** Null where [arm] makes the system ask (iOS). */
+    val notifications: NotificationGrant?
 
     /** Null where the rest-end alert is always on time (iOS). */
     val exactAlarms: ExactAlarms?

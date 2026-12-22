@@ -280,6 +280,7 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
         log = null
         lastGoodView = null
         appendTornGuard = false
+        unwrittenRuns.clear()
         lastSetToday = null
         viewStale = false
         logDegraded = false
@@ -294,6 +295,10 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
     // (newline-less) partial line in the log; the next append leads with a newline
     // so two events can never glue into one unparseable line.
     private var appendTornGuard = false
+
+    // The lines of runs the core holds but the log does not (their append failed), by
+    // entry id, for the next try to save them ([saveRun]).
+    private val unwrittenRuns = HashMap<Long, String>()
 
     // The last SetToday applied: it is not in the log, so [replayLogAfterReset]
     // re-sends it after a panic_reset rebuild.
@@ -339,19 +344,23 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
         if (event is Event.SetToday) lastSetToday = event
         val file = log
         if (!event.persist || file == null) return Applied.Saved
-        return try {
-            val prefix = if (appendTornGuard) "\n" else ""
-            AppFiles.append(file, prefix + wire + "\n")
-            appendTornGuard = false
-            Applied.Saved
-        } catch (e: Exception) {
-            // Disk full / IO error: the in-memory core already applied the event, so
-            // the UI shows it, but it is gone after the next restart; the caller
-            // tells the user.
-            appendTornGuard = true
-            PlatformLog.w("Core", "failed to persist event to log", e)
-            Applied.NotPersisted
-        }
+        if (append(file, wire)) return Applied.Saved
+        if (event is Event.LogRunTrack) unwrittenRuns[event.entryId] = wire
+        return Applied.NotPersisted
+    }
+
+    /** Append one event's [wire] line. False on a full disk or an IO error: the
+     *  in-memory core already applied the event, so the UI shows it, but it is gone
+     *  after the next restart; the caller tells the user. */
+    private fun append(file: AppPath, wire: String): Boolean = try {
+        val prefix = if (appendTornGuard) "\n" else ""
+        AppFiles.append(file, prefix + wire + "\n")
+        appendTornGuard = false
+        true
+    } catch (e: Exception) {
+        appendTornGuard = true
+        PlatformLog.w("Core", "failed to persist event to log", e)
+        false
     }
 
     /** Replay [lines] into the native core with [replayLog]'s panic-reset recovery.
@@ -371,6 +380,8 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
      *  the log) so the rebuilt core keeps the clock it had before the reset. Reads
      *  the log read-only ([EventLog.read]): boot already repaired it. */
     private fun replayLogAfterReset() {
+        // The rebuilt core no longer holds them: a new try sends them afresh.
+        unwrittenRuns.clear()
         val file = log ?: return
         val lines = try {
             EventLog.read(file, this).lines
@@ -383,16 +394,45 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
         lastSetToday?.let { bridge.update(it.toJson().toString().encodeToByteArray()) }
     }
 
-    override fun send(event: Event): SendResult = synchronized(this) {
-        val applied = apply(event)
-        val view = currentView()
-        SendResult(
-            view,
-            accepted = applied != Applied.Rejected,
-            persisted = applied != Applied.NotPersisted,
-            stale = viewStale || logDegraded,
-        )
+    /** Put the log on the disk once [events] logged a GPS run: the caller deletes the
+     *  run's recovery file ([ActiveRunStore]) as soon as the run is reported persisted,
+     *  and a power loss may keep that delete while it loses an unsynced append. Once
+     *  per turn, and for no other event: a sync can take hundreds of milliseconds.
+     *  False when the disk refused it. */
+    private fun syncRuns(events: List<Event>): Boolean = events.none { it is Event.LogRunTrack } || syncLog()
+
+    /** Put everything logged so far on the disk; false when it refused. */
+    fun syncLog(): Boolean = synchronized(this) {
+        val file = log ?: return true
+        try {
+            sync(file)
+            true
+        } catch (e: Exception) {
+            PlatformLog.w("Core", "event log not synced", e)
+            false
+        }
     }
+
+    /** [AppFiles.sync]; a test's disk may refuse it. */
+    internal open fun sync(file: AppPath) = AppFiles.sync(file)
+
+    /**
+     * Log the recorded run [event], once however often its save is tried: the core
+     * stores a second `LogRunTrack` of the same id as a second run. A run the core
+     * already holds is not sent again; what the failed try left undone is made up
+     * for (its line written, the log synced).
+     */
+    fun saveRun(event: Event.LogRunTrack): SendResult = synchronized(this) {
+        val view = currentView()
+        if (view.runs.none { it.entry_id == event.entryId }) return send(event)
+        val file = log
+        val wire = unwrittenRuns[event.entryId]
+        val written = wire == null || file == null || append(file, wire)
+        if (written) unwrittenRuns.remove(event.entryId)
+        SendResult(view, accepted = true, persisted = written && syncLog(), stale = viewStale || logDegraded)
+    }
+
+    override fun send(event: Event): SendResult = sendAll(listOf(event))
 
     /** Apply a batch of events under ONE lock turn, then decode the view a
      *  SINGLE time (a multi-activity import builds several runs and would otherwise
@@ -408,6 +448,7 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
                 Applied.Saved -> {}
             }
         }
+        if (!syncRuns(events)) persisted = false
         val view = currentView()
         SendResult(view, accepted, persisted, stale = viewStale || logDegraded)
     }

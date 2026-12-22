@@ -407,8 +407,9 @@ fun RunTrackingScreen(
         // dispatch (Compose's test environment) would otherwise continue on the IO
         // thread, where the notice (an Android Toast) throws and the save never finishes.
         scope.launch(Dispatchers.Main.immediate, start = CoroutineStart.ATOMIC) {
-            // The saved run's identity, for the confirmation's "View".
-            val entryId = EntryIds.next()
+            // The saved run's identity, the same when a failed save is tried again;
+            // also for the confirmation's "View".
+            val entryId = RunSession.entryId()
             var runObservedAt = 0L
             // The send→clearSync→reset(→onFinish) orchestration lives in the
             // pure-ish [runSaveCriticalSection] so it can be unit-tested against a
@@ -431,7 +432,7 @@ fun RunTrackingScreen(
                             // INTERVAL verdict on its own.
                             val event = RunSession.trackEventForCore(entryId, workoutType, sessionRpe)
                             runObservedAt = event.observedAt
-                            val result = AppCore.engine.send(event)
+                            val result = AppCore.engine.saveRun(event)
                             // A rejected/panicked send, or one accepted in memory whose
                             // log append failed (disk full), must not silently drop the
                             // captured run: throw so the critical section's onFailure

@@ -82,6 +82,7 @@ class RunTrackingService : Service() {
     private val openTrackerPending by lazy { openPendingIntent(this, OpenDest.Track) }
     private val pausePending by lazy { servicePendingIntent(ACTION_PAUSE) }
     private val resumePending by lazy { servicePendingIntent(ACTION_RESUME) }
+    private val skipStepPending by lazy { servicePendingIntent(ACTION_SKIP_STEP) }
     private val stopServicePending by lazy { servicePendingIntent(ACTION_STOP) }
     private val dismissPending by lazy { servicePendingIntent(ACTION_NOTIF_DISMISSED) }
     private var cachedBuilder: NotificationCompat.Builder? = null
@@ -338,6 +339,10 @@ class RunTrackingService : Service() {
             ACTION_PAUSE -> recorder.setPaused(true)
             ACTION_RESUME -> recorder.setPaused(false)
             ACTION_START_NOW -> recorder.startNow()
+            ACTION_SKIP_STEP -> {
+                RunSession.skipStep(AppClock.monotonicMillis())
+                notifyIfChanged()
+            }
             ACTION_NOTIF_DISMISSED -> notifDismissed = true
         }
         // NOT_STICKY: if the OS kills us mid-run it must not recreate the service
@@ -383,11 +388,18 @@ class RunTrackingService : Service() {
 
     /** What decides the title and which actions show; [buildNotification] caches one
      *  builder per shape. */
-    private data class NotifShape(val title: StringResource, val canPause: Boolean, val paused: Boolean, val ownsRun: Boolean)
+    private data class NotifShape(
+        val title: StringResource,
+        val canPause: Boolean,
+        val paused: Boolean,
+        val canSkipStep: Boolean,
+        val ownsRun: Boolean,
+    )
 
     private fun buildNotification(frame: RunNotifFrame): Notification {
-        val phase = recorder.surfaceState().phase
-        val shape = NotifShape(phase.titleRes, phase.canPause, phase == RunSurfacePhase.Paused, phase != RunSurfacePhase.Locating)
+        val state = recorder.surfaceState()
+        val phase = state.phase
+        val shape = NotifShape(phase.titleRes, phase.canPause, phase == RunSurfacePhase.Paused, state.canSkipStep, phase != RunSurfacePhase.Locating)
         val builder = cachedBuilder?.takeIf { cachedShape == shape } ?: buildBuilder(shape).also {
             cachedBuilder = it
             cachedShape = shape
@@ -413,6 +425,8 @@ class RunTrackingService : Service() {
                 if (shape.paused) resumePending else pausePending,
             )
         }
+        // The third of the three actions a notification shows, between the other two.
+        if (shape.canSkipStep) builder.addAction(0, res.getString(R.string.track_step_skip), skipStepPending)
         // Stop, offered in every state. While recording OR armed it opens the tracker
         // (like the tap) and does NOT auto-save: an of-record save must go through the
         // in-app flow (the Finish review with its short-run note + the Save/Discard
@@ -445,6 +459,7 @@ class RunTrackingService : Service() {
         private const val ACTION_PAUSE = "app.milestone.action.PAUSE"
         private const val ACTION_RESUME = "app.milestone.action.RESUME"
         private const val ACTION_START_NOW = "app.milestone.action.START_NOW"
+        private const val ACTION_SKIP_STEP = "app.milestone.action.SKIP_STEP"
         private const val ACTION_NOTIF_DISMISSED = "app.milestone.action.NOTIF_DISMISSED"
         private const val EXTRA_REQUIRE_PRECISE = "app.milestone.extra.REQUIRE_PRECISE"
         private const val EXTRA_REQUIRE_MOVING = "app.milestone.extra.REQUIRE_MOVING"

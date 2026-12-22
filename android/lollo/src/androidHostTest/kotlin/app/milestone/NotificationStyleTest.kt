@@ -87,7 +87,7 @@ class NotificationStyleTest {
                 zone = ZoneId.systemDefault().id,
             ),
         )
-        SessionReminderReceiver().onReceive(app, Intent(AndroidReminder.ACTION_FIRE))
+        fireReminder(app)
         return shadowOf(nm).getNotification(AndroidIds.REMINDER_NOTIFICATION)!!
     }
 

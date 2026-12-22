@@ -17,10 +17,12 @@ import platform.UserNotifications.UNTimeIntervalNotificationTrigger
  * ([installNotificationDelegate]) does not show it then. The countdown is the
  * rest's Live Activity ([IosSurfaces.showRest]: lock screen and Dynamic Island,
  * counting down to the end; the system hides it while the app is in front). iOS
- * has no exact-alarm permission: the notice never shows.
+ * has no exact-alarm permission and [arm] asks for notifications: no notice shows.
  */
 internal actual object RestAlarmPlatform {
     actual val countdown = RestCountdown.WholeRest
+
+    actual val notifications: NotificationGrant? = null
 
     actual val exactAlarms: ExactAlarms? = null
 

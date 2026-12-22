@@ -21,6 +21,8 @@ import app.milestone.resources.run_stat_distance
 import app.milestone.resources.track_action_pause
 import app.milestone.resources.track_action_resume
 import app.milestone.resources.track_btn_stop
+import app.milestone.resources.track_live_stale_text
+import app.milestone.resources.track_live_stale_title
 import app.milestone.resources.track_stat_elapsed
 import app.milestone.resources.track_stat_pace_now
 import app.milestone.runSurfaceText
@@ -148,7 +150,8 @@ internal data class IosWidgetFallback(val face: IosWidgetFace, val control: IosC
  * [text] in place of the figures where Android's card shows a fixed line, a
  * guided run's [step] line, the moving time ([movingSec], [time]), [distance] and
  * the current [pace] (null where Android's line has none), the stat and button
- * labels. [canPause]: Pause/Resume shows. [accentLight] / [accentDark]: the
+ * labels. [canPause]: Pause/Resume shows. [staleTitle] and [staleText] stand in for
+ * the rest once the app has stopped updating the activity. [accentLight] / [accentDark]: the
  * theme's accent.
  */
 @Serializable
@@ -170,6 +173,8 @@ internal data class IosRunLive(
     val pauseLabel: String,
     val resumeLabel: String,
     val stopLabel: String,
+    val staleTitle: String,
+    val staleText: String,
     val accentLight: String,
     val accentDark: String,
 )
@@ -302,6 +307,8 @@ internal fun runLiveOf(state: RunSurfaceState, theme: AppTheme, res: PlatformRes
         pauseLabel = res.getString(Res.string.track_action_pause),
         resumeLabel = res.getString(Res.string.track_action_resume),
         stopLabel = res.getString(Res.string.track_btn_stop),
+        staleTitle = res.getString(Res.string.track_live_stale_title),
+        staleText = res.getString(Res.string.track_live_stale_text),
         accentLight = theme.light.accent.hex(),
         accentDark = theme.dark.accent.hex(),
     )

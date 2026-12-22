@@ -217,9 +217,10 @@ final class LolloWidgetsTests: XCTestCase {
         rest.endMs = rest.startMs + 90_000
         for scheme in [ColorScheme.light, .dark] {
             let s = scheme == .dark ? "dark" : "light"
-            render("activity-run-recording-\(s)", RunLockScreen(run: recording, anchor: anchor), width: 360, scheme: scheme)
-            render("activity-run-paused-\(s)", RunLockScreen(run: paused, anchor: nil), width: 360, scheme: scheme)
-            render("activity-run-locating-\(s)", RunLockScreen(run: locating, anchor: nil), width: 360, scheme: scheme)
+            render("activity-run-recording-\(s)", RunLockScreen(run: recording, anchor: anchor, stale: false), width: 360, scheme: scheme)
+            render("activity-run-stale-\(s)", RunLockScreen(run: recording, anchor: anchor, stale: true), width: 360, scheme: scheme)
+            render("activity-run-paused-\(s)", RunLockScreen(run: paused, anchor: nil, stale: false), width: 360, scheme: scheme)
+            render("activity-run-locating-\(s)", RunLockScreen(run: locating, anchor: nil, stale: false), width: 360, scheme: scheme)
             render("activity-rest-\(s)", RestLockScreen(rest: rest, stale: false), width: 360, scheme: scheme)
             render("activity-rest-done-\(s)", RestLockScreen(rest: rest, stale: true), width: 360, scheme: scheme)
         }
@@ -236,6 +237,19 @@ final class LolloWidgetsTests: XCTestCase {
             width: 370, scheme: .dark
         )
         render("activity-island-run-compact", HStack { ActivityChip(state: island, minimal: false) }.padding(8).background(Color.black), width: 120, scheme: .dark)
+        let staleIsland = LolloActivityState(run: recording, runAnchor: anchor, rest: nil, stale: true)
+        let staleExpanded = ActivityExpanded(state: staleIsland)
+        render(
+            "activity-island-run-stale",
+            VStack(spacing: 8) {
+                HStack { staleExpanded.leading; Spacer(); staleExpanded.center; Spacer(); staleExpanded.trailing }
+                staleExpanded.bottom
+                ActivityChip(state: staleIsland, minimal: false)
+            }
+            .padding(16)
+            .background(Color.black),
+            width: 370, scheme: .dark
+        )
         render(
             "activity-island-rest-compact",
             HStack { ActivityChip(state: LolloActivityState(run: nil, runAnchor: nil, rest: rest, stale: false), minimal: false) }

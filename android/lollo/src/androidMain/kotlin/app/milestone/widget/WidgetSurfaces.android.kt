@@ -42,7 +42,9 @@ internal object AndroidWidgets : WidgetSurfacePort {
 
     override suspend fun show(ctx: Context, inputs: WidgetInputs, previous: WidgetInputs?) {
         val app = ctx.applicationContext
-        val recordingChanged = previous != null && inputs.recording != previous.recording
+        // The first inputs of a process count as a change: the process before it may
+        // have been killed during a run, with the surfaces left on "Recording".
+        val recordingChanged = inputs.recording != previous?.recording
         if (recordingChanged) requestTileRefresh(app)
         var redraw = recordingChanged || (previous != null && inputs.look != previous.look)
         if (inputs.model != null && !inputs.sameSnapshotAs(previous)) {

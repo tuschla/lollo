@@ -176,11 +176,13 @@ internal fun rememberCoachSession(openRequest: OpenRequests): CoachSession {
                 // leave the offer for the next one.
                 withContext(Dispatchers.IO) {
                     val recovered = tracker.recoverInterruptedRun(ctx)
-                    if (resumable(recovered, wallClockMillis() / 1000)) {
-                        ResumeOffer.raise(recovered)
-                    } else {
+                    when {
+                        // Saved, but the app died before the file was deleted. Not offered:
+                        // the runner had finished it. The file goes once the log is on disk.
+                        savedAlready(recovered, vm) -> if (AppCore.engine.syncLog()) tracker.discardInterruptedRun()
+                        resumable(recovered, wallClockMillis() / 1000) -> ResumeOffer.raise(recovered)
                         // Under 2 fixes, or a dead run that must not become a multi-hour run.
-                        tracker.discardInterruptedRun()
+                        else -> tracker.discardInterruptedRun()
                     }
                 }
             }

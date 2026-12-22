@@ -232,8 +232,13 @@ object RunSession {
     fun isSegmentStart(p: GpsPoint): Boolean = session.isSegmentStart(p)
 
     /** [restore] a run read back from [ActiveRunStore], breaking it at the segment
-     *  boundaries the live run recorded. */
-    fun restore(recovered: RecoveredTrack) = restore(recovered, recovered.segmentStarts)
+     *  boundaries the live run recorded, under the id it had. */
+    fun restore(recovered: RecoveredTrack) = session.restore(recovered, recovered.segmentStarts, recovered.entryId)
+
+    /** The id this run is logged under, the same for every try to save it: taken at
+     *  the first call, written to the run's crash-safe file ([ActiveRunStore.begin]),
+     *  back with [restore], forgotten by [reset]. */
+    fun entryId(): Long = session.entryId()
 
     /**
      * Repopulate an interrupted run recovered from [ActiveRunStore] and put the
@@ -244,7 +249,7 @@ object RunSession {
      * shows more than it had before the crash.
      */
     fun restore(recovered: List<GpsPoint>, recordedStarts: Collection<Int> = emptyList()): Unit =
-        session.restore(recovered, recordedStarts)
+        session.restore(recovered, recordedStarts, 0L)
 
     /**
      * The track the save sends the core: the true coordinates, thinned to ~[maxPoints]
@@ -485,7 +490,17 @@ object RunSession {
             pointCount > 0 && pointArr[pointCount - 1] == p && segmentStarts.contains(pointCount - 1)
         }
 
-        fun restore(recovered: List<GpsPoint>, recordedStarts: Collection<Int>): Unit = synchronized(this) {
+        // 0 = none taken yet.
+        private var entryId = 0L
+
+        fun entryId(): Long = synchronized(this) {
+            if (entryId == 0L) entryId = EntryIds.next()
+            entryId
+        }
+
+        fun restore(recovered: List<GpsPoint>, recordedStarts: Collection<Int>, entryId: Long): Unit = synchronized(this) {
+            this.entryId = entryId
+            EntryIds.raiseTo(entryId)
             segmentStarts.clear()
             // The splice from the last recovered fix to the first live fix is a segment
             // boundary: the app may have been dead for hours while the runner moved, yet
@@ -557,6 +572,7 @@ object RunSession {
             // newer generation and refuses to record into this now-cleared session, instead
             // of resurrecting a ghost run + sidecar after the clear/reset below.
             generation++
+            entryId = 0L
             pointArr = arrayOfNulls(INITIAL_TRACK_CAP)
             pointCount = 0
             points.value = TrackSnapshot(pointArr, 0)
