@@ -4972,8 +4972,8 @@ data class SessionDoneView(
      */
     val lifted: FigureView? = null,
     /**
-     * Whole minutes from the first to the last set logged that day. `None`
-     * under two sets, or when they are not a minute apart.
+     * Whole minutes from the first to the last set logged that day, breaks over
+     * 3 h left out. `None` under a minute.
      */
     val minutes: Int? = null,
     /**
@@ -5190,7 +5190,7 @@ data class LiftSessionView(
     val first_at: Long = 0L,
     val last_at: Long = 0L,
     val sets: Int = 0,
-    /** Whole minutes from the first to the last set. */
+    /** Whole minutes from the first to the last set, breaks over 3 h left out. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val minutes: Int? = null,
     /** The weight moved; `None` for bodyweight work. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lifted: FigureView? = null,

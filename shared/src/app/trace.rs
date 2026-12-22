@@ -9,6 +9,7 @@ use crate::app::evidence_views::why_from;
 use crate::app::format::{
     fmt_mi_of_km, fmt_rounded, fmt_sets, monday_of, round_tenths, weight_num, weight_suffix,
 };
+use crate::app::logged_days::SESSION_CHAIN_GAP_SEC;
 use crate::app::model::LoggedSet;
 use crate::app::plan_views::{BlockPlan, BlockWeek, PlanRow, PlanViews, run_planned};
 use crate::app::reviews::pr_e1rm;
@@ -290,11 +291,17 @@ fn lifted_kg<'s>(sets: impl Iterator<Item = &'s LoggedSet>) -> f64 {
     )
 }
 
-/// Whole minutes between the first and the last of `sets` (chronological);
-/// `None` when they are not apart.
-fn span_minutes(first: &LoggedSet, last: &LoggedSet) -> Option<u32> {
-    let min = last.observed_at.saturating_sub(first.observed_at) / 60;
-    u32::try_from(min).ok().filter(|m| *m > 0)
+/// Whole minutes from set to set of `sets` (chronological), without the breaks
+/// longer than [`SESSION_CHAIN_GAP_SEC`]: a set in the morning does not stretch
+/// the evening's session. `None` when no time passes.
+fn session_minutes<'s>(sets: impl Iterator<Item = &'s LoggedSet> + Clone) -> Option<u32> {
+    let sec: i64 = sets
+        .clone()
+        .zip(sets.skip(1))
+        .map(|(a, b)| b.observed_at.saturating_sub(a.observed_at))
+        .filter(|gap| *gap <= SESSION_CHAIN_GAP_SEC)
+        .sum();
+    u32::try_from(sec / 60).ok().filter(|m| *m > 0)
 }
 
 /// The figures of today's finished session, from every set logged on its day,
@@ -307,9 +314,7 @@ pub(super) fn complete_session_done(cx: &ViewCtx, done: &mut SessionDoneView, we
     day_sets.sort_by_key(|&i| (sets[i].observed_at, sets[i].entry_id));
     let kg = lifted_kg(day_sets.iter().map(|&i| &sets[i]));
     done.lifted = (kg > 0.0).then(|| lifted_figure(kg, weight_lb));
-    if let (Some(&a), Some(&b)) = (day_sets.first(), day_sets.last()) {
-        done.minutes = span_minutes(&sets[a], &sets[b]);
-    }
+    done.minutes = session_minutes(day_sets.iter().map(|&i| &sets[i]));
     done.bests = cx
         .bests
         .session(sets, &day_sets)
@@ -428,7 +433,7 @@ pub(super) fn lift_sessions(cx: &ViewCtx, weight_lb: bool) -> Vec<LiftSessionVie
                         first_at: first.observed_at,
                         last_at: last.observed_at,
                         sets: day_sets.len().min(usize::from(u16::MAX)) as u16,
-                        minutes: span_minutes(first, last),
+                        minutes: session_minutes(day_sets.iter().copied()),
                         lifted: (kg > 0.0).then(|| lifted_figure(kg, weight_lb)),
                         exercises,
                     }

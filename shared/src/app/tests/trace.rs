@@ -459,3 +459,28 @@ fn a_straight_run_is_two_points() {
         .expect_only_render();
     assert!(app.view(&model).runs[0].route.is_empty());
 }
+
+/// One set before work and the session after it: the minutes are the session's,
+/// on the finish screen and in the history.
+#[test]
+fn a_set_before_work_does_not_stretch_the_session() {
+    let (app, mut model) = planned_on(strength_profile(), [], POS_MON);
+    let items = day_row(&app, &model, POS_MON).items;
+    let mut log = |ev: Event| app.update(ev, &mut model).expect_only_render();
+    let at = POS_MON * DAY_SEC;
+    log(log_set("Biceps Curl", 10.0, 10, 7.0, at + 7 * HOUR));
+    let mut t = at + 18 * HOUR;
+    for it in &items {
+        for _ in 0..it.sets {
+            log(log_set(&it.exercise, 60.0, u32::from(it.reps_high), 8.0, t));
+            t += 180;
+        }
+    }
+    let session = ((t - 180 - at - 18 * HOUR) / 60) as u32;
+    let vm = app.view(&model);
+    assert_eq!(
+        vm.session_done.expect("a finished session").minutes,
+        Some(session)
+    );
+    assert_eq!(vm.lift_sessions[0].minutes, Some(session));
+}
