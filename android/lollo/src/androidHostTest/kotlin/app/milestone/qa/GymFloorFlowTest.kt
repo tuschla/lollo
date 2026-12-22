@@ -40,7 +40,6 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.Locale
 import java.time.Duration
 import org.robolectric.Shadows.shadowOf
 import org.junit.After
@@ -418,13 +417,13 @@ class GymFloorFlowTest {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
         val logFirstSet = strPrefix(R.string.plan_log_set_n_of_n, 1)
-        rule.onAllNodesWithText(str(R.string.main_todays_session).uppercase(Locale.US)).assertCountEquals(1)
+        rule.onAllNodesWithText(str(R.string.main_todays_session)).assertCountEquals(1)
         assertTrue(rule.onAllNodesWithText(logFirstSet, substring = true).fetchSemanticsNodes().isNotEmpty())
         // 00:10 Tuesday (a rest day); the app comes back to the foreground.
         TestClock.offsetMillis += 20 * 60_000L
         lastScenario!!.moveToState(Lifecycle.State.STARTED)
         lastScenario!!.moveToState(Lifecycle.State.RESUMED)
-        rule.assertCountEventually(hasText(str(R.string.main_rest_day_next_overline).uppercase(Locale.US)), 1)
+        rule.assertCountEventually(hasText(str(R.string.main_rest_day_next_overline)), 1)
         rule.onAllNodesWithText(logFirstSet, substring = true).assertCountEquals(0)
     }
 }

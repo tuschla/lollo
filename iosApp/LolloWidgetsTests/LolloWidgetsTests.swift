@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import WidgetKit
 import XCTest
@@ -10,6 +11,21 @@ import XCTest
 /// that traps fails the test; the images go to LOLLO_RENDER_DIR (the CI
 /// artifact `widget-renders`).
 final class LolloWidgetsTests: XCTestCase {
+    /// The system registers UIAppFonts for an app or an extension, not for a test
+    /// bundle, whose renders would come out in the system font.
+    override class func setUp() {
+        super.setUp()
+        for url in Bundle(for: self).urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    func testTheWidgetFontsAreBundled() {
+        for name in WidgetType.faces {
+            XCTAssertNotNil(UIFont(name: name, size: 12), name)
+        }
+    }
+
     private struct Fixture: Decodable {
         var widgets: [String: WidgetPayload]
         var runs: [String: RunLive]

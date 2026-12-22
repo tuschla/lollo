@@ -1,21 +1,24 @@
 package app.milestone
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /** Active decorative palette, provided at the theme root by [LolloTheme]. */
@@ -47,6 +50,15 @@ internal val OnAccent: Color @Composable get() = LocalPalette.current.onAccent
 val AccentTint: Color @Composable get() = LocalPalette.current.accentTint()
 
 val AccentFaint: Color @Composable get() = LocalPalette.current.accentFaint()
+
+/** Lifting, wherever it stands beside running, which is [Accent]. */
+val Lift: Color @Composable get() = LocalPalette.current.lift
+
+/** The unfilled part of a drawn line: what is still ahead. */
+val TraceLine: Color @Composable get() = LocalPalette.current.line
+
+/** The outline of a mark that is not filled yet: a set to do, a planned session. */
+val NodeLine: Color @Composable get() = LocalPalette.current.nodeline
 
 /**
  * Hairline opacities, shared by every theme. Each role keeps its own weight: a row
@@ -130,29 +142,60 @@ val LocalStatusColors = staticCompositionLocalOf { StatusColors() }
  */
 val AppTextDirection = TextDirection.ContentOrLtr
 
-/** Tabular figures so numeric columns (pace, e1RM, confidence) don't jitter. */
+/** Tabular figures so numeric columns and running clocks don't jitter. Only the
+ *  digits are of one width: "." and ":" keep their own (make-fonts.py). */
 val TabularFigures = TextStyle(fontFeatureSettings = "tnum", textDirection = AppTextDirection)
 
 /**
- * Type scale, shared by every theme (design spec §3, visual-design-system.md §3).
- * System font; the scale is what matters. Readable at the default font size:
- * running text is never below [Caption], and no style is below 12sp.
+ * Type scale, shared by every theme, in [AppFontFamily]. Readable at the default font
+ * size: running text is never below [Caption], and no style is below 12sp. Material's
+ * components draw from the same scale ([MaterialStyles]).
  */
 object Type {
-    val Display = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", textDirection = AppTextDirection)
-    val Title = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, textDirection = AppTextDirection)
+    private fun style(size: TextUnit, weight: FontWeight, letterSpacing: TextUnit = TextUnit.Unspecified) = TextStyle(
+        fontSize = size,
+        fontWeight = weight,
+        fontFamily = AppFontFamily,
+        letterSpacing = letterSpacing,
+        textDirection = AppTextDirection,
+    )
 
-    /** Title of a history card or detail sheet (a run, a lift session). */
-    val CardTitle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, textDirection = AppTextDirection)
+    // Figures hold no descenders, so the line box is cut to the digits; the full font
+    // height would put a third of the figure's size above and below it.
+    private fun figure(size: TextUnit) = style(size, FontWeight.ExtraBold, (-0.04).em).copy(
+        lineHeight = 0.9.em,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
 
-    val Section = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, textDirection = AppTextDirection)
+    // Numbers, smallest to largest. [FigureText] sets one with its unit and keeps it
+    // on one line; a clock adds [TabularFigures].
+    /** One of several figures in a row. */
+    val FigureSm = figure(30.sp)
+    /** A figure that heads a card or a screen's summary. */
+    val FigureMd = figure(44.sp)
+    /** The one figure of a card: the weight to lift, a new best, a run's distance. */
+    val FigureLg = figure(80.sp)
+    /** The rest clock, read from across a rack. */
+    val FigureXl = figure(104.sp)
+
+    /** [FigureSm] with a word's line height: a value a field or a calculator shows. */
+    val Display = style(30.sp, FontWeight.ExtraBold, (-0.02).em).merge(TabularFigures)
+
+    /** The one title of a screen ("Heavy day"). */
+    val Headline = style(36.sp, FontWeight.ExtraBold, (-0.03).em).copy(lineHeight = 1.1.em)
+
+    /** The title of a section, sheet, dialog or card. */
+    val Title = style(20.sp, FontWeight.ExtraBold, (-0.015).em)
+
+    /** Title of a history card or detail sheet (a run, a lift session), and the label
+     *  of a primary button. */
+    val CardTitle = style(17.sp, FontWeight.ExtraBold)
+
     // Leading for multi-line running text, trimmed above the first and below the
     // last line so a single line keeps its font height and one-line rows don't grow.
-    val Body = TextStyle(
-        fontSize = 16.sp,
+    val Body = style(16.sp, FontWeight.Normal).copy(
         lineHeight = 22.sp,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-        textDirection = AppTextDirection,
     )
     /** [Body] in Bold: a row title, a figure or a text action. */
     val BodyBold = Body.copy(fontWeight = FontWeight.Bold)
@@ -160,46 +203,64 @@ object Type {
     // leading is split above the first and below the last line, so a multi-line
     // caption's final-line descenders ("goes", "you're") never touch, and get cut
     // by, a clipped row edge.
-    val Caption = TextStyle(
-        fontSize = 14.sp,
+    val Caption = style(14.sp, FontWeight.Normal).copy(
         lineHeight = 20.sp,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-        textDirection = AppTextDirection,
     )
+    /** [Caption] in Bold: the label over a value, a status card's tone line. */
+    val CaptionBold = Caption.copy(fontWeight = FontWeight.Bold)
     /** Chip / control / short-label text (choice chips, segments, nav labels,
      *  chart legends). */
-    val Chip = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, textDirection = AppTextDirection)
+    val Chip = style(13.sp, FontWeight.Bold)
     /** [Chip] at Regular weight: an unselected nav label. */
     val ChipRegular = Chip.copy(fontWeight = FontWeight.Normal)
     /** [Chip] at Medium weight: an unselected segment or scale value. */
     val ChipMedium = Chip.copy(fontWeight = FontWeight.Medium)
 
-    /** Tile-scale overline (chrome §3): FieldLabel letter-spacing, UPPERCASE at
-     *  the call site, color `OnBgFaint`. Top-left of every tile. */
-    val Overline = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, textDirection = AppTextDirection)
+    /** The home screen widgets' date line, UPPERCASE at the call site. Inside the app
+     *  a small label is [CaptionBold] in sentence case. */
+    val Overline = style(12.sp, FontWeight.Bold, 1.2.sp)
 }
 
-/** Material's type scale with [AppTextDirection], for the text M3 components draw
- *  themselves (button labels, text fields, nav labels) and for `Text` without a
- *  style, which reads LocalTextStyle (seeded from `bodyLarge`). */
-private val AppTypography = Typography().run {
-    fun TextStyle.directed() = copy(textDirection = AppTextDirection)
-    Typography(
-        displayLarge = displayLarge.directed(),
-        displayMedium = displayMedium.directed(),
-        displaySmall = displaySmall.directed(),
-        headlineLarge = headlineLarge.directed(),
-        headlineMedium = headlineMedium.directed(),
-        headlineSmall = headlineSmall.directed(),
-        titleLarge = titleLarge.directed(),
-        titleMedium = titleMedium.directed(),
-        titleSmall = titleSmall.directed(),
-        bodyLarge = bodyLarge.directed(),
-        bodyMedium = bodyMedium.directed(),
-        bodySmall = bodySmall.directed(),
-        labelLarge = labelLarge.directed(),
-        labelMedium = labelMedium.directed(),
-        labelSmall = labelSmall.directed(),
+/**
+ * What Material's components draw with. An object of its own, not values of this
+ * file: [Type] reads this file's [AppTextDirection] while it initializes, and a
+ * value here that read [Type] back would find its styles still null whenever [Type]
+ * was the first of the two to load.
+ */
+internal object MaterialStyles {
+    /** Material's roles in the app's scale, for the text M3 components draw themselves
+     *  (dialog titles and bodies, button labels, text fields, nav labels) and for
+     *  `Text` without a style, which reads LocalTextStyle (seeded from `bodyLarge`).
+     *  The roles the pickers size their fixed boxes to keep Material's sizes. */
+    val typography: Typography = Typography().run {
+        fun TextStyle.branded() = copy(fontFamily = AppFontFamily, textDirection = AppTextDirection)
+        Typography(
+            displayLarge = displayLarge.branded(),
+            displayMedium = displayMedium.branded(),
+            displaySmall = displaySmall.branded(),
+            headlineLarge = headlineLarge.branded(),
+            headlineMedium = headlineMedium.branded(),
+            headlineSmall = Type.Title,
+            titleLarge = Type.Title,
+            titleMedium = titleMedium.branded(),
+            titleSmall = titleSmall.branded(),
+            bodyLarge = Type.Body,
+            bodyMedium = Type.Body,
+            bodySmall = Type.Caption,
+            labelLarge = Type.BodyBold,
+            labelMedium = Type.Chip,
+            labelSmall = labelSmall.branded(),
+        )
+    }
+
+    /** The app's corners on what M3 draws itself: menus and snackbars, pickers. */
+    val shapes = Shapes(
+        extraSmall = AppShapes.Cell,
+        small = AppShapes.Cell,
+        medium = AppShapes.Card,
+        large = AppShapes.Card,
+        extraLarge = AppShapes.Card,
     )
 }
 
@@ -239,15 +300,11 @@ val ContentMaxWidth = 640.dp
 /** Widest one pane of a two-pane layout grows; the pair centres beyond it. */
 val PaneMaxWidth = 560.dp
 
-/** Fully rounded ends: pills, discs, round touch targets. */
-internal val PillShape = RoundedCornerShape(100)
+/** [AppShapes.Pill] under its earlier name. */
+internal val PillShape = AppShapes.Pill
 
-/** Outline of a [StatusCard]: the ring that carries its tone. */
+/** A card outline that says something: a [StatusCard]'s tone, a selected [PlainCard]. */
 val StatusRingWidth = 1.5.dp
-
-/** Accent bar along the start edge of a list card whose entry is open in the
- *  detail pane beside the list ([PlainCard] `selected`). */
-val SelectedBarWidth = Space.Sm.dp
 
 /** Shadow of the floating navigation bar and its Log button: Material's resting
  *  FAB elevation. With the run tracker's stat sheet the only shadows in the app;
@@ -286,7 +343,7 @@ fun LolloTheme(
     // The palette with the Material You accent when dynamic color is on (AA-guarded,
     // [withDynamicAccent]); only the accent follows the wallpaper.
     val accent = if (dynamicColor) platformAccent(dark) else null
-    val palette = if (accent != null) base.withDynamicAccent(accent) else base
+    val palette = remember(base, accent) { if (accent != null) base.withDynamicAccent(accent) else base }
     // The selected palette supplies every M3 role, so dialogs, menus and switches
     // keep it. Accent fills carry bgTop text (onPrimary). Dialogs, sheets and menus
     // draw on surfaceContainer*/surfaceVariant, not `surface`: every container tier
@@ -317,7 +374,8 @@ fun LolloTheme(
     CompositionLocalProvider(
         LocalStatusColors provides if (dark) DarkStatusColors else StatusColors(),
         LocalPalette provides palette,
+        LocalReducedMotion provides rememberReducedMotion(),
     ) {
-        MaterialTheme(colorScheme = scheme, typography = AppTypography, content = content)
+        MaterialTheme(colorScheme = scheme, shapes = MaterialStyles.shapes, typography = MaterialStyles.typography, content = content)
     }
 }

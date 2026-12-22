@@ -24,6 +24,14 @@
 	     LOLLO_APP_GROUP in iosApp/project.yml. -->
 	<key>LolloAppGroup</key>
 	<string>$(LOLLO_APP_GROUP)</string>
+	<!-- The files of android/lollo's res/font (project.yml), used by WidgetTheme.swift. -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>schibsted_grotesk_bold.ttf</string>
+		<string>schibsted_grotesk_extrabold.ttf</string>
+		<string>schibsted_grotesk_medium.ttf</string>
+		<string>schibsted_grotesk_regular.ttf</string>
+	</array>
 	<!-- A WidgetKit extension: the widget, the Live Activities and the control
 	     (LolloWidgetsBundle.swift, @main); no principal class. -->
 	<key>NSExtension</key>

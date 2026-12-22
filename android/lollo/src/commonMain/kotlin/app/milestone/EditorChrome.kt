@@ -530,13 +530,14 @@ fun ObservedAtRow(
                     .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp),
             )
         }
-        // Always-composed single-line slot: empty until a future pick is clamped,
-        // so surfacing the clamp never re-measures the sheet mid-edit.
+        // Always-composed slot of a line: empty until a future pick is clamped, so
+        // surfacing the clamp doesn't re-measure the sheet mid-edit. It wraps where a
+        // large font leaves too little room for the line.
         Text(
             if (clampedTo == epochSec) stringResource(Res.string.log_future_clamped) else "",
             color = OnBgMuted,
             style = Type.Caption,
-            maxLines = 1,
+            minLines = 1,
         )
     }
 

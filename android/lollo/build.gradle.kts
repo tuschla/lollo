@@ -132,7 +132,7 @@ dependencies {
 
 val generateComposeResources = tasks.register<GenerateComposeResources>("generateComposeResources") {
     group = "build"
-    description = "Generate the CMP resources (strings, UI vectors) and the R id map from the Android res."
+    description = "Generate the CMP resources (strings, UI vectors, iOS's fonts) and the R id map from the Android res."
     sources.from(fileTree("src/androidMain/res/values") { include("strings*.xml") })
     drawables.from(
         fileTree("src/androidMain/res/drawable") {
@@ -140,7 +140,9 @@ val generateComposeResources = tasks.register<GenerateComposeResources>("generat
             exclude("ic_launcher_*.xml", "ic_stat_mark.xml")
         },
     )
+    fonts.from(fileTree("src/androidMain/res/font") { include("*.ttf") })
     outputDir.set(layout.buildDirectory.dir("generated/composeResources"))
+    iosDir.set(layout.buildDirectory.dir("generated/iosComposeResources"))
     idsDir.set(layout.buildDirectory.dir("generated/androidResourceIds"))
 }
 
@@ -157,6 +159,10 @@ compose.resources {
     customDirectory(
         sourceSetName = "commonMain",
         directoryProvider = generateComposeResources.flatMap { it.outputDir },
+    )
+    customDirectory(
+        sourceSetName = "iosMain",
+        directoryProvider = generateComposeResources.flatMap { it.iosDir },
     )
 }
 

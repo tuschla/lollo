@@ -21,7 +21,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.milestone.Core
 import app.milestone.Event
 import app.milestone.R
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -80,7 +79,7 @@ class CompletionScenarioTest {
         // 4 open items, each one tap from its first set; only the CURRENT item (the
         // first) shows the filled "Log set 1 of 3", its slots and Skip exercise.
         // (Existence via count is viewport-independent.)
-        rule.onAllNodesWithText(str(R.string.main_todays_session).uppercase(Locale.US)).assertCountEquals(1)
+        rule.onAllNodesWithText(str(R.string.main_todays_session)).assertCountEquals(1)
         rule.onAllNodes(logActions(logSetOf(1, 3))).assertCountEquals(4)
         rule.onAllNodesWithText(logSetOf(1, 3)).assertCountEquals(1)
         rule.onAllNodesWithText(str(R.string.plan_skip_exercise)).assertCountEquals(1)

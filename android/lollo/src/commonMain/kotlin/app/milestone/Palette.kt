@@ -21,6 +21,11 @@ import androidx.compose.ui.graphics.luminance
  * [dangerText] is the same idea for the danger red used AS text (a Delete text
  * action, a Discard dialog button): the fixed [StatusColors.danger] fill measures
  * under 3:1 on the dark grounds.
+ *
+ * The drawn marks: [lift] is lifting beside running (running is [accent]) and clears
+ * 4.5:1 on every ground, so it can also be text. [nodeline] outlines a mark not
+ * filled yet, 3:1 on every ground (SC 1.4.11). [line] is the unfilled part of a drawn
+ * line and has no floor: the marks on it carry what it says.
  */
 data class Palette(
     val accent: Color,
@@ -35,7 +40,13 @@ data class Palette(
     val onBgBody: Color,
     val warnText: Color,
     val dangerText: Color,
-)
+    val lift: Color,
+    val line: Color,
+    val nodeline: Color,
+) {
+    /** How far [accentFaint] walks from the card toward the accent; searched once per palette. */
+    internal val accentFaintStep: Float by lazy(LazyThreadSafetyMode.PUBLICATION) { findAccentFaintStep() }
+}
 
 /** A dark palette: its ground has low luminance (a forced Dark on a light OS too). */
 internal val Palette.isDark: Boolean get() = bgTop.luminance() < 0.5f
@@ -82,6 +93,9 @@ internal val RosePalette = Palette(
     onBgBody = Color(0xFFF7EAE6),
     warnText = WarnTextOnDark,
     dangerText = DangerTextOnDark,
+    lift = Color(0xFF5FD0C4),
+    line = Color(0xFF422F3B),
+    nodeline = Color(0xFF817077),
 )
 
 /**
@@ -98,6 +112,9 @@ internal val MeadowPalette = Palette(
     onBgBody = Color(0xFFF4EEE3),
     warnText = WarnTextOnDark,
     dangerText = DangerTextOnDark,
+    lift = Color(0xFF9CC8FF),
+    line = Color(0xFF2F403B),
+    nodeline = Color(0xFF747D76),
 )
 
 /**
@@ -114,6 +131,9 @@ internal val IrisPalette = Palette(
     onBgBody = Color(0xFFFBF3E4),
     warnText = WarnTextOnDark,
     dangerText = DangerTextOnDark,
+    lift = Color(0xFFB9B0FF),
+    line = Color(0xFF373348),
+    nodeline = Color(0xFF77727B),
 )
 
 // Light variants. Soft tinted grounds (blush, mint, butter cream; Paper stays
@@ -135,6 +155,9 @@ internal val RoseLightPalette = Palette(
     onBgBody = Color(0xFF2A1520),
     warnText = WarnTextOnLight,
     dangerText = DangerTextOnLight,
+    lift = Color(0xFF1D6B73),
+    line = Color(0xFFDECAD0),
+    nodeline = Color(0xFF958189),
 )
 
 /** Meadow, light: a mint ground, near-white mint cards and a tangerine accent (on
@@ -150,6 +173,9 @@ internal val MeadowLightPalette = Palette(
     onBgBody = Color(0xFF16261F),
     warnText = WarnTextOnLight,
     dangerText = DangerTextOnLight,
+    lift = Color(0xFF2B4C9B),
+    line = Color(0xFFC7D5CC),
+    nodeline = Color(0xFF7B8A81),
 )
 
 /** Iris, light: a butter-cream ground, near-white cream cards, a deeper cream for
@@ -164,6 +190,9 @@ internal val IrisLightPalette = Palette(
     onBgBody = Color(0xFF231C3A),
     warnText = WarnTextOnLight,
     dangerText = DangerTextOnLight,
+    lift = Color(0xFF2E6A4F),
+    line = Color(0xFFDAD1C0),
+    nodeline = Color(0xFF8A8284),
 )
 
 /**
@@ -173,7 +202,9 @@ internal val IrisLightPalette = Palette(
  * fresh install pairs it with the system (Material You) accent, which replaces
  * only this ink accent; without dynamic colour it stays ink. Like the others it
  * inverts with system dark. Semantic [StatusColors] still apply, so
- * safety/evidence remain colored even in this monochrome theme.
+ * safety/evidence remain colored even in this monochrome theme. Lifting is ink too
+ * (grey on the dark ground), so with the ink accent the drawings tell lift from run
+ * by shape ([Palette.liftByShape]).
  */
 internal val PaperLightPalette = Palette(
     accent = Color(0xFF1A1A1A),
@@ -185,6 +216,9 @@ internal val PaperLightPalette = Palette(
     onBgBody = Color(0xFF0A0A0A),
     warnText = WarnTextOnLight,
     dangerText = DangerTextOnLight,
+    lift = Color(0xFF0A0A0A),
+    line = Color(0xFFDDDDDD),
+    nodeline = Color(0xFF898989),
 )
 
 /** Paper, dark (inverted): black ground, near-white ink accent. */
@@ -198,6 +232,9 @@ internal val PaperDarkPalette = Palette(
     onBgBody = Color(0xFFF5F5F3),
     warnText = WarnTextOnDark,
     dangerText = DangerTextOnDark,
+    lift = Color(0xFFA0A09E),
+    line = Color(0xFF2B2B2B),
+    nodeline = Color(0xFF686867),
 )
 
 /** Light/dark selection: follow the OS, or force one. */

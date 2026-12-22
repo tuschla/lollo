@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,11 +45,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.milestone.resources.Res
 import app.milestone.resources.ic_ui_backspace
 import app.milestone.resources.log_keypad_done
@@ -62,33 +60,6 @@ import app.milestone.resources.ui_keypad_range_hint
 import kotlin.math.abs
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-
-private val KeypadKeyShape = RoundedCornerShape(10.dp)
-
-/** The smallest size (sp, the [Type.Title] size) a field's value figure steps
- *  down to before it wraps, and the step. */
-private const val ValueFigureFloorSp = 20
-private const val ValueFigureStepSp = 2
-
-/** The value figure's style in [maxWidthPx]: [base] ([Type.Display]) while the
- *  figure fits one line, else stepped down to [ValueFigureFloorSp]; the flag is
- *  false when even the floor does not fit (the figure then wraps). */
-private fun fittedValueStyle(
-    measurer: androidx.compose.ui.text.TextMeasurer,
-    text: String,
-    base: TextStyle,
-    maxWidthPx: Int,
-): Pair<TextStyle, Boolean> {
-    fun fits(s: TextStyle) = measurer.measure(text, s, maxLines = 1, softWrap = false).size.width <= maxWidthPx
-    var sp = base.fontSize.value.toInt()
-    var style = base
-    while (!fits(style)) {
-        if (sp <= ValueFigureFloorSp) return style to false
-        sp = maxOf(ValueFigureFloorSp, sp - ValueFigureStepSp)
-        style = base.copy(fontSize = sp.sp)
-    }
-    return style to true
-}
 
 /**
  * Big numeric value driven by the in-sheet [NumericKeypad] instead of the IME.
@@ -144,12 +115,11 @@ fun KeypadValueField(
                 val measurer = rememberTextMeasurer()
                 // An empty buffer shows the "no value" dash, never a "0" that reads
                 // as an entry (and submits nothing, so it must not show a number).
-                // Light weight: a bold display dash reads as a minus sign.
+                // Regular weight: a bold display dash reads as a minus sign.
                 val shown = text.ifEmpty { EmptyValuePlaceholder }
-                val base = Type.Display.merge(TabularFigures)
-                    .let { if (text.isEmpty()) it.copy(fontWeight = FontWeight.Light) else it }
+                val base = if (text.isEmpty()) Type.Display.copy(fontWeight = FontWeight.Normal) else Type.Display
                 val (style, oneLine) = remember(shown, base, constraints.maxWidth, measurer) {
-                    fittedValueStyle(measurer, shown, base, constraints.maxWidth)
+                    measurer.fitFigure(AnnotatedString(shown), base, constraints.maxWidth)
                 }
                 Text(
                     shown,
@@ -175,7 +145,7 @@ fun KeypadValueField(
                 Box(
                     modifier = Modifier
                         .sizeIn(minWidth = ActionMinHeight, minHeight = ActionMinHeight)
-                        .clip(ChoiceCellShape)
+                        .clip(AppShapes.Cell)
                         .semantics { contentDescription = adjDesc }
                         .clickable(enabled = base != null, role = Role.Button) {
                             if (base == null) return@clickable
@@ -241,8 +211,7 @@ fun KeypadValueField(
 @Composable
 internal fun Modifier.keypadWell(invalid: Boolean, active: Boolean, description: String, onActivate: () -> Unit): Modifier {
     val status = LocalStatusColors.current
-    val shape = RoundedCornerShape(Space.Card.dp)
-    return clip(shape)
+    return clip(AppShapes.Well)
         .background(BgSunken)
         .border(
             when {
@@ -250,7 +219,7 @@ internal fun Modifier.keypadWell(invalid: Boolean, active: Boolean, description:
                 active -> BorderStroke(1.5.dp, Accent)
                 else -> BorderStroke(1.dp, ChoiceCellBorder)
             },
-            shape,
+            AppShapes.Well,
         )
         .clickable(role = Role.Button) { onActivate() }
         .semantics { contentDescription = description }
@@ -282,7 +251,7 @@ fun NumericKeypad(
     val frame = Modifier
         .testTag("numeric-keypad")
         .fillMaxWidth()
-        .clip(RoundedCornerShape(Space.Card.dp))
+        .clip(AppShapes.Well)
         .background(BgSunken)
         .padding(Space.Sm.dp)
     if (onDone != null && LocalKeypadBeside.current) {
@@ -402,14 +371,14 @@ private fun KeypadKey(key: Char, onKey: (Char) -> Unit, onBackspace: () -> Unit,
                 painterResource(Res.drawable.ic_ui_backspace),
                 contentDescription = stringResource(Res.string.ui_cd_delete_digit),
                 tint = OnBgMuted,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(IconSize.Control),
             )
         } else {
             val decimalDesc = stringResource(Res.string.ui_cd_decimal_point)
             Text(
                 "$key",
                 color = if (key == '.') OnBgMuted else OnBgBody,
-                style = KeypadKeyStyle,
+                style = Type.Title,
                 modifier = if (key == '.') {
                     Modifier.semantics { contentDescription = decimalDesc }
                 } else {
@@ -420,16 +389,11 @@ private fun KeypadKey(key: Char, onKey: (Char) -> Unit, onBackspace: () -> Unit,
     }
 }
 
-internal val KeypadKeyStyle = androidx.compose.ui.text.TextStyle(
-    fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-    fontFeatureSettings = "tnum", textDirection = AppTextDirection,
-)
-
 /** Composable: the elevated ground is a theme colour, read from the composition. */
 @Composable
 private fun Modifier.keypadKey(onClick: () -> Unit): Modifier = this
     .heightIn(min = ActionMinHeight)
-    .clip(KeypadKeyShape)
+    .clip(AppShapes.Cell)
     .background(BgElevated)
     .clickable(role = Role.Button, onClick = onClick)
     .padding(vertical = Space.Md.dp)

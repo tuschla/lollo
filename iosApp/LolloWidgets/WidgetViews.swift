@@ -11,14 +11,6 @@ import WidgetKit
 // two lines still fit, then the lines. SwiftUI measures the candidates
 // (`ViewThatFits`), so a larger text size drops parts instead of clipping them.
 
-extension WidgetType {
-    /// A small card's hero figure: one size down from `display`, so the title, the
-    /// figure, its pace and the button fit a small widget's height.
-    static let displaySmall = Font.system(.title).weight(.bold).monospacedDigit()
-    /// A button label (Glance's FilledButton, 14 sp medium).
-    static let button = Font.system(.subheadline).weight(.semibold)
-}
-
 extension WidgetSpace {
     /// A card's padding: `Space.Screen`, a little less on a small widget, which is
     /// shorter than Android's two rows.

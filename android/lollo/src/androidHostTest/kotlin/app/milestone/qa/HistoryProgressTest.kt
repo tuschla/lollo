@@ -73,7 +73,7 @@ class HistoryProgressTest {
         // engine sub-line. The distance labels and the record chip ("Fastest 10K")
         // are the core's own copy.
         // The records are always open: a carded 2×2 grid, no fold to tap.
-        val records = str(R.string.history_records).uppercase(java.util.Locale.US)
+        val records = str(R.string.history_records)
         rule.scrollToText(records)
         rule.onAllNodesWithText("1K").assertCountEquals(1)
         rule.onAllNodesWithText("5K").assertCountEquals(1)

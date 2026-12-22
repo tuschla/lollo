@@ -269,7 +269,7 @@ class UxInvariantTest {
         val vm = EventDispatcher.model.value!!
         val meta = listOfNotNull(vm.provisional, vm.autoreg_source)
         assertTrue("scenario carries an engine-meta disclosure", meta.isNotEmpty())
-        rule.assertCountEventually(hasText(str(R.string.main_todays_session).uppercase(java.util.Locale.US)), 1)
+        rule.assertCountEventually(hasText(str(R.string.main_todays_session)), 1)
         // Engine meta is never on the face: it sits in the session card's "?" panel.
         meta.forEach { rule.onAllNodesWithText(it.summary).assertCountEquals(0) }
         val title = vm.next_session!!.title
@@ -376,7 +376,7 @@ class UxInvariantTest {
         RuntimeEnvironment.setFontScale(1.3f)
         QaHarness.seedLog(ctx, listOf(QaHarness.youthProfile()))
         rule.launchApp()
-        val title = hasText(str(R.string.main_hold_youth_title).uppercase(java.util.Locale.US))
+        val title = hasText(str(R.string.main_hold_youth_title))
         rule.waitUntilDisplayed(title)
         rule.onNode(title).assert(hasAnyAncestor(hasScrollToNodeAction()))
         rule.onAllNodes(hasText(str(R.string.main_do_not_train))).assertCountEquals(0)

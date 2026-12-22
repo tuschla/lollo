@@ -40,7 +40,19 @@ class FitNavBarTest {
             if (!fit.logAbove) assertTrue(fit.tabPadding >= Space.Sm.dp, "beside Log a tab keeps Space.Sm: $fit")
             if (fit.logAbove) assertTrue(!fit.showIcon, "no icon with Log above: $fit")
         }
-        assertEquals(NavBarFit(0.dp, showIcon = false, logAbove = true), fits.last(), "no room left: Log above, no padding")
+        assertEquals(0.dp, fits.last().tabPadding, "no room left: no padding")
+    }
+
+    /** Labels wider than the whole bar (320dp at a 200% font) shrink to fit in it, and
+     *  only those: a tab's name is never cut. */
+    @Test
+    fun labelsWiderThanTheBarShrinkIntoIt() {
+        for (room in 100..600) {
+            val fit = fitNavBar(text, 3, room.dp)
+            val pill = text * fit.labelScale + fit.tabPadding * 6 + Space.Sm.dp * 2 + if (fit.showIcon) NavIconSize + NavIconGap else 0.dp
+            assertTrue(pill <= room.dp, "$pill in $room: $fit")
+            assertTrue(fit.labelScale == 1f || fit.tabPadding == 0.dp, "padding goes before size: $fit")
+        }
     }
 
     /** Only the selected tab shows the icon and no other tab keeps room for it, so

@@ -26,9 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -160,7 +157,7 @@ internal fun DisclosureButton(
     Box(
         modifier = Modifier
             .size(ActionMinHeight)
-            .clip(PillShape)
+            .clip(AppShapes.Pill)
             .clickable(role = Role.Button) { onClick() }
             // Name the affordance for screen readers (the bare "?" glyph is
             // meaningless spoken); state-aware so the toggle reads its effect.
@@ -185,8 +182,8 @@ private fun DisclosureDisc(filled: Boolean = false, tint: Color = Accent, onTint
     Box(
         modifier = Modifier
             .sizeIn(minWidth = DisclosureDiscSize, minHeight = DisclosureDiscSize)
-            .clip(PillShape)
-            .then(if (filled) Modifier.background(tint) else Modifier.border(1.dp, tint, PillShape)),
+            .clip(AppShapes.Pill)
+            .then(if (filled) Modifier.background(tint) else Modifier.border(1.dp, tint, AppShapes.Pill)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -211,7 +208,7 @@ private fun InlineDisclosureLink(description: String, onClick: () -> Unit) {
             Modifier
                 .matchParentSize()
                 .requiredSize(ActionMinHeight)
-                .clip(PillShape)
+                .clip(AppShapes.Pill)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = description },
         )
@@ -348,19 +345,9 @@ internal fun EvidenceCard(
     // expansion. A whole-card ripple on a tall (expanded) card is a circular,
     // partial highlight that can never fill the rounded rectangle and reads as a
     // soft-edged shadow; the only ripple is the small, self-contained "?".
-    Card(
-        colors = CardDefaults.cardColors(containerColor = container),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = RoundedCornerShape(Space.Card.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (effectiveBorder != null) {
-                    Modifier.border(1.dp, effectiveBorder, RoundedCornerShape(Space.Card.dp))
-                } else {
-                    Modifier
-                },
-            ),
+    CardSurface(
+        if (effectiveBorder != null) CardStyles.outlined(effectiveBorder, ground = container) else CardStyles.plain(container),
+        Modifier.fillMaxWidth(),
     ) {
         Column(
             Modifier.padding(Space.Card.dp),
@@ -392,8 +379,8 @@ internal fun EvidenceCard(
                         // CONTESTED marker (an evidence-quality tag, not a safety
                         // signal), grade badge, confidence, citation and grade note
                         // live behind the "?".
-                        if (safetyCritical) Chip(stringResource(Res.string.main_chip_safety), statusColors.danger)
-                        section?.let { TileOverline(it, color = Accent) }
+                        if (safetyCritical) Tag(stringResource(Res.string.main_chip_safety), TagTone.Danger)
+                        section?.let { TileOverline(it, color = OnBgMuted) }
                         Spacer(Modifier.weight(1f))
                         // The 48dp target overflows this compact box unbounded and stays
                         // centred on it, so the disc's own inset in the BOX (not
@@ -460,9 +447,7 @@ internal fun WhyDetail(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GradeChip(evidence.grade)
-            // Warn as TEXT: the per-theme WarnText token (the fixed warn fill fails
-            // AA as text on most grounds).
-            if (evidence.contested) OutlinedChip(stringResource(Res.string.main_chip_contested), WarnText)
+            if (evidence.contested) Tag(stringResource(Res.string.main_chip_contested), TagTone.Contested)
         }
         if (hasWhy) {
             if (why.basis.isNotEmpty()) {
@@ -538,7 +523,7 @@ internal fun GradeChip(grade: EvidenceGrade?) {
     Box(contentAlignment = Alignment.Center) {
         Row(
             modifier = Modifier
-                .clip(SegmentShape)
+                .clip(AppShapes.Chip)
                 .background(status.gradeColor(grade))
                 .padding(start = Space.Md.dp, end = Space.Sm.dp, top = Space.Sm.dp - 1.dp, bottom = Space.Sm.dp - 1.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -551,26 +536,11 @@ internal fun GradeChip(grade: EvidenceGrade?) {
             Modifier
                 .matchParentSize()
                 .requiredHeight(ActionMinHeight)
-                .clip(RoundedCornerShape(Space.Md.dp))
+                .clip(AppShapes.Cell)
                 .clickable(role = Role.Button, onClick = openLegend)
                 .semantics { contentDescription = legendDesc },
         )
     }
-}
-
-/** For the CONTESTED evidence-quality marker. An outline reads as "flagged, not
- *  asserted", so it never competes visually with a filled SAFETY chip; the
- *  filled grade badge keeps its solid style. */
-@Composable
-private fun OutlinedChip(text: String, border: Color) {
-    Text(
-        text,
-        color = border,
-        style = Type.Chip,
-        modifier = Modifier
-            .border(1.dp, border, SegmentShape)
-            .chipPadding(),
-    )
 }
 
 /** The grade badges, CONTESTED marker and citations of the findings one "?" speaks
@@ -581,7 +551,7 @@ internal fun ClaimMarkers(grades: List<EvidenceGrade>, contested: Boolean, citat
     if (grades.isNotEmpty() || contested) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
             grades.forEach { GradeChip(it) }
-            if (contested) OutlinedChip(stringResource(Res.string.main_chip_contested), WarnText)
+            if (contested) Tag(stringResource(Res.string.main_chip_contested), TagTone.Contested)
         }
     }
     citations.forEach { Text(citationLabel(it), color = OnBgFaint, style = Type.Caption) }
@@ -755,7 +725,7 @@ internal fun GlossarySheet(initialKey: String) {
         ) {
             groups.forEach { (letter, entries) ->
                 item(key = "letter-$letter") {
-                    Box(Modifier.padding(top = Space.Md.dp)) { SectionOverline(letter) }
+                    Box(Modifier.padding(top = Space.Md.dp)) { SectionTitle(letter) }
                 }
                 items(entries, key = { it.key }) { e -> GlossaryTerm(e, highlighted = e.key == initialKey) }
             }
@@ -765,13 +735,12 @@ internal fun GlossarySheet(initialKey: String) {
 
 @Composable
 private fun GlossaryTerm(row: GlossaryRow, highlighted: Boolean) {
-    val shape = RoundedCornerShape(Space.Card.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (highlighted) Modifier.border(1.dp, Accent.copy(alpha = 0.5f), shape) else Modifier)
-            .padding(Space.Md.dp)
+            .then(if (highlighted) Modifier.card(CardStyles.outlined(Accent, ground = Color.Transparent)) else Modifier)
+            .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp)
             .semantics(mergeDescendants = true) {},
     ) {
         Text(row.term, color = OnBgBody, style = Type.BodyBold)

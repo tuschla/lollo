@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The drawings (SessionTrace.kt, RestTrace.kt, BlockRows.kt, PlateStack.kt,
+     RouteThumb.kt). All but the block's caption are spoken only. -->
+<resources>
+    <!-- A lifting session. %1$d = sets done, %2$d = sets in the session. -->
+    <plurals name="trace_session_cd">
+        <item quantity="one">%1$d of %2$d set done</item>
+        <item quantity="other">%1$d of %2$d sets done</item>
+    </plurals>
+    <!-- One exercise after the line above. %1$s = the exercise, %2$d of %3$d = its sets done ("Back squat 2 of 4"). -->
+    <string name="trace_exercise_cd">%1$s %2$d of %3$d</string>
+    <!-- %1$d = the number of the set after the rest. -->
+    <string name="trace_rest_cd">Resting before set %1$d</string>
+    <string name="trace_rest_over_cd">Rest over, set %1$d next</string>
+    <string name="trace_no_plates_cd">No plates on the bar</string>
+    <string name="trace_route_cd">Route of the run</string>
+    <!-- Opens a day of the training block. %1$s = the weekday ("Tuesday"). -->
+    <string name="trace_open_day">Open %1$s</string>
+    <!-- Under the block's rows, after the Lift and Run marks. -->
+    <string name="trace_block_caption">Larger marks are longer sessions. Outlines are planned.</string>
+</resources>

@@ -364,7 +364,8 @@ Android's (`widgetSnapshotOf`, `widgetFace`, `tileFace`, `tileSubtitle`,
   the widgets show the bundled `fallback.json` ("Open lollo to update").
 - Generated contract: the Swift payload types and payload version
   (`Shared/SurfacePayload.swift`), the type and spacing tokens
-  (`LolloWidgets/WidgetTheme.swift`), the English `Shared/en.lproj/Localizable.strings`
+  (`LolloWidgets/WidgetTheme.swift`; its fonts are android/lollo's `res/font`,
+  which project.yml bundles and `UIAppFonts` lists), the English `Shared/en.lproj/Localizable.strings`
   the widget, control and App Intents name by resource key, `fallback.json`, the
   Swift tests' `fixtures.json`, the launch background and `widget-icons.json`
   (make-assets.py's icon list) are written from the Kotlin by android/lollo's

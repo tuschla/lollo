@@ -22,17 +22,37 @@ private const val AccentTintChroma = 0.5f
  */
 internal fun Palette.accentTint(): Color = accentMix(accent, bgElevated, AccentTintStep, AccentTintChroma)
 
-/** How far [accentFaint] walks toward the accent, and how much chroma it keeps. */
+/** How far [accentFaint] walks toward the accent at least, and how much chroma it keeps. */
 private const val AccentFaintStep = 0.45f
 private const val AccentFaintChroma = 0.8f
+
+/** WCAG 2.x AA minimum contrast of a graphical object (SC 1.4.11). */
+internal const val WCAG_GRAPHIC = 3.0
+
+/** The least step from [AccentFaintStep] on whose shade clears [WCAG_GRAPHIC] on
+ *  every ground. The accent itself clears 4.5:1, so the walk ends before it. */
+internal fun Palette.findAccentFaintStep(): Float {
+    var step = AccentFaintStep
+    while (step < 1f) {
+        val shade = accentMix(accent, bgElevated, step, AccentFaintChroma)
+        if (contrastRatio(shade, bgTop) >= WCAG_GRAPHIC && contrastRatio(shade, bgElevated) >= WCAG_GRAPHIC &&
+            contrastRatio(shade, bgSunken) >= WCAG_GRAPHIC
+        ) {
+            return step
+        }
+        step += 0.01f
+    }
+    return 1f
+}
 
 /**
  * A quieter solid accent for a data mark that is the accent's lesser kind (a
  * partial split bar beside full ones): [accentMix] from `bgElevated` toward the
  * accent. Opaque for the same reason as [accentTint]: an alpha wash of the accent
- * goes muddy brown over the complementary dark grounds.
+ * goes muddy brown over the complementary dark grounds. At least 3:1 on every ground
+ * ([Palette.accentFaintStep]).
  */
-internal fun Palette.accentFaint(): Color = accentMix(accent, bgElevated, AccentFaintStep, AccentFaintChroma)
+internal fun Palette.accentFaint(): Color = accentMix(accent, bgElevated, accentFaintStep, AccentFaintChroma)
 
 /**
  * The route progression colour at [f] (0 = start, 1 = finish) along a run: the same
@@ -44,7 +64,7 @@ internal fun Palette.routeRamp(f: Float): Color {
     val k = f.coerceIn(0f, 1f)
     return accentMix(
         accent, bgElevated,
-        AccentFaintStep + k * (1f - AccentFaintStep),
+        accentFaintStep + k * (1f - accentFaintStep),
         AccentFaintChroma + k * (1f - AccentFaintChroma),
     )
 }
@@ -81,6 +101,17 @@ internal fun accentMix(accent: Color, ground: Color, t: Float, chroma: Float): C
     }
     return Color(encode(rgb[0]), encode(rgb[1]), encode(rgb[2]))
 }
+
+/** Whether a color carries no hue: its sRGB channels sit within a hair of each other. */
+internal fun Color.isAchromatic(): Boolean =
+    maxOf(red, green, blue) - minOf(red, green, blue) < ACHROMATIC_SPREAD
+
+/** Largest channel spread (0..1) that still reads as a neutral grey. */
+private const val ACHROMATIC_SPREAD = 0.04f
+
+/** Whether lift and run are two greys (Paper's ink accent), so the drawings give a
+ *  lifting session a square mark and a run a round one. */
+internal val Palette.liftByShape: Boolean get() = accent.isAchromatic() && lift.isAchromatic()
 
 /** sRGB [Color] → OKLab (L, a, b). Alpha is ignored. */
 private fun Color.toOklab(): DoubleArray {

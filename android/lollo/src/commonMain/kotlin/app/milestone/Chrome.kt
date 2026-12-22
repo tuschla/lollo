@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +77,7 @@ import app.milestone.resources.main_close
 import app.milestone.resources.main_log
 import app.milestone.resources.main_return
 import app.milestone.resources.main_run_in_progress
+import kotlin.math.ceil
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -114,7 +114,7 @@ fun BrandTopBar() {
         Text(
             stringResource(Res.string.app_name),
             color = Accent,
-            style = Type.Title.copy(fontWeight = FontWeight.ExtraBold),
+            style = Type.Title,
             modifier = Modifier.weight(1f),
         )
     }
@@ -130,13 +130,13 @@ fun BrandTopBar() {
 internal val LocalBottomChromeInset = compositionLocalOf { 0.dp }
 
 /** Size of the selected tab's icon in the [FloatingNavBar] (chrome §1). */
-internal val NavIconSize = 24.dp
+internal val NavIconSize = IconSize.Control
 
 /** Space between the selected tab's icon and its label. */
 internal val NavIconGap = Space.Md.dp
 
 /** Size of the "+" in the bar's Log button. */
-private val LogIconSize = 20.dp
+private val LogIconSize = IconSize.Tile
 
 /** Space between the pill and the Log button, beside or above it: Photos leaves
  *  0.14 of the bar's height between its pill and its round button, 8dp of 56dp. */
@@ -155,9 +155,10 @@ private val NavTabMinPadding = Space.Sm.dp
  *
  * [tabPadding]: the side padding of every tab. [showIcon]: the selected tab shows
  * its icon before the label. [logAbove]: the Log button stands above the pill
- * instead of beside it.
+ * instead of beside it. [labelScale]: the labels' size over [Type.Chip]'s, under 1
+ * only where they fill more than the whole width.
  */
-internal data class NavBarFit(val tabPadding: Dp, val showIcon: Boolean, val logAbove: Boolean)
+internal data class NavBarFit(val tabPadding: Dp, val showIcon: Boolean, val logAbove: Boolean, val labelScale: Float = 1f)
 
 /**
  * The width the pill's labels take together, the most over the possible
@@ -176,10 +177,10 @@ internal fun pillLabelsWidth(bold: List<Int>, regular: List<Int>): Int {
  * that fits wins: the pill beside the Log button with the selected icon, then
  * without the icon, each tab keeping at least [NavTabMinPadding] a side; else the
  * Log button above a pill that may take the whole width, without the icon, its
- * tabs' padding down to none. Each step gives up what the one before it showed, so
- * a narrower window or a larger font never shows more. The result does not depend
- * on the selected tab, so the pill and Log keep their size and place on every
- * destination.
+ * tabs' padding down to none and then its labels smaller, never cut. Each step
+ * gives up what the one before it showed, so a narrower window or a larger font
+ * never shows more. The result does not depend on the selected tab, so the pill
+ * and Log keep their size and place on every destination.
  */
 internal fun fitNavBar(text: Dp, tabs: Int, room: Dp): NavBarFit {
     // 1dp of slack: dp → px rounding must never leave a label a pixel short.
@@ -193,7 +194,12 @@ internal fun fitNavBar(text: Dp, tabs: Int, room: Dp): NavBarFit {
         val p = padding(beside, icon)
         if (p >= NavTabMinPadding) return NavBarFit(minOf(p, NavTabPadding), icon, logAbove = false)
     }
-    return NavBarFit(padding(usable, icon = false).coerceIn(0.dp, NavTabPadding), showIcon = false, logAbove = true)
+    val inside = usable - NavPillInset * 2
+    return NavBarFit(
+        padding(usable, icon = false).coerceIn(0.dp, NavTabPadding), showIcon = false, logAbove = true,
+        // A hair under the exact ratio: each label rounds up to a whole pixel.
+        labelScale = if (text > inside) inside / text * 0.98f else 1f,
+    )
 }
 
 /**
@@ -253,25 +259,27 @@ fun FloatingNavBar(selected: Dest, onSelect: (Dest) -> Unit, onLog: () -> Unit, 
  *  visible label (the icon's description is null, so TalkBack reads the tab once).
  *  A tab is as wide as what it shows (unselected its label, selected its icon and
  *  label), so the tabs shift inside the pill when the selection moves, as Photos'
- *  do, over [MotionMedium]. The pill is as wide as its widest selection ([textPx],
+ *  do, over [Motion.Medium]. The pill is as wide as its widest selection ([textPx],
  *  see [pillLabelsWidth]) on every destination, its tabs centered in it, so neither
  *  the pill nor the Log button beside it moves. */
 @Composable
 private fun NavPill(selected: Dest, onSelect: (Dest) -> Unit, labels: List<String>, textPx: Int, fit: NavBarFit) {
     val density = LocalDensity.current
-    // In whole pixels, as the tabs' padding, icon and gap are laid out, so the
-    // labels get exactly their measured width.
+    // Whole pixels, rounded down: six paddings rounded up would take more than the
+    // bar has and cut the last label.
+    val tabPaddingPx = with(density) { fit.tabPadding.toPx().toInt() }
+    val tabPadding = with(density) { tabPaddingPx.toDp() }
     val widthPx = with(density) {
-        textPx + NavPillInset.roundToPx() * 2 + fit.tabPadding.roundToPx() * 2 * labels.size +
+        ceil(textPx * fit.labelScale).toInt() + NavPillInset.roundToPx() * 2 + tabPaddingPx * 2 * labels.size +
             if (fit.showIcon) NavIconSize.roundToPx() + NavIconGap.roundToPx() else 0
     }
     Row(
         Modifier
             .testTag("nav-pill")
             .width(with(density) { widthPx.toDp() })
-            .shadow(FloatingShadow, PillShape)
-            .background(BgElevated, PillShape)
-            .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), PillShape)
+            .shadow(FloatingShadow, AppShapes.Pill)
+            .background(BgElevated, AppShapes.Pill)
+            .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), AppShapes.Pill)
             .padding(NavPillInset)
             .selectableGroup(),
         horizontalArrangement = Arrangement.Center,
@@ -279,16 +287,16 @@ private fun NavPill(selected: Dest, onSelect: (Dest) -> Unit, labels: List<Strin
     ) {
         Dest.entries.forEachIndexed { i, dest ->
             val active = dest == selected
-            val fill by animateColorAsState(if (active) Accent else Accent.copy(alpha = 0f), tween(MotionMedium))
-            val ink by animateColorAsState(if (active) OnAccent else OnBgFaint, tween(MotionMedium))
+            val fill by animateColorAsState(if (active) Accent else Accent.copy(alpha = 0f), Motion.spec(Motion.Medium))
+            val ink by animateColorAsState(if (active) OnAccent else OnBgFaint, Motion.spec(Motion.Medium))
             Row(
                 modifier = Modifier
                     .heightIn(min = ActionMinHeight)
-                    .clip(PillShape)
+                    .clip(AppShapes.Pill)
                     .background(fill)
                     .selectable(selected = active, role = Role.Tab, onClick = { onSelect(dest) })
-                    .animateContentSize(tween(MotionMedium), alignment = Alignment.Center)
-                    .padding(horizontal = fit.tabPadding),
+                    .animateContentSize(Motion.spec(Motion.Medium), alignment = Alignment.Center)
+                    .padding(horizontal = tabPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(NavIconGap),
             ) {
@@ -298,7 +306,11 @@ private fun NavPill(selected: Dest, onSelect: (Dest) -> Unit, labels: List<Strin
                 Text(
                     labels[i],
                     color = ink,
-                    style = if (active) Type.Chip else Type.ChipRegular,
+                    style = (if (active) Type.Chip else Type.ChipRegular).let { style ->
+                        // Through pixels: Android scales large font settings unevenly, a
+                        // smaller sp by more.
+                        if (fit.labelScale == 1f) style else style.copy(fontSize = with(density) { (style.fontSize.toPx() * fit.labelScale).toSp() })
+                    },
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -319,7 +331,7 @@ private fun LogButton(onClick: () -> Unit, label: String) {
             contentDescription = label
             role = Role.Button
         },
-        shape = PillShape,
+        shape = AppShapes.Pill,
         color = Accent,
         // Dark OnAccent on every accent fill: white text fails AA on the accent.
         contentColor = OnAccent,
@@ -370,7 +382,7 @@ fun MilestoneNavRail(selected: Dest, onSelect: (Dest) -> Unit, onLog: () -> Unit
             modifier = Modifier.padding(bottom = Space.Md.dp).testTag("log-fab").semantics { contentDescription = logLabel },
             containerColor = Accent,
             contentColor = OnAccent,
-            shape = RoundedCornerShape(Space.Card.dp),
+            shape = AppShapes.Well,
         ) {
             Icon(painterResource(Res.drawable.ic_action_log_plus), contentDescription = null, modifier = Modifier.size(LogIconSize))
         }
@@ -388,7 +400,7 @@ fun MilestoneNavRail(selected: Dest, onSelect: (Dest) -> Unit, onLog: () -> Unit
                     Icon(
                         painterResource(if (active) dest.iconSelected else dest.iconUnselected),
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(IconSize.Control),
                     )
                 },
                 label = {
@@ -424,9 +436,7 @@ fun RunInProgressChip(onClick: () -> Unit) {
             .padding(horizontal = Space.Screen.dp)
             .padding(bottom = Space.Md.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Space.Card.dp))
-            .background(BgElevated)
-            .border(1.dp, Accent.copy(alpha = 0.4f), RoundedCornerShape(Space.Card.dp))
+            .card(CardStyles.outlined(Accent.copy(alpha = 0.4f)))
             .clickable(role = Role.Button) { onClick() }
             .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp + Space.Xs.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -436,7 +446,7 @@ fun RunInProgressChip(onClick: () -> Unit) {
             painterResource(Res.drawable.ic_content_run),
             contentDescription = null,
             tint = Accent,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(IconSize.Row),
         )
         Text(
             stringResource(Res.string.main_run_in_progress),
@@ -477,6 +487,7 @@ internal fun AppSheet(
         modifier = Modifier.traversalGroup(),
         sheetState = sheetState,
         sheetGesturesEnabled = sheetGesturesEnabled,
+        shape = AppShapes.SheetTop,
         containerColor = containerColor,
         dragHandle = if (shortHeight) null else ({ BottomSheetDefaults.DragHandle() }),
     ) {
@@ -512,7 +523,7 @@ internal fun DetailSheet(
         Column(
             Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = Space.Card.dp, topEnd = Space.Card.dp))
+                .clip(AppShapes.SheetTop)
                 .background(BgSunken)
                 .testTag("detail-pane")
                 .traversalGroup(),

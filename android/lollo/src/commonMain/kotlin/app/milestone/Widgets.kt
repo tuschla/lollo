@@ -30,7 +30,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -85,6 +84,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -113,8 +113,8 @@ import org.jetbrains.compose.resources.stringResource
 // Segmented controls ([SegmentedEnumRow], [TwoSegmentRow]) are one borderless
 // track ([SegmentTrack]) with the same solid Accent selected segment.
 
-/** Corner shape of every selectable cell / chip / segment. */
-val ChoiceCellShape = RoundedCornerShape(Space.Md.dp)
+/** [AppShapes.Cell] under its earlier name. */
+internal val ChoiceCellShape = AppShapes.Cell
 
 /** Visual height of a text choice chip (touch target stays ≥48dp). */
 val ChipVisualHeight = 40.dp
@@ -132,11 +132,11 @@ val ChoiceCellBorder: Color @Composable get() = HairlineStrong
  *  caller's `.selectable(...)` and inner padding after it. */
 @Composable
 fun Modifier.choiceCell(selected: Boolean): Modifier {
-    val clipped = clip(ChoiceCellShape)
+    val clipped = clip(AppShapes.Cell)
     return if (selected) {
         clipped.background(Accent)
     } else {
-        clipped.background(ChoiceCellFill).border(1.dp, ChoiceCellBorder, ChoiceCellShape)
+        clipped.background(ChoiceCellFill).border(1.dp, ChoiceCellBorder, AppShapes.Cell)
     }
 }
 
@@ -150,10 +150,8 @@ fun choiceCellContent(selected: Boolean): Color = if (selected) OnAccent else On
 @Composable
 fun choiceCellSecondaryContent(selected: Boolean): Color = if (selected) OnAccent else OnBgMuted
 
-val ChoiceCardShape = RoundedCornerShape(Space.Card.dp)
-
 /**
- * Clip + fill for a selectable CARD (a multi-line option such as a setup goal or a
+ * The [card] of a selectable option (multi-line, such as a setup goal or a
  * theme swatch): the same selected look as every chip, cell and segment, solid
  * `Accent` with no outline ring; unselected = the `BgElevated` card ground inside a
  * [ChoiceCellBorder] hairline. Chain `.selectable(...)` and inner padding after
@@ -161,14 +159,8 @@ val ChoiceCardShape = RoundedCornerShape(Space.Card.dp)
  * [choiceCellSecondaryContent].
  */
 @Composable
-fun Modifier.choiceCard(selected: Boolean): Modifier {
-    val clipped = clip(ChoiceCardShape)
-    return if (selected) {
-        clipped.background(Accent)
-    } else {
-        clipped.background(BgElevated).border(1.dp, ChoiceCellBorder, ChoiceCardShape)
-    }
-}
+fun Modifier.choiceCard(selected: Boolean): Modifier =
+    card(if (selected) CardStyles.plain(Accent) else CardStyles.outlined(ChoiceCellBorder))
 
 /** Shown in place of an empty numeric value: a faint dash, never a "0" that reads
  *  as an entry. */
@@ -226,7 +218,7 @@ fun <T> OptionList(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Space.Md.dp))
+            .clip(AppShapes.Cell)
             .background(BgTop)
             .selectableGroup(),
     ) {
@@ -263,7 +255,7 @@ fun <T> OptionList(
                         painterResource(Res.drawable.ic_ui_check),
                         contentDescription = null,
                         tint = Accent,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(IconSize.Row),
                     )
                 }
             }
@@ -296,7 +288,7 @@ fun <T : Enum<T>> EnumRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = ActionMinHeight)
-                .clip(RoundedCornerShape(Space.Md.dp))
+                .clip(AppShapes.Cell)
                 .clickable(role = Role.Button) { expanded = !expanded }
                 .semantics {
                     if (expanded) collapse { expanded = false; true } else expand { expanded = true; true }
@@ -406,7 +398,7 @@ fun FieldLabel(
                 Text(
                     trailing,
                     color = Accent,
-                    style = Type.Caption.copy(fontWeight = FontWeight.Bold).merge(TabularFigures),
+                    style = Type.CaptionBold.merge(TabularFigures),
                     // The overlay below carries the role and the spoken label.
                     modifier = Modifier
                         .clearAndSetSemantics {}
@@ -416,7 +408,7 @@ fun FieldLabel(
                     Modifier
                         .matchParentSize()
                         .requiredHeight(ActionMinHeight)
-                        .clip(RoundedCornerShape(Space.Md.dp))
+                        .clip(AppShapes.Cell)
                         .clickable(role = Role.Button, onClick = onTrailing)
                         .semantics { contentDescription = trailingDescription ?: trailing },
                 )
@@ -488,7 +480,7 @@ fun LabeledSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ActionMinHeight)
-            .clip(RoundedCornerShape(Space.Md.dp))
+            .clip(AppShapes.Cell)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -698,7 +690,7 @@ fun ChoiceChip(
                 painterResource(Res.drawable.ic_ui_check),
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(IconSize.Row),
             )
         }
         // Wraps rather than ellipsizing at a large font scale: a chip grows a line
@@ -719,7 +711,7 @@ fun RowChevron(expanded: Boolean = false, tint: Color = OnBgFaint) {
         contentDescription = null,
         tint = tint,
         modifier = Modifier
-            .size(16.dp)
+            .size(IconSize.Inline)
             .rotate(if (expanded) turn else 0f),
     )
 }
@@ -804,14 +796,14 @@ internal fun BesideOrStacked(
 
 // Action buttons: ONE system, three tiers.
 // * PrimaryButton: the one "do this next" of a screen or card. Solid Accent fill,
-//   ExtraBold OnAccent label.
+//   OnAccent label in Type.CardTitle.
 // * SecondaryButton: any other button-weight action (Edit, Export GPX, Trim run,
 //   Back, Cancel). Tonal AccentTint fill, no border, Bold OnBgBody label (Accent
 //   text on the tint dips under AA on Meadow-light).
 // * TextAction: a quiet in-place or navigating action (Change, Skip exercise,
 //   Finish, Move session ›, Delete). Bold Accent label (DangerText when it destroys
 //   something), a trailing chevron only when it opens something, no fill.
-// Both buttons share [ActionShape] and a ≥48dp height; a disabled button keeps its
+// Both buttons are pills ([AppShapes.Action]) ≥48dp high; a disabled button keeps its
 // pill ([ChoiceCellFill] inside a [ChoiceCellBorder] hairline, never the plain
 // ground, which vanishes on a light sheet) with an OnBgMuted label: an inactive
 // control is exempt from WCAG 1.4.3.
@@ -819,8 +811,11 @@ internal fun BesideOrStacked(
 // system: an outline reads as an input field or a selected chip, and a danger
 // outline weighs as much as the primary beside it.
 
-/** Corner shape of every [PrimaryButton] / [SecondaryButton]. */
-val ActionShape = RoundedCornerShape(Space.Card.dp)
+/** [AppShapes.Action] under its earlier name. */
+internal val ActionShape = AppShapes.Action
+
+/** Side padding of a button's label: clear of the pill's round ends. */
+private val ActionLabelInset = 20.dp
 
 /**
  * The primary action, ≥[minHeight] tall (a pinned editor action passes
@@ -841,7 +836,7 @@ fun PrimaryButton(
     danger: Boolean = false,
 ) {
     val (fill, labelColor) = if (danger) LocalStatusColors.current.danger to OnStatusFill else Accent to OnAccent
-    ActionButton(label, onClick, modifier, enabled, description, minHeight, fill, labelColor, FontWeight.ExtraBold)
+    ActionButton(label, onClick, modifier, enabled, description, minHeight, fill, labelColor, Type.CardTitle)
 }
 
 @Composable
@@ -853,7 +848,7 @@ fun SecondaryButton(
 ) {
     ActionButton(
         label, onClick, modifier, true, description, ActionMinHeight,
-        AccentTint, OnBgBody, FontWeight.Bold,
+        AccentTint, OnBgBody, Type.BodyBold,
     )
 }
 
@@ -867,28 +862,28 @@ private fun ActionButton(
     minHeight: Dp,
     fill: Color,
     labelColor: Color,
-    weight: FontWeight,
+    labelStyle: TextStyle,
 ) {
     Box(
         modifier = modifier
             .heightIn(min = minHeight)
-            .clip(ActionShape)
+            .clip(AppShapes.Action)
             .then(
                 if (enabled) {
                     Modifier.background(fill)
                 } else {
-                    Modifier.background(ChoiceCellFill).border(1.dp, ChoiceCellBorder, ActionShape)
+                    Modifier.background(ChoiceCellFill).border(1.dp, ChoiceCellBorder, AppShapes.Action)
                 },
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { if (description != null) contentDescription = description }
-            .padding(horizontal = Space.Card.dp, vertical = Space.Sm.dp),
+            .padding(horizontal = ActionLabelInset, vertical = Space.Sm.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = if (enabled) labelColor else OnBgMuted,
-            style = Type.Body.copy(fontWeight = weight),
+            style = labelStyle,
             textAlign = TextAlign.Center,
         )
     }
@@ -925,7 +920,7 @@ fun TextAction(
         modifier = modifier
             .heightIn(min = ActionMinHeight)
             .widthIn(min = ActionMinHeight)
-            .clip(RoundedCornerShape(Space.Md.dp))
+            .clip(AppShapes.Cell)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { if (description != null) contentDescription = description }
             .padding(horizontal = TextActionInset),
@@ -946,22 +941,36 @@ internal fun textActionWidthPx(measurer: TextMeasurer, density: Density, label: 
     maxOf(ActionMinHeight.roundToPx(), text + TextActionInset.roundToPx() * 2)
 }
 
-/** The ONE tile/card overline (chrome §3). Every data tile and card label goes
- *  through this. */
+/** The small label over a value or a card's content, in sentence case. */
 @Composable
 fun TileOverline(text: String, color: Color = OnBgFaint) {
-    Text(text.uppercase(), color = color, style = Type.Overline)
+    Text(text, color = color, style = Type.CaptionBold)
 }
 
+/** The title over a section of a screen or sheet, in sentence case. [trailing] is a
+ *  short fact about the section ("1 of 5 sessions done") at the end of its line, or
+ *  under it where the two don't fit. */
 @Composable
-fun SectionOverline(text: String) {
-    Text(
-        text.uppercase(),
-        color = Accent,
-        style = Type.Section,
-        modifier = Modifier.fillMaxWidth().padding(top = Space.Sm.dp).semantics { heading() },
-    )
+fun SectionTitle(text: String, trailing: String? = null) {
+    val title = @Composable {
+        Text(text, color = OnBgBody, style = Type.Title, modifier = Modifier.semantics { heading() })
+    }
+    val frame = Modifier.fillMaxWidth().padding(top = Space.Sm.dp)
+    if (trailing == null) {
+        Box(frame) { title() }
+        return
+    }
+    val gap = with(LocalDensity.current) { Space.Md.dp.roundToPx() }
+    BesideOrStacked(
+        lead = title,
+        trail = { Text(trailing, color = OnBgMuted, style = Type.Caption) },
+        modifier = frame,
+    ) { lead, trailWidth, width -> lead.maxIntrinsicWidth(Constraints.Infinity) + gap + trailWidth <= width }
 }
+
+/** [SectionTitle] under its earlier name. */
+@Composable
+fun SectionOverline(text: String) = SectionTitle(text)
 
 /** A sheet, dialog or card title. */
 @Composable
@@ -976,11 +985,11 @@ fun IconTile(painter: Painter, tint: Color, ground: Color, size: Dp = 36.dp) {
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(AppShapes.Cell)
             .background(ground),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painter, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(painter, contentDescription = null, tint = tint, modifier = Modifier.size(IconSize.Tile))
     }
 }
 
@@ -1045,7 +1054,7 @@ private fun SegmentTrack(
                     modifier = Modifier
                         .then(if (compact) Modifier.widthIn(min = 44.dp) else Modifier.fillMaxWidth())
                         .heightIn(min = if (compact) 28.dp else 36.dp)
-                        .clip(SegmentShape)
+                        .clip(AppShapes.Chip)
                         .then(if (selected) Modifier.background(Accent) else Modifier)
                         .padding(horizontal = if (compact) Space.Md.dp else SegmentLabelInset),
                     contentAlignment = Alignment.Center,
@@ -1071,8 +1080,8 @@ internal val SegmentTouchInset = 4.dp
 /** Track inner padding and the gap between segments. */
 internal val SegmentTrackPadding = Space.Xs.dp
 
-/** Corner shape of a selected segment inside its track, and of a [Chip]. */
-internal val SegmentShape = RoundedCornerShape(Space.Md.dp - Space.Xs.dp)
+/** [AppShapes.Chip] under its earlier name. */
+internal val SegmentShape = AppShapes.Chip
 
 /** The segmented track's ground: a [fill] round rect inset [inset] top and bottom
  *  inside the touch row, shared by [SegmentTrack] and [RatingScale]. */
@@ -1082,7 +1091,7 @@ internal fun Modifier.segmentTrackGround(fill: Color, inset: Dp): Modifier = dra
         fill,
         topLeft = Offset(0f, px),
         size = Size(size.width, size.height - px * 2f),
-        cornerRadius = CornerRadius(Space.Md.dp.toPx()),
+        cornerRadius = CornerRadius(Radius.Cell.toPx()),
     )
 }
 
@@ -1098,16 +1107,7 @@ private fun segmentLabelRoom(trackWidth: Dp, count: Int): Dp =
 /** Small date badge for history cards. */
 @Composable
 fun DateBadge(text: String) {
-    if (text.isEmpty()) return
-    Text(
-        text,
-        color = OnBgFaint,
-        style = Type.Chip,
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(BgTop)
-            .padding(horizontal = Space.Md.dp, vertical = Space.Sm.dp),
-    )
+    if (text.isNotEmpty()) Tag(text, TagTone.Quiet)
 }
 
 /**
@@ -1130,14 +1130,13 @@ internal fun SearchWell(
 ) {
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(Space.Card.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ActionMinHeight)
-            .clip(shape)
+            .clip(AppShapes.Well)
             .background(BgSunken)
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) Accent else ChoiceCellBorder, shape)
+            .border(if (focused) 1.5.dp else 1.dp, if (focused) Accent else ChoiceCellBorder, AppShapes.Well)
             .padding(horizontal = Space.Card.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
@@ -1146,7 +1145,7 @@ internal fun SearchWell(
             painterResource(Res.drawable.ic_ui_search),
             contentDescription = null,
             tint = OnBgFaint,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(IconSize.Row),
         )
         BasicTextField(
             value = value,

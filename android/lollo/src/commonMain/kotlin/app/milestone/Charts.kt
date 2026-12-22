@@ -137,7 +137,8 @@ internal fun ContributionHeatmap(
     val palette = LocalPalette.current
     val track = palette.onBgBody.copy(alpha = HairlineAlpha.Card)
     val runTint = palette.accent
-    val liftTint = palette.onBgMuted
+    // Two inks in one small square would read as one: Paper's lift gives way to a grey.
+    val liftTint = if (palette.liftByShape) palette.onBgMuted else palette.lift
     val diagonalBoth = runTint.isAchromatic()
     val thisWeekStart = mondayOf(todayLocalDay)
     val firstWeekStart = thisWeekStart - (weeks - 1) * 7L
@@ -358,14 +359,6 @@ private fun HeatmapLegendItem(sample: DayActivity, liftTint: Color, runTint: Col
         Text(label, color = OnBgFaint, style = Type.Chip)
     }
 }
-
-/** Whether a colour carries no hue to tell it from the grey lift ink (Paper's ink
- *  accent): its sRGB channels sit within a hair of each other. */
-internal fun Color.isAchromatic(): Boolean =
-    maxOf(red, green, blue) - minOf(red, green, blue) < ACHROMATIC_SPREAD
-
-/** Largest channel spread (0..1) that still reads as a neutral grey. */
-private const val ACHROMATIC_SPREAD = 0.04f
 
 /** A heatmap cell's discipline tint: the run accent, the lift ink, or half of each:
  *  side by side, or split on the diagonal ([diagonal]: lift upper-left, run
@@ -626,24 +619,33 @@ fun WeeklyDistanceChart(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
         ) {
-            AxisMaxLabel(yMax, unit, Modifier.weight(1f))
+            AxisMaxLabel(yMax, unit)
             if (planned > 0.0) {
-                Canvas(Modifier.width(16.dp).height(8.dp)) {
-                    drawLine(
-                        color = planColor,
-                        start = Offset(0f, size.height / 2f),
-                        end = Offset(size.width, size.height / 2f),
-                        strokeWidth = stroke(1.5f),
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                            floatArrayOf(stroke(3f), stroke(2f)),
-                        ),
+                // The rest of the line, wrapping there: the axis label is measured first
+                // and stays whole.
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.Md.dp, Alignment.End),
+                ) {
+                    Canvas(Modifier.width(16.dp).height(8.dp)) {
+                        drawLine(
+                            color = planColor,
+                            start = Offset(0f, size.height / 2f),
+                            end = Offset(size.width, size.height / 2f),
+                            strokeWidth = stroke(1.5f),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                floatArrayOf(stroke(3f), stroke(2f)),
+                            ),
+                        )
+                    }
+                    Text(
+                        stringResource(Res.string.history_weekly_plan_legend, trimDecimal(planned), unit.distanceLabel),
+                        color = OnBgFaint,
+                        style = Type.Caption.merge(TabularFigures),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                Text(
-                    stringResource(Res.string.history_weekly_plan_legend, trimDecimal(planned), unit.distanceLabel),
-                    color = OnBgFaint,
-                    style = Type.Caption.merge(TabularFigures),
-                )
             }
         }
         val bars = rememberBarColors()

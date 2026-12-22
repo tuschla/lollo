@@ -18,7 +18,6 @@ import app.milestone.HoldReason
 import app.milestone.R
 import app.milestone.sharedIntent
 import app.milestone.train_blocked
-import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,7 +58,7 @@ class YouthJourneysTest {
         rule.launchApp()
         // A calm card at the top of Today, never the red DO NOT TRAIN banner,
         // and no SAFETY card repeating it below.
-        rule.assertCountEventually(hasText(str(R.string.main_hold_youth_title).uppercase(Locale.US)), 1)
+        rule.assertCountEventually(hasText(str(R.string.main_hold_youth_title)), 1)
         rule.assertCountEventually(hasText(str(R.string.main_do_not_train)), 0)
         assertEquals(HoldReason.Youth, EventDispatcher.model.value!!.hold_reason)
         assertTrue(EventDispatcher.model.value!!.train_blocked)
@@ -128,9 +127,9 @@ class YouthJourneysTest {
     fun under18_profileOffersNoVolumePlannerOrProteinCalculator() {
         QaHarness.seedLog(ctx, listOf(youthProfile()))
         rule.launchApp()
-        rule.assertCountEventually(hasText(str(R.string.main_hold_youth_title).uppercase(Locale.US)), 1)
+        rule.assertCountEventually(hasText(str(R.string.main_hold_youth_title)), 1)
         rule.selectTab(str(R.string.main_dest_profile))
-        rule.waitUntilDisplayed(hasText(str(R.string.main_overline_units).uppercase(Locale.US)))
+        rule.waitUntilDisplayed(hasText(str(R.string.main_overline_units)))
         // No autonomous load prescription for youth (safety-011): neither tool is offered.
         rule.assertCountEventually(hasText(str(R.string.main_tool_volume_title)), 0)
         rule.assertCountEventually(hasText(str(R.string.main_tool_protein_title)), 0)

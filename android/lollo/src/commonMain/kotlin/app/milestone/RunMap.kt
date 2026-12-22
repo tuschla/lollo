@@ -122,7 +122,7 @@ internal fun RouteMapCard(
     val openAction = stringResource(Res.string.runmap_open_full_action)
     var open by rememberSaveable(entryId) { mutableStateOf(false) }
     val appear = remember(track) { Animatable(0f) }
-    LaunchedEffect(track) { appear.animateTo(1f, tween(MotionMedium)) }
+    LaunchedEffect(track) { appear.animateTo(1f, tween(Motion.Medium)) }
     RouteCard(track, options, height, Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }) {
         if (fullScreen != null) {
             // The tap target sits OVER the map, so the map never sees a touch and a
@@ -306,7 +306,7 @@ private fun FullScreenRouteMap(
                     Modifier
                         .fillMaxWidth()
                         .onSizeChanged { bottomPx = it.height }
-                        .clip(RoundedCornerShape(topStart = SheetCornerRadius, topEnd = SheetCornerRadius))
+                        .clip(AppShapes.SheetTop)
                         .background(BgElevated.copy(alpha = MapChromeAlpha))
                         .padding(horizontal = Space.Screen.dp)
                         .padding(top = Space.Card.dp)
@@ -466,8 +466,4 @@ internal fun MapOverlayButton(
 
 val RouteMapHeight = 220.dp
 
-val SheetCornerRadius = 26.dp
-
-/** Medium motion, in ms: a content fade-in. */
-const val MotionMedium = 200
 
