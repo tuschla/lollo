@@ -36,6 +36,9 @@ import org.jetbrains.compose.resources.stringResource
 /** Opacity of a trimmed-off leg's dashed `OnBgFaint` stroke (spec §4). */
 internal const val TrimCutAlpha = 0.6f
 
+/** A digit's height over its line's. */
+private const val DigitHeightShare = 0.6f
+
 /** Opacity of the ground under the chrome over a map: the label pills, the
  *  full-screen route's bars and buttons. */
 const val MapChromeAlpha = 0.94f
@@ -131,8 +134,8 @@ internal class RoutePainter(
         val l = layout
         l.layout(track, projector, bounds, options)
         val segs = track.segs
-        for (si in segs.indices) strokeLegs(scope, si, segs[si], options, keptLegs = true, color = casing, stroke = casingStroke)
-        if (options.trim) for (si in segs.indices) strokeLegs(scope, si, segs[si], options, keptLegs = false, color = cut, stroke = cutStroke)
+        for (si in segs.indices) strokeLegs(scope, track, si, options, keptLegs = true, color = casing, stroke = casingStroke)
+        if (options.trim) for (si in segs.indices) strokeLegs(scope, track, si, options, keptLegs = false, color = cut, stroke = cutStroke)
         val xs = l.xs
         val ys = l.ys
         l.forEachRampChunk(track, options) { si, from, to, step ->
@@ -147,31 +150,39 @@ internal class RoutePainter(
         val marks = l.marks
         for (m in 0 until l.placed) {
             val n = marks[m * 3 + 2].toInt()
-            if (n > 0) drawDistance(scope, marks[m * 3], marks[m * 3 + 1], n, halo)
+            val reached = options.drawn >= 1f || n * options.unitM / options.distanceScale <= track.totalM * options.drawn
+            if (n > 0 && reached) drawDistance(scope, marks[m * 3], marks[m * 3 + 1], n, halo)
         }
         val finishR = RouteMarker.FinishSize.value * d / 2
+        if (options.drawn < 1f) {
+            drawStart(scope, l.sx, l.sy, RouteMarker.StartSize.value * d / 2, halo)
+            return
+        }
         if (l.loop) {
             val ringOuter = finishR + LoopRingGapDp * d + RouteMarker.StartRing.value * d
             drawStart(scope, l.fx, l.fy, ringOuter, halo)
             drawFinish(scope, l.fx, l.fy, finishR, halo = 0f)
-            drawPill(scope, l.pillALabel, l.pillA)
+            if (options.labels) drawPill(scope, l.pillALabel, l.pillA)
         } else {
             drawStart(scope, l.sx, l.sy, RouteMarker.StartSize.value * d / 2, halo)
             drawFinish(scope, l.fx, l.fy, finishR, halo)
-            drawPill(scope, l.pillALabel, l.pillA)
-            drawPill(scope, l.pillBLabel, l.pillB)
+            if (options.labels) {
+                drawPill(scope, l.pillALabel, l.pillA)
+                drawPill(scope, l.pillBLabel, l.pillB)
+            }
         }
     }
 
     /** Strokes the runs of consecutive legs of segment [si] that are kept ([keptLegs]) or cut. */
     private fun strokeLegs(
-        scope: DrawScope, si: Int, seg: List<GpsPoint>, o: RouteDrawOptions, keptLegs: Boolean, color: Color, stroke: Stroke,
+        scope: DrawScope, track: RouteTrack, si: Int, o: RouteDrawOptions, keptLegs: Boolean, color: Color, stroke: Stroke,
     ) {
+        val seg = track.segs[si]
         val xs = layout.xs[si]
         val ys = layout.ys[si]
         path.reset()
         var open = false
-        for (i in 0 until seg.size - 1) {
+        for (i in 0 until layout.drawnLegs(track, si, o)) {
             if (layout.legKept(seg, i, o) == keptLegs) {
                 if (!open) {
                     path.moveTo(xs[i], ys[i])
@@ -212,12 +223,13 @@ internal class RoutePainter(
         scope.drawCircle(elevated, r, c)
         scope.drawCircle(accent, r - ringW / 2, c, style = distanceRing)
         val text = n.toString()
-        // A numeral wider than the disc's inside shrinks to fit (a 100 km ultra).
+        // A numeral larger than the disc's inside shrinks to fit (a 100 km ultra, a
+        // large font).
         val room = (r - ringW) * 2 - d * 2
         var result = measure(text)
-        val w = result.size.width
-        if (w > room) {
-            result = measure(text, label.copy(fontSize = (label.fontSize.value * room / w).sp))
+        val widest = maxOf(result.size.width.toFloat(), result.size.height * DigitHeightShare)
+        if (widest > room) {
+            result = measure(text, label.copy(fontSize = (label.fontSize.value * room / widest).sp))
         }
         drawCentred(scope, result, x, y)
     }
