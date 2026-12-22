@@ -112,13 +112,14 @@ set_distance_unit() {
   tap_nav "${STR[main_dest_today]}"
 }
 # ocr_check SCENARIO NAME EVIDENCE-TAG MODE TEXT: the rendered (OCR) text of the
-# node equals its logical text (whitespace-collapsed).
+# node equals its logical text (whitespace-collapsed). Case is ignored: the check is for
+# the order of figure and unit, and tesseract reads the small "mi" as "MI".
 ocr_check() {
   local r rc
   r="$(python3 "$HELP/ocr.py" "$OUT/shots/$3.png" "$OUT/ui/$3.xml" "$4" "$5" "$OUT/logs" 2>/dev/null)"; rc=$?
   if [[ $rc -eq 3 ]]; then check FAIL "$1" "$2" "tesseract with a Latin-script language not installed"; return; fi
   local logical="${r%%$'\t'*}" seen="${r#*$'\t'}"
-  expect "$1" "$2" "tree text '$logical' · rendered (OCR of $3.png) '$seen'" test -n "$r" -a "$logical" = "$seen"
+  expect "$1" "$2" "tree text '$logical' · rendered (OCR of $3.png) '$seen'" test -n "$r" -a "${logical,,}" = "${seen,,}"
 }
 # no_overflow SCENARIO CONFIG: no text node of the screen lies outside it.
 no_overflow() {
