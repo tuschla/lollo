@@ -590,8 +590,10 @@ pub struct CalisthenicsPrescription {
     /// The newest session hit the advance target but its last set was not
     /// rated, so the rung cannot advance yet.
     pub needs_effort_rating: bool,
-    /// Rungs stepped down after a break from this exercise (CAL-REENTRY-001).
-    pub reentry_steps: u8,
+    /// Steps down (rungs, or a shed load) after a break from this exercise
+    /// (CAL-REENTRY-001): `Some(0)` where no easier rung is left, `None`
+    /// without a break.
+    pub reentry_steps: Option<u8>,
     /// The break was long enough (> 8 weeks) to re-test the starting rung.
     pub retest: bool,
     /// The plain rung needs equipment the athlete lacks; this is the nearest

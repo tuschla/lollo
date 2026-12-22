@@ -182,7 +182,7 @@ struct Resolved {
     rung: u8,
     added_kg: f64,
     tempo_bridge: Option<TempoBridge>,
-    reentry_steps: u8,
+    reentry_steps: Option<u8>,
     retest: bool,
     substituted: bool,
     unplaced: bool,
@@ -217,19 +217,18 @@ fn min_load(ctx: &Ctx, id: LadderId, r: u8) -> f64 {
 /// available rungs. A loaded rung first sheds its load as one step, unless the
 /// rung's lightest prescription (a "Weighted …" rung's first load step) is no
 /// lighter, when it steps down a rung instead. The load is always dropped.
-fn reentry_rung(ctx: &Ctx, id: LadderId, base: u8, added: f64, steps: u8) -> u8 {
-    let steps = if added > 0.0 && min_load(ctx, id, base) < added {
-        steps - 1
-    } else {
-        steps
-    };
+/// Returns the rung and the steps taken: fewer than `steps` near the bottom of
+/// the ladder.
+fn reentry_rung(ctx: &Ctx, id: LadderId, base: u8, added: f64, steps: u8) -> (u8, u8) {
+    let mut taken = u8::from(added > 0.0 && min_load(ctx, id, base) < added);
     let mut rung = base;
-    for _ in 0..steps {
-        if let Some(b) = calisthenics::available_below(id, rung, ctx.kit) {
-            rung = b;
-        }
+    while taken < steps
+        && let Some(b) = calisthenics::available_below(id, rung, ctx.kit)
+    {
+        rung = b;
+        taken += 1;
     }
-    rung
+    (rung, taken)
 }
 
 /// Advance, returning `(rung, added_kg)`. On a load-capable rung
@@ -306,7 +305,7 @@ fn resolve(id: LadderId, anchor: Option<&CalisAnchor>, ctx: &Ctx) -> Option<Reso
         rung: 0,
         added_kg: 0.0,
         tempo_bridge: None,
-        reentry_steps: 0,
+        reentry_steps: None,
         retest: false,
         substituted: false,
         unplaced: false,
@@ -326,9 +325,10 @@ fn resolve(id: LadderId, anchor: Option<&CalisAnchor>, ctx: &Ctx) -> Option<Reso
         0.0
     };
     let (mut rung, mut added) = if a.reentry_steps > 0 {
-        res.reentry_steps = a.reentry_steps;
+        let (rung, taken) = reentry_rung(ctx, id, base, added, a.reentry_steps);
+        res.reentry_steps = Some(taken);
         res.retest = a.retest;
-        (reentry_rung(ctx, id, base, added, a.reentry_steps), 0.0)
+        (rung, 0.0)
     } else if a.advance_ready {
         let (rung, added) = advance(ctx, id, base, added, a.advance_steps);
         res.skipped = rung > base.saturating_add(1);
@@ -381,7 +381,7 @@ fn evidence_claim(
         claims::CAL_POWER_001
     } else if tier.straight_arm || loaded || matches!(tier.failure, FailurePolicy::LeaveRir(_)) {
         claims::CAL_EFAIL_SAFE_001
-    } else if res.reentry_steps > 0 {
+    } else if res.reentry_steps.is_some() {
         claims::CAL_REENTRY_001
     } else if res.tempo_bridge.is_some() {
         claims::CAL_PROG_TEMPO_001

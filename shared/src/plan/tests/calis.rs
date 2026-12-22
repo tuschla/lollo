@@ -375,7 +375,7 @@ fn skip_and_reentry_shape_the_rung_and_its_evidence() {
     assert_eq!(push.claim_id(), claims::CAL_PLACE_001);
     let sq = item(&prog, LadderId::Squat).unwrap();
     assert_eq!(calis(sq).tier, 3, "a 2–8 week break steps down one rung");
-    assert_eq!(calis(sq).reentry_steps, 1);
+    assert_eq!(calis(sq).reentry_steps, Some(1));
     assert_eq!(sq.claim_id(), claims::CAL_REENTRY_001);
 }
 
@@ -539,7 +539,7 @@ fn retest_prompt_only_where_a_max_reps_set_can_re_place() {
     let c = calis(item(&prog, LadderId::HorizontalPush).unwrap());
     assert!(c.retest && c.skip_reps.is_some());
     let fl = calis(item(&prog, LadderId::FrontLever).unwrap());
-    assert_eq!(fl.reentry_steps, 2);
+    assert_eq!(fl.reentry_steps, Some(2));
     assert!(!fl.retest, "no max-reps test on a straight-arm hold");
 }
 

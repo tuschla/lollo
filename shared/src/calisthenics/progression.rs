@@ -102,6 +102,9 @@ struct State<'s, S> {
     since_ts: i64,
     /// Local day of the newest dated session (or placement) on this ladder.
     last_day: Option<i64>,
+    /// The newest session is the first after a break long enough to re-test the
+    /// rung (CAL-REENTRY-001).
+    retest: bool,
 }
 
 /// What the sessions at the current rung say.
@@ -130,7 +133,9 @@ fn metric<S: RungSet>(timed: bool, s: &S) -> u32 {
 /// Judge the sessions logged at one rung (CAL-PROG-TRIGGER-001 2-for-2 at the
 /// band top, over test sessions on a straight-arm rung; CAL-PLACE-001
 /// one-session skip far over the top; regress on missed floors on 2 sessions,
-/// or on the first session after a placement). The effort test follows
+/// or on the first session after a placement). A `retest` session skips on its
+/// one max-reps test set, whatever the working sets after it. The effort test
+/// follows
 /// CAL-RIR-ACC-001: high-rep, hold and ballistic rungs advance on reps/hold
 /// alone; other rungs need the last set rated at [`MAX_QUALIFYING_RPE`] or
 /// under; an unrated set only counts when it beats the top by
@@ -140,6 +145,7 @@ fn judge_rung<S: RungSet>(
     tier: &Tier,
     days: &[(i64, Vec<&S>)],
     entry: Entry,
+    retest: bool,
     goal: LiftGoal,
 ) -> Verdict {
     let loaded = days
@@ -205,8 +211,14 @@ fn judge_rung<S: RungSet>(
     let q_prev = m >= 2 && qualifies(judged[m - 2]).0;
     let skip = !loaded
         && super::skip_threshold(tier, goal).value.is_some_and(|th| {
-            days.last()
-                .is_some_and(|(_, ss)| !ss.is_empty() && ss.iter().all(|s| val(s) >= th as u32))
+            let over = |s: &&S| val(s) >= u32::from(th);
+            days.last().is_some_and(|(_, ss)| {
+                if retest {
+                    ss.iter().any(over)
+                } else {
+                    !ss.is_empty() && ss.iter().all(over)
+                }
+            })
         });
     let consecutive = match (q_new, q_prev) {
         (true, true) => 2,
@@ -265,8 +277,8 @@ fn gate_best<S: RungSet>(matched: &[(LadderId, u8, &S)], g: &GateRung) -> u8 {
 /// anchors), REPLAYED in time order from logged sets and rung placements: a
 /// state machine, not a monotone max (KB calis-progression §2.2):
 ///
-/// - each session's rung is the rung with the most sets that local day (ties →
-///   the easier rung); a set name matches by `calisthenics::tier_by_name`,
+/// - each session's rung is the rung with the most sets that local day
+///   ([`session_rung`] breaks a tie); a set name matches by `calisthenics::tier_by_name`,
 ///   aliases included ("Pull-ups" → Full pull-up);
 /// - a session at the current rung, an easier rung, or the rung the plan would
 ///   have prescribed (advance / skip / regress / re-entry) moves the ladder
@@ -336,7 +348,7 @@ pub(crate) fn build_anchors<'a, S: RungSet + 'a>(
         };
 
         let tier = &l.tiers[cur.rung as usize];
-        let v = judge_rung(l, tier, &cur.days, cur.entry, goal);
+        let v = judge_rung(l, tier, &cur.days, cur.entry, cur.retest, goal);
         // A break up to the prescribed day steps the rung down (CAL-REENTRY-001).
         let gap = match (through_day, cur.last_day) {
             (Some(t), Some(d)) => t.saturating_add(1).saturating_sub(d),
@@ -410,6 +422,33 @@ fn split_at_placements<'s, S: RungSet>(
     sessions
 }
 
+/// Whether a set of `sets`, all at rung `tier`, reached its working band's floor.
+fn reaches_floor<S: RungSet>(tier: &Tier, sets: &[&S], goal: LiftGoal) -> bool {
+    let loaded = sets.last().is_some_and(|s| s.weight_kg() > 0.0);
+    let floor = u32::from(super::working_target(tier, goal, loaded).floor());
+    let timed = tier.target.is_timed();
+    sets.iter().any(|s| metric(timed, *s) >= floor)
+}
+
+/// The rung a session counts at: the one with the most sets. Among rungs with
+/// equally many, the hardest whose band floor a set reached (CAL-PLACE-001: the
+/// hardest rung done for at least the floor), else the easiest. A straight-arm
+/// rung never wins a tie over an easier one (CAL-TENDON-001).
+fn session_rung<S: RungSet>(l: &Ladder, day_sets: &[(u8, &S)], goal: LiftGoal) -> u8 {
+    let mut by_rung: BTreeMap<u8, Vec<&S>> = BTreeMap::new();
+    for &(r, s) in day_sets {
+        by_rung.entry(r).or_default().push(s);
+    }
+    let most = by_rung.values().map(Vec::len).max().unwrap_or(0);
+    let mut tied = by_rung.iter().filter(|(_, ss)| ss.len() == most);
+    let easiest = tied.next().map_or(0, |(r, _)| *r);
+    tied.rfind(|(r, ss)| {
+        let tier = &l.tiers[**r as usize];
+        !tier.straight_arm && reaches_floor(tier, ss, goal)
+    })
+    .map_or(easiest, |(r, _)| *r)
+}
+
 /// One ladder's state after replaying its `sessions` and sorted `places` in
 /// time order (the rules in [`build_anchors`]); `None` with neither.
 fn replay_ladder<'s, S: RungSet>(
@@ -428,6 +467,7 @@ fn replay_ladder<'s, S: RungSet>(
         since_ts: p.observed_at,
         // A placement is a fresh start: it re-dates the break clock.
         last_day: (!is_undated(p.observed_at)).then(|| day_of(p.observed_at)),
+        retest: false,
     };
     let mut st: Option<State<S>> = None;
     let mut pi = 0;
@@ -438,15 +478,7 @@ fn replay_ladder<'s, S: RungSet>(
             st = Some(place(places[pi]));
             pi += 1;
         }
-        let mut counts: BTreeMap<u8, usize> = BTreeMap::new();
-        for (r, _) in day_sets {
-            *counts.entry(*r).or_default() += 1;
-        }
-        let r = counts
-            .iter()
-            .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
-            .map_or(0, |(r, _)| *r)
-            .min(n_rungs - 1);
+        let r = session_rung(l, day_sets, goal);
         let r_tier = &l.tiers[r as usize];
         let timed = r_tier.target.is_timed();
         let at_r: Vec<&S> = day_sets
@@ -472,6 +504,7 @@ fn replay_ladder<'s, S: RungSet>(
                     },
                     since_ts: r_ts,
                     last_day: dated.then_some(day),
+                    retest: false,
                 });
                 continue;
             }
@@ -487,7 +520,7 @@ fn replay_ladder<'s, S: RungSet>(
         let gap = cur.last_day.filter(|_| dated).map_or(0, |d| day - d);
         let re = super::reentry(gap).value;
         let cur_tier = &l.tiers[cur.rung as usize];
-        let v = judge_rung(l, cur_tier, &cur.days, cur.entry, goal);
+        let v = judge_rung(l, cur_tier, &cur.days, cur.entry, cur.retest, goal);
         let expected = if re.steps > 0 {
             cur.rung.saturating_sub(re.steps)
         } else if advance_met(&v, cur_tier, cur) && !super::weighted_ok(l.id, cur.rung) {
@@ -497,12 +530,9 @@ fn replay_ladder<'s, S: RungSet>(
         } else {
             cur.rung
         };
-        let floor_met = {
-            let loaded = at_r.last().is_some_and(|s| s.weight_kg() > 0.0);
-            let floor = super::working_target(r_tier, goal, loaded).floor() as u32;
-            at_r.iter().any(|s| metric(timed, *s) >= floor)
-        };
+        let floor_met = reaches_floor(r_tier, &at_r, goal);
         if r <= cur.rung.max(expected) || floor_met {
+            cur.retest = re.retest;
             if r == cur.rung {
                 if re.steps > 0 && cur_tier.straight_arm {
                     // CAL-REENTRY-001: a straight-arm rung restarts its

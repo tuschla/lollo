@@ -357,16 +357,16 @@ fn calis_basis(
             b.eccentric_sec, b.pause_sec
         );
     }
-    if c.reentry_steps > 0 {
-        let steps = if c.reentry_steps == 1 {
-            "one step".to_string()
-        } else {
-            format!("{} steps", c.reentry_steps)
-        };
-        let _ = write!(
-            basis,
-            " You haven't trained this for a while, so this is {steps} easier."
-        );
+    if let Some(steps) = c.reentry_steps {
+        basis.push_str(" You haven't trained this for a while");
+        match steps {
+            // Already at the easiest version.
+            0 => basis.push('.'),
+            1 => basis.push_str(", so this is one step easier."),
+            n => {
+                let _ = write!(basis, ", so this is {n} steps easier.");
+            }
+        }
         if c.retest {
             basis
                 .push_str(" Do one max-reps test set first: strong reps move you back up quickly.");
