@@ -190,6 +190,20 @@ class TodayCoachingTest {
         rule.assertCountEventually(todaysSession, 1)
     }
 
+    /** Three full-body days: no other day keeps the rest between them, and Move says so. */
+    @Test
+    fun moveSession_withoutAFreeDaySaysWhy() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
+        rule.launchApp()
+        rule.assertCountEventually(todaysSession, 1)
+        val session = EventDispatcher.model.value!!.next_session!!
+        rule.onNode(hasClickAction() and hasContentDescription(str(R.string.main_move_session), substring = true)).performClick()
+        rule.waitForIdle()
+        rule.onAllNodes(tagStartsWith("move-target:")).assertCountEquals(0)
+        rule.onNodeWithText(str(R.string.main_move_blocked_title, session.title)).assertExists()
+        rule.onNodeWithText(session.move_blocked_reason!!).assertExists()
+    }
+
     @Test
     fun skipExercise_confirmsWithUndo() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))

@@ -86,6 +86,12 @@ class HistorySessionTest {
         val volume = str(R.string.history_session_volume, "3\u202F180", "kg")
         rule.onAllNodesWithText("$header · $volume").assertCountEquals(1)
         rule.onAllNodes(hasContentDescription(str(R.string.history_set_n, 3) + ",", substring = true)).assertCountEquals(2)
+        // What the list's folded lines used to say: three sets at each load and reps.
+        fun setsOf(kg: Int, reps: Int) = rule.onAllNodesWithTag("lift-set-row").fetchSemanticsNodes().count { row ->
+            row.config[SemanticsProperties.ContentDescription].any { "$kg kg" in it.replace('\u00A0', ' ') && Regex("""\b$reps\b""") in it }
+        }
+        assertEquals("3 × 5 @ 100 kg", 3, setsOf(100, 5))
+        assertEquals("3 × 8 @ 70 kg", 3, setsOf(70, 8))
         val rows = rule.onAllNodesWithTag("lift-set-row").fetchSemanticsNodes().map { it.boundsInRoot }
         assertEquals(6, rows.size)
         val rowPx = with(rule.density) { UxInvariants.MIN_TOUCH.toPx() }

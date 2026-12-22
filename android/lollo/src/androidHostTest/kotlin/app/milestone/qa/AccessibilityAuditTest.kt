@@ -153,6 +153,16 @@ class AccessibilityAuditTest : UiProbeTest() {
             }
             assertEquals("$tag: the tapped cell reads selected", listOf(nameOf(cells.first())), picked.map { nameOf(it) })
         }
+        // The reps are a figure that says its value, and two steps that say what they do.
+        val repsField = str(R.string.log_field_reps)
+        fun reps() = mergedNodes().single { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && cds(n).any { it.startsWith("$repsField, ") } }
+        fun repsShown() = cds(reps()).single().filter(Char::isDigit).toInt()
+        assertEquals(Role.Button, reps().config.getOrNull(SemanticsProperties.Role))
+        val before = repsShown()
+        val more = mergedNodes().single { n -> cds(n).any { it.startsWith(str(R.string.ui_cd_adjust_add, "1", "")) } }
+        node(more).performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        assertEquals("the reps say their new value", before + 1, repsShown())
         tapLabelContaining(str(R.string.log_field_weight))
         settle()
         where = "set loop keypad"

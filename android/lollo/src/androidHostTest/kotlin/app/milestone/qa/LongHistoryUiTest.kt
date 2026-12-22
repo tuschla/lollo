@@ -767,17 +767,22 @@ class LongHistoryUiTest {
      *  and no other. */
     private fun assertBlockRows(h: LongHistory, m: ViewModel) {
         val rows = rule.onAllNodes(hasContentDescription("Week of ", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
-            .fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+            .fetchSemanticsNodes().associate { it.config[SemanticsProperties.ContentDescription].single() to it.config[SemanticsActions.CustomActions].map { a -> a.label } }
         val weeks = checkNotNull(m.block) { "the seeded plan has a block" }.weeks
         val fmt = DateTimeFormatter.ofPattern("MMM d", Locale.US)
         assertTrue("the block shows its rows: $rows", rows.isNotEmpty())
-        for (row in rows) {
+        for ((row, actions) in rows) {
             val week = weeks.single { row.startsWith("Week of ${LocalDate.ofEpochDay(it.monday_epoch_day).format(fmt)}:") }
             val days = (week.monday_epoch_day..minOf(week.monday_epoch_day + 6, h.today)).toList()
             val lifted = days.filter { d -> h.sets.any { Math.floorDiv(it.observedAt, 86_400L) == d } }
             val ran = days.filter { d -> h.runs.any { Math.floorDiv(it.observedAt, 86_400L) == d } }
             assertEquals("lift days of \"$row\"", lifted.size, Regex(""" Lift \d""").findAll(row).count())
             assertEquals("run days of \"$row\"", ran.size, Regex(""" Run \d""").findAll(row).count())
+            val weekday = DateTimeFormatter.ofPattern("EEEE", Locale.US)
+            assertEquals(
+                "the days \"$row\" opens",
+                (lifted + ran).distinct().sorted().map { str(R.string.trace_open_day, LocalDate.ofEpochDay(it).format(weekday)) }, actions,
+            )
         }
     }
 

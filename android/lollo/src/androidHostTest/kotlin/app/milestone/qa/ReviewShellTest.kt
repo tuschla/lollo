@@ -76,11 +76,12 @@ private fun TextLayoutResult.paragraphAt(widthPx: Int) = Paragraph(
     fontFamilyResolver = layoutInput.fontFamilyResolver,
 )
 
-/** Same rule as SmallScreenLargeFontTest.splitsAWord, at the node's real width. */
+/** Same rule as SmallScreenLargeFontTest.splitsAWord, at the node's real width. A text
+ *  that never wraps loses its end there instead. */
 private fun SemanticsNode.splitsAWord(): Boolean {
     val l = textLayout() ?: return false
-    // A figure that never wraps, and whose small unit the paragraph below would set large.
-    if (size.width <= 0 || !l.layoutInput.softWrap) return false
+    if (size.width <= 0) return false
+    if (!l.layoutInput.softWrap) return l.cutsOffText
     val p = l.paragraphAt(size.width)
     val text = l.layoutInput.text.text
     return (0 until p.lineCount - 1).any { i ->
