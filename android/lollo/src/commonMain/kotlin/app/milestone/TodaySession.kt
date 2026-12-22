@@ -156,7 +156,7 @@ private fun sessionFacts(s: SessionPlanView): String? {
 
 /** A lift session's exercises as [SessionTrace] draws them. */
 internal fun traceExercises(items: List<PrescriptionView>): List<TraceExercise> =
-    items.filter { it.kind == ItemKind.Lift }.map { TraceExercise(it.face_name.ifBlank { it.exercise }, plannedSetCount(it), it.sets_done) }
+    items.filter { it.kind == ItemKind.Lift }.map { TraceExercise(it.face_name.ifBlank { it.exercise }, plannedSetCount(it), it.sets_done, shortSets(it)) }
 
 /** A planned run as a line: a node for the warm-up, for each repeat and for each whole
  *  kilometer or mile, the ones already run filled. Empty for a run without either. */

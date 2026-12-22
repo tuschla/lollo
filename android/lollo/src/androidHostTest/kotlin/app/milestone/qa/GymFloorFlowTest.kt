@@ -173,6 +173,23 @@ class GymFloorFlowTest {
         assertEquals(0, squat.sets_done)
     }
 
+    /** A set of fewer reps than planned counts, and its reps stay on the session's line, in
+     *  the logger and on Today. */
+    @Test
+    fun aSetUnderThePlannedRepsShowsItsRepsOnTheLine() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(1))))
+        rule.launchApp()
+        rule.openLoopFor("Back Squat")
+        rule.typeReps(1)
+        rule.tapEditorPrimary()
+        rule.waitForState { todaysSets("Back Squat").size == 1 }
+        val line = hasContentDescription(plural(R.plurals.trace_short_reps_cd, 1, 1, 1), substring = true)
+        rule.assertCountEventually(line and hasAnyAncestor(isDialog()), 1)
+        rule.onNode(hasContentDescription(str(R.string.main_close)) and hasClickAction()).performClick()
+        rule.assertCountEventually(hasTestTag("editor-primary"), 0)
+        rule.assertCountEventually(line and hasTestTag("session-trace"), 1)
+    }
+
     /** The line of the set just logged states it once and offers both corrections. */
     @Test
     fun theLastSetCanBeEditedFromTheLoop() {

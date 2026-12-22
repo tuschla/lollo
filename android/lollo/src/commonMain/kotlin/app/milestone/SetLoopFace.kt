@@ -550,17 +550,23 @@ private const val PressedScale = 0.96f
  *  the set that is next and the whole line as the core words it. */
 @Composable
 internal fun TargetLead(header: String, item: PrescriptionView, lastTime: String?) {
-    val sets = plannedSetCount(item)
-    val (count, unit) = when {
-        item.timed_hold && item.hold_low_sec > 0 -> band(item.hold_low_sec, item.hold_high_sec) to stringResource(Res.string.log_unit_seconds)
-        item.reps_low > 0 -> band(item.reps_low, item.reps_high) to pluralStringResource(Res.plurals.log_unit_reps, maxOf(item.reps_low, item.reps_high))
-        else -> null to null
-    }
+    val figure = targetFigure(currentResources(), item)
     Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
         // The line under it says the same in words.
-        if (count != null) FigureText("$sets\u00A0×\u00A0$count", leadFigure(), Modifier.fillMaxWidth().clearAndSetSemantics {}, unit = unit)
+        if (figure != null) FigureText(figure.first, leadFigure(), Modifier.fillMaxWidth().clearAndSetSemantics {}, unit = figure.second)
         SetWords(header, item, lastTime)
     }
+}
+
+/** [item]'s sets by its reps or seconds with their unit ("4 × 5–8" and "reps"), or null
+ *  when the plan names neither. */
+internal fun targetFigure(res: PlatformResources, item: PrescriptionView): Pair<String, String>? {
+    val (count, unit) = when {
+        item.timed_hold && item.hold_low_sec > 0 -> band(item.hold_low_sec, item.hold_high_sec) to res.getString(Res.string.log_unit_seconds)
+        item.reps_low > 0 -> band(item.reps_low, item.reps_high).let { it to res.getQuantityString(Res.plurals.log_unit_reps, maxOf(item.reps_low, item.reps_high)) }
+        else -> return null
+    }
+    return "${plannedSetCount(item)}\u00A0×\u00A0$count" to unit
 }
 
 /** The set that is next, and its prescription as the core words it. */

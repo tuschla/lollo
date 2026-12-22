@@ -485,6 +485,13 @@ internal fun SetEditorState.withWorkingLoad(
  *  no set count (their completion is distance/time), so callers gate on discipline. */
 internal fun plannedSetCount(item: PrescriptionView): Int = maxOf(item.sets, 1)
 
+/** The counted sets of [item] that fell short of its reps or its hold time, as the core
+ *  judged them ([ItemSetView.short]). */
+internal fun shortSets(item: PrescriptionView): List<ShortSet> =
+    item.logged_sets.filter { it.qualifies }.mapIndexedNotNull { i, s ->
+        if (s.short) ShortSet(i, s.hold_sec ?: s.reps, seconds = s.hold_sec != null) else null
+    }
+
 /** The 1-based set number the next Save logs, clamped to the planned count so a
  *  fully-logged item reads "N of N", never "N+1 of N". */
 internal fun nextSetNumber(item: PrescriptionView): Int =

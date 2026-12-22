@@ -42,6 +42,17 @@ class SessionTraceLayoutTest {
         assertTrue(l.bars.zipWithNext().all { (a, b) -> a.endInclusive < b.start })
     }
 
+    @Test
+    fun aSetsPlaceIsItsNode_orItsShareOfTheBar() {
+        val few = session(4, 3)
+        val nodes = layout(few)
+        assertEquals(nodes.nodes[5], nodes.at(few, e = 1, set = 1), 0.01f)
+        val many = session(10, 5, 10)
+        val bars = layout(many)
+        val bar = bars.bars[1]
+        assertEquals((bar.start + bar.endInclusive) / 2, bars.at(many, e = 1, set = 2), 0.01f)
+    }
+
     /** One set, and an exercise with more sets done than planned. */
     @Test
     fun shortAndOverfullSessions() {

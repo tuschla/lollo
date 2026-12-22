@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,13 +38,20 @@ import androidx.compose.ui.util.lerp
 import app.milestone.resources.Res
 import app.milestone.resources.trace_exercise_cd
 import app.milestone.resources.trace_session_cd
+import app.milestone.resources.trace_short_hold_cd
+import app.milestone.resources.trace_short_reps_cd
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** One exercise of a drawn session: its [name] as shown under the line, and how many
- *  of its [sets] are [done]. Sets past the plan count as sets. */
+/** A done set that fell short of the plan: its place among the exercise's sets, from 0,
+ *  and the [count] it reached, in reps or in [seconds] of a hold. */
 @Immutable
-data class TraceExercise(val name: String, val sets: Int, val done: Int) {
+data class ShortSet(val index: Int, val count: Int, val seconds: Boolean = false)
+
+/** One exercise of a drawn session: its [name] as shown under the line, and how many
+ *  of its [sets] are [done], of these the [short] ones. Sets past the plan count as sets. */
+@Immutable
+data class TraceExercise(val name: String, val sets: Int, val done: Int, val short: List<ShortSet> = emptyList()) {
     internal val total: Int get() = maxOf(sets, done)
 }
 
@@ -88,6 +96,14 @@ internal class SessionTraceLayout(exercises: List<TraceExercise>, first: Float, 
         }
     }
 
+    /** Where set [set] of exercise [e] stands: its node, or its place in the bar. */
+    fun at(exercises: List<TraceExercise>, e: Int, set: Int): Float =
+        if (segmented) {
+            bars[e].start + (bars[e].endInclusive - bars[e].start) * (set + 0.5f) / exercises[e].total
+        } else {
+            nodes[exercises.take(e).sumOf { it.total } + set]
+        }
+
     private companion object {
         /** Extra distance between two exercises, in [pitch]es. */
         const val GroupGap = 0.9f
@@ -99,12 +115,15 @@ internal class SessionTraceLayout(exercises: List<TraceExercise>, first: Float, 
 
 private val TraceHeight = 48.dp
 
+/** The room over the nodes; a taller figure of a short set moves the line down. */
+private const val RoomOverNodes = 26f
+
 /**
  * A lifting session as one line with a node per set, running to the ring that is the
  * end of the session. Done sets are filled, the next one is a larger ring in [Lift],
- * the rest are outlined; a set that is logged fills over [Motion.Node]. Above
- * [MaxTraceNodes] sets each exercise is a bar that fills. It counts sets and nothing
- * else.
+ * the rest are outlined; a set that is logged fills over [Motion.Node]. Over a set that
+ * fell short of the plan stand the reps, or the seconds, it reached. Above
+ * [MaxTraceNodes] sets each exercise is a bar that fills.
  *
  * [current] is the exercise the next set belongs to (the first unfinished one unless
  * given). With [labels] each exercise's name stands under its sets, on two lines where
@@ -174,13 +193,29 @@ internal fun SessionTrace(
                 }
             }
         }
-        val labelHeight = with(density) { (placed.maxOfOrNull { it.first.size.height } ?: 0).toDp() }
-        Canvas(Modifier.fillMaxWidth().height(TraceHeight + labelHeight)) {
-            withTransform({ if (rtl) scale(-1f, 1f) }) { drawSession(exercises, layout, fills, current, ink, rtl) }
-            for ((text, left) in placed) {
-                val x = if (rtl) size.width - left - text.size.width else left
-                drawText(text, topLeft = Offset(x, TraceHeight.toPx()))
+        val short: List<Pair<TextLayoutResult, Float>> = remember(exercises, layout, density, measurer, otherStyle) {
+            val row = ArrayList<Pair<TextLayoutResult, Float>>()
+            exercises.forEachIndexed { e, exercise ->
+                exercise.short.forEach { set ->
+                    val text = measurer.measure("${set.count}", otherStyle, maxLines = 1, softWrap = false)
+                    val left = layout.at(exercises, e, set.index) * density.density - text.size.width / 2f
+                    // Two that would run into each other cannot both be read.
+                    if (row.lastOrNull()?.let { (t, x) -> x + t.size.width <= left } != false) row += text to left
+                }
             }
+            row
+        }
+        val labelHeight = with(density) { (placed.maxOfOrNull { it.first.size.height } ?: 0).toDp() }
+        val shortHeight = with(density) { (short.maxOfOrNull { it.first.size.height } ?: 0).toDp() }
+        val down = (shortHeight - RoomOverNodes.dp).coerceAtLeast(0.dp)
+        Canvas(Modifier.fillMaxWidth().height(down + TraceHeight + labelHeight)) {
+            fun draw(text: TextLayoutResult, left: Float, top: Float) =
+                drawText(text, topLeft = Offset(if (rtl) size.width - left - text.size.width else left, top))
+            translate(top = down.toPx()) {
+                withTransform({ if (rtl) scale(-1f, 1f) }) { drawSession(exercises, layout, fills, current, ink, rtl) }
+            }
+            for ((text, left) in placed) draw(text, left, (down + TraceHeight).toPx())
+            for ((text, left) in short) draw(text, left, (down + RoomOverNodes.dp).toPx() - text.size.height)
         }
     }
 }
@@ -195,8 +230,15 @@ private fun SessionTraceLayout.span(exercises: List<TraceExercise>, i: Int): Flo
 private fun sessionDescription(exercises: List<TraceExercise>): String {
     val total = exercises.sumOf { it.total }
     val head = pluralStringResource(Res.plurals.trace_session_cd, total, exercises.sumOf { it.done }, total)
-    return (listOf(head) + exercises.map { stringResource(Res.string.trace_exercise_cd, it.name, it.done, it.total) }).joinToString(", ")
+    return (listOf(head) + exercises.flatMap { exerciseDescription(it) }).joinToString(", ")
 }
+
+@Composable
+private fun exerciseDescription(e: TraceExercise): List<String> =
+    listOf(stringResource(Res.string.trace_exercise_cd, e.name, e.done, e.total)) + e.short.map {
+        val text = if (it.seconds) Res.plurals.trace_short_hold_cd else Res.plurals.trace_short_reps_cd
+        pluralStringResource(text, it.count, it.index + 1, it.count)
+    }
 
 // The flat line's geometry, in dp.
 private const val StartX = 7f

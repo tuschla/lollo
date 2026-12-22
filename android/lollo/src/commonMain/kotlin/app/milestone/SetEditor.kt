@@ -901,7 +901,7 @@ private fun loggedSetText(set: LoggedSet, items: List<PrescriptionView>, onScree
 @Composable
 private fun SessionLine(items: List<PrescriptionView>, current: PrescriptionView) {
     val lifts = remember(items) { items.filter { it.kind == ItemKind.Lift } }
-    val exercises = remember(lifts) { lifts.map { TraceExercise(it.exercise, plannedSetCount(it), it.sets_done) } }
+    val exercises = remember(lifts) { lifts.map { TraceExercise(it.exercise, plannedSetCount(it), it.sets_done, shortSets(it)) } }
     SessionTrace(exercises, current = lifts.indexOf(current), labels = false, ground = BgSunken)
 }
 

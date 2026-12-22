@@ -9,6 +9,16 @@
     </plurals>
     <!-- One exercise after the line above. %1$s = the exercise, %2$d of %3$d = its sets done ("Back squat 2 of 4"). -->
     <string name="trace_exercise_cd">%1$s %2$d of %3$d</string>
+    <!-- After the exercise's line, for a set that counts but missed the planned reps.
+         %1$d = the set's number, %2$d = the reps it reached; a hold in seconds. -->
+    <plurals name="trace_short_reps_cd">
+        <item quantity="one">set %1$d had %2$d rep, under the plan</item>
+        <item quantity="other">set %1$d had %2$d reps, under the plan</item>
+    </plurals>
+    <plurals name="trace_short_hold_cd">
+        <item quantity="one">set %1$d had %2$d second, under the plan</item>
+        <item quantity="other">set %1$d had %2$d seconds, under the plan</item>
+    </plurals>
     <!-- %1$d = the number of the set after the rest. -->
     <string name="trace_rest_cd">Resting before set %1$d</string>
     <string name="trace_rest_over_cd">Rest over, set %1$d next</string>

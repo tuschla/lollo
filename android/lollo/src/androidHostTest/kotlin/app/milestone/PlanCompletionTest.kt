@@ -5,6 +5,7 @@ import android.content.res.Resources
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -51,6 +52,41 @@ class PlanCompletionTest {
         // A fully-logged item reads "5 of 5", never "6 of 5".
         assertEquals(5, nextSetNumber(item(sets = 5, setsDone = 5)))
         assertEquals(5, nextSetNumber(item(sets = 5, setsDone = 9)))
+    }
+
+    /** Of the counted sets, the core's `short` ones with what they reached: a warm-up
+     *  before them takes no place on the line. */
+    @Test
+    fun shortSetsAreTheCountedOnesUnderTheTarget() {
+        val squat = PrescriptionView(
+            exercise = "Back Squat", sets = 3, sets_done = 2, reps_low = 5, reps_high = 5,
+            logged_sets = listOf(
+                ItemSetView(entry_id = 1, reps = 3, qualifies = false),
+                ItemSetView(entry_id = 2, reps = 5, qualifies = true),
+                ItemSetView(entry_id = 3, reps = 4, qualifies = true, short = true),
+            ),
+        )
+        assertEquals(listOf(ShortSet(index = 1, count = 4)), shortSets(squat))
+        val hang = PrescriptionView(
+            exercise = "Dead hang", sets = 3, sets_done = 1, timed_hold = true, hold_low_sec = 30,
+            logged_sets = listOf(ItemSetView(entry_id = 1, reps = 1, hold_sec = 12, qualifies = true, short = true)),
+        )
+        assertEquals(listOf(ShortSet(index = 0, count = 12, seconds = true)), shortSets(hang))
+    }
+
+    /** The prescription in the place of the rest: a range, one figure, the singular, a hold. */
+    @Test
+    fun theTargetFigureIsSetsByRepsOrSeconds() {
+        fun figure(item: PrescriptionView) = targetFigure(res, item)?.let { (figure, unit) -> "$figure $unit".replace('\u00A0', ' ') }
+        fun reps(n: Int) = res.getQuantityString(R.plurals.log_unit_reps, n)
+        val seconds = res.getString(R.string.log_unit_seconds)
+        assertEquals("4 × 5–8 ${reps(8)}", figure(PrescriptionView(sets = 4, reps_low = 5, reps_high = 8)))
+        assertEquals("3 × 5 ${reps(5)}", figure(PrescriptionView(sets = 3, reps_low = 5, reps_high = 5)))
+        assertEquals("5 × 1 ${reps(1)}", figure(PrescriptionView(sets = 5, reps_low = 1, reps_high = 1)))
+        assertNotEquals(reps(2), reps(1))
+        assertEquals("3 × 20–45 $seconds", figure(PrescriptionView(sets = 3, timed_hold = true, hold_low_sec = 20, hold_high_sec = 45)))
+        assertEquals("3 × 30 $seconds", figure(PrescriptionView(sets = 3, timed_hold = true, hold_low_sec = 30, hold_high_sec = 30)))
+        assertNull(figure(PrescriptionView(sets = 3)))
     }
 
     @Test
