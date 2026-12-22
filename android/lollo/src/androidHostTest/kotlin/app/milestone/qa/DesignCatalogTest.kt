@@ -201,11 +201,11 @@ private fun block(): List<BlockWeek> {
     }
 }
 
-/** A loop of 1 km across with a tail, as a run's fixes. */
-private val loop = List(80) { i ->
-    val a = i / 79.0 * 1.7 * PI
-    GpsPoint(47.0 + 0.004 * sin(a), 8.0 + 0.006 * cos(a) + 0.00004 * i, i * 10L, 5.0)
-}
+/** A loop with a tail, as the core sends a run's route: x and y in turn. */
+private val LoopRoute = List(40) { i ->
+    val a = i / 39.0 * 1.7 * PI
+    listOf((450 + 450 * cos(a) + 2 * i).toInt(), (500 - 480 * sin(a)).toInt())
+}.flatten()
 
 @Composable
 private fun DrawingSamples() {
@@ -226,7 +226,7 @@ private fun DrawingSamples() {
     PlainCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.Screen.dp), verticalAlignment = Alignment.CenterVertically) {
             PlateStack(listOf(20.0, 20.0, 10.0), WeightUnit.Kg)
-            RouteThumb(listOf(loop))
+            RouteThumb(LoopRoute)
             RouteThumb(emptyList())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.Screen.dp)) {

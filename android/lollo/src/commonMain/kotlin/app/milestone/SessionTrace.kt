@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
@@ -106,10 +107,13 @@ private val TraceHeight = 48.dp
  * else.
  *
  * [current] is the exercise the next set belongs to (the first unfinished one unless
- * given). With [labels] each exercise's name stands under its sets; when the names
- * don't fit side by side (a long name, a large font) only the current one is drawn.
- * Spoken as the sets done of the session and of each exercise. Runs right to left
- * under RTL.
+ * given). With [labels] each exercise's name stands under its sets, on two lines where
+ * one is too narrow; when the names don't fit side by side (a long name, a large font)
+ * only the current one is drawn. Spoken as the sets done of the session and of each
+ * exercise. Runs right to left under RTL.
+ *
+ * With [kind] Run the same line stands for a run and its nodes for the run's parts:
+ * warm-up, repeats, whole kilometers. The caller silences it: its words count sets.
  */
 @Composable
 internal fun SessionTrace(
@@ -118,8 +122,9 @@ internal fun SessionTrace(
     current: Int = exercises.indexOfFirst { it.done < it.total },
     labels: Boolean = true,
     ground: Color = BgTop,
+    kind: TraceKind = TraceKind.Lift,
 ) {
-    val ink = rememberTraceInk(ground)
+    val ink = rememberTraceInk(ground).let { if (kind == TraceKind.Lift) it else it.copy(lift = it.of(kind)) }
     val desc = sessionDescription(exercises)
     val fills = exercises.mapIndexed { i, e ->
         key(i) { animateFloatAsState(e.done.toFloat(), Motion.spec(Motion.Node)) }
@@ -140,15 +145,26 @@ internal fun SessionTrace(
                 val center = (layout.bars[i].takeIf { layout.segmented }?.let { it.start + it.endInclusive } ?: layout.span(exercises, i)) / 2
                 return (center * density.density - text.size.width / 2f).coerceIn(0f, (widthPx - text.size.width).coerceAtLeast(0).toFloat())
             }
-            val all = exercises.indices.filter { exercises[it].total > 0 }.map { i ->
-                val text = measurer.measure(exercises[i].name, if (i == current) currentStyle else otherStyle, maxLines = 1, softWrap = false)
+            val gap = Space.Md * density.density
+            fun fits(row: List<Pair<TextLayoutResult, Float>>) =
+                row.zipWithNext().all { (a, b) -> a.second + a.first.size.width + gap <= b.second } && row.all { it.first.size.width <= widthPx }
+            val shown = exercises.indices.filter { exercises[it].total > 0 }
+            fun style(i: Int) = if (i == current) currentStyle else otherStyle
+            val oneLine = shown.map { i ->
+                val text = measurer.measure(exercises[i].name, style(i), maxLines = 1, softWrap = false)
                 text to left(text, i)
             }
-            val gap = Space.Md * density.density
-            val fits = all.zipWithNext().all { (a, b) -> a.second + a.first.size.width + gap <= b.second } &&
-                all.all { it.first.size.width <= widthPx }
+            val twoLines = if (fits(oneLine)) null else shown.map { i ->
+                val sets = exercises[i].total
+                val slot = (layout.pitch * density.density * (sets + 0.9f) - gap).toInt()
+                val text = measurer.measure(
+                    exercises[i].name, style(i).copy(textAlign = TextAlign.Center), maxLines = 2, constraints = Constraints(maxWidth = slot.coerceIn(1, widthPx.coerceAtLeast(1))),
+                )
+                if (text.hasVisualOverflow || text.multiParagraph.minIntrinsicWidth > slot) null else text to left(text, i)
+            }.takeIf { null !in it }?.filterNotNull()?.takeIf { !layout.segmented && fits(it) }
             when {
-                fits -> all
+                twoLines != null -> twoLines
+                fits(oneLine) -> oneLine
                 current !in exercises.indices -> emptyList()
                 else -> {
                     val text = measurer.measure(
@@ -305,10 +321,11 @@ private const val MarkEndRadius = 40f
  *
  * [bend] is 0 for the flat line and 1 for the mark, [arrival] fills the goal disc and
  * draws its check: the caller animates them ([Motion.Bend], then [Motion.Node]) and
- * passes 1 for both when [LocalReducedMotion] is set. A session cut short keeps the
+ * passes 1 for both when [LocalReducedMotion] is set. The flat line lies [flatAt] of the
+ * way down, which a caller sets to keep it clear of text. A session cut short keeps the
  * sets that were not done as outlines and its goal as a ring. Above [MaxTraceNodes]
  * sets the line has a gap between exercises in place of the dots. Spoken as
- * [SessionTrace]; mirrored under RTL.
+ * [SessionTrace], or not at all when [silent] (an illustration); mirrored under RTL.
  */
 @Composable
 internal fun FinishTrace(
@@ -317,17 +334,19 @@ internal fun FinishTrace(
     bend: () -> Float = { 1f },
     arrival: () -> Float = { 1f },
     ground: Color = BgTop,
+    silent: Boolean = false,
+    flatAt: Float = 0.4f,
 ) {
     val ink = rememberTraceInk(ground)
     val onAccent = OnAccent
-    val desc = sessionDescription(exercises)
+    val desc = if (silent) null else sessionDescription(exercises)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(modifier.clearAndSetSemantics { contentDescription = desc }) {
-        withTransform({ if (rtl) scale(-1f, 1f) }) { drawFinish(exercises, bend(), arrival(), ink, onAccent, rtl) }
+    Canvas(modifier.clearAndSetSemantics { if (desc != null) contentDescription = desc }) {
+        withTransform({ if (rtl) scale(-1f, 1f) }) { drawFinish(exercises, bend(), arrival(), ink, onAccent, rtl, flatAt) }
     }
 }
 
-private fun DrawScope.drawFinish(exercises: List<TraceExercise>, bend: Float, arrival: Float, ink: TraceInk, onAccent: Color, flipped: Boolean) {
+private fun DrawScope.drawFinish(exercises: List<TraceExercise>, bend: Float, arrival: Float, ink: TraceInk, onAccent: Color, flipped: Boolean, flatAt: Float) {
     val d = density
     val total = exercises.sumOf { it.total }
     if (total == 0) return
@@ -335,7 +354,7 @@ private fun DrawScope.drawFinish(exercises: List<TraceExercise>, bend: Float, ar
     val startR = lerp(FlatStartRadius, MarkStartRadius, bend) * d
     val endR = lerp(EndRadius, MarkEndRadius, bend) * d
     val width = lerp(5f, 17f, bend) * d
-    val flatY = size.height * 0.4f
+    val flatY = size.height * flatAt
     val start = Offset(maxOf(size.width * 0.1f, MarkStartRadius * d), lerp(flatY, size.height - MarkStartRadius * d, bend))
     val end = Offset(size.width - MarkEndRadius * d, lerp(flatY, MarkEndRadius * d, bend))
     val run = end - start

@@ -18,12 +18,16 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -31,15 +35,27 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /** One session of a [RidgeDay]. [size] is how long it is beside the week's longest
- *  session of any kind, 0 to 1; [amount] and [unit] say it in figures ("14", "sets"). */
+ *  session of any kind, 0 to 1; [amount] and [unit] say it in figures ("14", "sets"),
+ *  both empty when its size is unknown. [partly]: a past session with some of its work
+ *  logged, drawn half filled. */
 @Immutable
-data class RidgeSession(val kind: TraceKind, val size: Float, val amount: String, val unit: String, val done: Boolean)
+data class RidgeSession(
+    val kind: TraceKind,
+    val size: Float,
+    val amount: String,
+    val unit: String,
+    val done: Boolean,
+    val partly: Boolean = false,
+) {
+    internal fun caption(separator: String) = listOf(amount, unit).filter { it.isNotEmpty() }.joinToString(separator)
+}
 
 /** One day of a [WeekRidge]: its short [label] ("Mo"), what TalkBack says for it
  *  ([spoken], the day with its sessions and their status) and its [sessions], none on
@@ -61,7 +77,7 @@ private const val LeastRise = 0.3f
  * first done day to the last. A planned session of a past day stays an outline: the
  * drawing does not call it missed.
  *
- * With [onDayClick] a day is a button. Figures that don't fit their column break
+ * With [onDayClick] a day is a tab, [selected] the open one. Figures that don't fit their column break
  * before the unit, and at a large font they move to a list under the line, one row
  * per session. Runs right to left under RTL.
  */
@@ -70,18 +86,20 @@ internal fun WeekRidge(
     days: List<RidgeDay>,
     modifier: Modifier = Modifier,
     ground: Color = BgTop,
+    selected: Int = -1,
     onDayClick: ((Int) -> Unit)? = null,
 ) {
     if (days.isEmpty()) return
     val ink = rememberTraceInk(ground)
     val measurer = rememberTextMeasurer()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val open = AccentTint
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val column = constraints.maxWidth / days.size
         val gap = with(LocalDensity.current) { Space.Sm.dp.roundToPx() }
         fun fits(text: String) = measurer.measure(text, Type.ChipRegular, maxLines = 1, softWrap = false).size.width + gap <= column
         val sessions = days.flatMap { it.sessions }
-        val oneLine = sessions.all { fits("${it.amount} ${it.unit}") }
+        val oneLine = sessions.all { fits(it.caption(" ")) }
         val inColumns = oneLine || sessions.all { fits(it.amount) && fits(it.unit) }
         Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
             Box {
@@ -94,10 +112,22 @@ internal fun WeekRidge(
                                 .heightIn(min = ActionMinHeight)
                                 .clip(AppShapes.Cell)
                                 .then(if (onDayClick != null) Modifier.clickable { onDayClick(i) } else Modifier)
+                                // Under the figures only: the line above stays on its ground.
+                                .then(
+                                    if (i == selected) {
+                                        Modifier.drawBehind {
+                                            val top = RidgeHeight.toPx()
+                                            drawRoundRect(open, Offset(0f, top), Size(size.width, size.height - top), CornerRadius(Radius.Cell.toPx()))
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .clearAndSetSemantics {
                                     contentDescription = day.spoken
                                     if (onDayClick != null) {
-                                        role = Role.Button
+                                        role = Role.Tab
+                                        this.selected = i == selected
                                         onClick { onDayClick(i); true }
                                     }
                                 }
@@ -114,7 +144,7 @@ internal fun WeekRidge(
                             if (inColumns) {
                                 day.sessions.forEach {
                                     Text(
-                                        "${it.amount}${if (oneLine) " " else "\n"}${it.unit}",
+                                        it.caption(if (oneLine) " " else "\n"),
                                         color = OnBgMuted,
                                         style = Type.ChipRegular,
                                         textAlign = TextAlign.Center,
@@ -129,13 +159,13 @@ internal fun WeekRidge(
                 // The days above already speak these.
                 Column(Modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
                     days.forEach { day ->
-                        day.sessions.forEach { s ->
+                        day.sessions.filter { it.amount.isNotEmpty() }.forEach { s ->
                             Row(horizontalArrangement = Arrangement.spacedBy(Space.Md.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Canvas(Modifier.size(IconSize.Control)) {
                                     drawSessionMark(center, 9 * density, s, day.today, ink)
                                 }
                                 Text(day.label, color = OnBgBody, style = Type.BodyBold)
-                                Text("${s.amount} ${s.unit}", color = OnBgMuted, style = Type.Body, modifier = Modifier.weight(1f))
+                                Text(s.caption(" "), color = OnBgMuted, style = Type.Body, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -152,6 +182,7 @@ private fun DrawScope.drawSessionMark(center: Offset, r: Float, s: RidgeSession,
         drawDisc(center, r, 2.5f * density, color, ink.ground, square, checked = true)
     } else {
         drawRing(center, r - if (today) 0f else 2 * density, (if (today) 3.2f else 2.6f) * density, color, ink.ground, square)
+        if (s.partly) clipRect(top = center.y) { drawDisc(center, r - 2 * density, 0f, color, ink.ground, square) }
         if (today) drawDisc(center, r * 0.36f, 0f, color, ink.ground, square)
     }
 }
