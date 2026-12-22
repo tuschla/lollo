@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import app.milestone.AppDatePickerDialog
 import app.milestone.LocalWindowLayout
 import app.milestone.MilestoneTheme
@@ -109,5 +110,28 @@ class DatePickerKeyboardTest {
         val errorDp = with(rule.density) { error.size.height.toDp().value }
         assertTrue("the date field shows ${shown}dp, under its 56dp entry box and ${errorDp}dp error line", shown >= 56f + errorDp)
         assertWhollyInDialog("OK", rule.onNode(hasAnyAncestor(isDialog()) and hasClickAction() and hasText(str(R.string.log_ok))).fetchSemanticsNode())
+    }
+
+    /** Bug: Material's picker is 360dp wide, so at 320dp and font 2.0 the dialog cut OK and
+     *  the next-month arrow. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-port-xhdpi", fontScale = 2f)
+    fun narrowWindowLargeFont_theDateCanBeTypedAndConfirmed() {
+        rule.setContent {
+            MilestoneTheme { AppDatePickerDialog(rememberDatePickerState(initialSelectedDateMillis = 1_792_000_000_000L), onDismiss = {}, onConfirm = {}) }
+        }
+        rule.waitForIdle()
+        val inDialog = hasAnyAncestor(isDialog())
+        for ((what, matcher) in listOf(
+            "the date field" to (inDialog and hasSetTextAction()),
+            "OK" to (inDialog and hasClickAction() and hasText(str(R.string.log_ok))),
+            "Cancel" to (inDialog and hasClickAction() and hasText(str(R.string.main_cancel))),
+        )) {
+            val n = rule.onNode(matcher).fetchSemanticsNode()
+            assertWhollyInDialog(what, n)
+            val window = with(rule.density) { 320.dp.toPx() }
+            assertTrue("$what at ${n.boundsInWindow} is outside the ${window}px window", n.boundsInWindow.left >= 0f && n.boundsInWindow.right <= window)
+        }
     }
 }

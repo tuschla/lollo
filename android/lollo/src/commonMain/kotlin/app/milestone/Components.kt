@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -28,6 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -113,8 +116,9 @@ internal fun AppDialog(
     )
 }
 
-/** A [DatePicker] on [state] in an [AppDialog]-styled window; a short window (a
- *  phone in landscape, [WindowLayout.shortHeight]) gets [ShortDatePickerDialog]. */
+/** A [DatePicker] on [state] in an [AppDialog]-styled window. A window the month grid
+ *  does not fit, too short (a phone in landscape, [WindowLayout.shortHeight]) or
+ *  narrower than [DatePickerWidth], gets [TypedDatePickerDialog]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppDatePickerDialog(
@@ -127,8 +131,9 @@ internal fun AppDatePickerDialog(
         TextButton(onClick = onConfirm, enabled = confirmEnabled) { Text(stringResource(Res.string.log_ok)) }
     }
     val dismiss = @Composable { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.main_cancel)) } }
-    if (LocalWindowLayout.current.shortHeight) {
-        ShortDatePickerDialog(state, onDismiss, confirm, dismiss)
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    if (LocalWindowLayout.current.shortHeight || windowWidth < DatePickerWidth) {
+        TypedDatePickerDialog(state, onDismiss, confirm, dismiss)
         return
     }
     DatePickerDialog(
@@ -143,30 +148,35 @@ internal fun AppDatePickerDialog(
 }
 
 /**
- * [AppDatePickerDialog] on a short window. The month grid is taller than the
- * window and ran under Cancel/OK, so the picker is the typed date field alone:
- * no calendar toggle, no title and no headline (the field shows the date). Its
- * keyboard leaves ~130dp of a landscape phone: the dialog window resizes for it
- * (the platform panned it, OK under the keyboard) and Cancel/OK stand beside the
- * field, as a landscape editor's controls do, so the height is the field's:
- * label, entry box and error line. Under the buttons and the headline ~70dp were
- * left: the error line, which says why OK is off, sat under the window (e37
- * emulator). The field still scrolls at a large font.
+ * [AppDatePickerDialog] where the month grid does not fit: the typed date field alone,
+ * with no calendar toggle, no title and no headline (the field shows the date).
+ *
+ * The grid is taller than a short window and ran under Cancel/OK. The field's keyboard
+ * leaves ~130dp of a landscape phone: the dialog window resizes for it (the platform
+ * panned it, OK under the keyboard) and Cancel/OK stand beside the field, as a landscape
+ * editor's controls do, so the height is the field's: label, entry box and error line.
+ * Under the buttons and the headline ~70dp were left: the error line, which says why OK
+ * is off, sat under the window (e37 emulator).
+ *
+ * Material gives the grid a fixed [DatePickerWidth], so a narrower window cut OK and the
+ * next-month arrow. Such a window has no room beside the field: Cancel/OK stand under
+ * it. The field scrolls at a large font.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShortDatePickerDialog(
+private fun TypedDatePickerDialog(
     state: DatePickerState,
     onDismiss: () -> Unit,
     confirm: @Composable () -> Unit,
     dismiss: @Composable () -> Unit,
 ) {
-    // Before the picker reads it, so a short window never draws the grid (also
-    // after a rotation with the dialog open).
+    // Before the picker reads it, so the grid is never drawn (also after a rotation
+    // with the dialog open).
     if (state.displayMode != DisplayMode.Input) state.displayMode = DisplayMode.Input
+    val beside = LocalWindowLayout.current.sideControls
     BasicAlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.traversalGroup(),
+        modifier = Modifier.traversalGroup().then(if (beside) Modifier else Modifier.padding(horizontal = Space.Md.dp)),
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         DialogResizesForKeyboard()
@@ -175,25 +185,37 @@ private fun ShortDatePickerDialog(
             color = DatePickerDefaults.colors().containerColor,
             tonalElevation = DatePickerDefaults.TonalElevation,
         ) {
-            Row {
-                Column(Modifier.width(DateFieldDialogWidth).verticalScroll(rememberScrollState()).testTag("date-picker-scroll")) {
+            val field = @Composable { m: Modifier ->
+                Column(m.verticalScroll(rememberScrollState()).testTag("date-picker-scroll")) {
                     DatePicker(state, title = null, headline = null, showModeToggle = false)
                 }
-                Column(
-                    Modifier.align(Alignment.Bottom).padding(end = Space.Md.dp, bottom = Space.Md.dp),
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    dismiss()
-                    confirm()
+            }
+            if (beside) {
+                Row {
+                    field(Modifier.width(DatePickerWidth))
+                    Column(
+                        Modifier.align(Alignment.Bottom).padding(end = Space.Md.dp, bottom = Space.Md.dp),
+                        horizontalAlignment = Alignment.End,
+                    ) {
+                        dismiss()
+                        confirm()
+                    }
+                }
+            } else {
+                Column(Modifier.widthIn(max = DatePickerWidth)) {
+                    field(Modifier.weight(1f, fill = false))
+                    Row(Modifier.align(Alignment.End).padding(end = Space.Md.dp, bottom = Space.Md.dp)) {
+                        dismiss()
+                        confirm()
+                    }
                 }
             }
         }
     }
 }
 
-/** Width of the typed date picker in a short window's date dialog, Cancel/OK
- *  beside it: Material's date picker dialog width. */
-private val DateFieldDialogWidth = 360.dp
+/** The width of Material's date picker, whose month grid takes no less. */
+private val DatePickerWidth = 360.dp
 
 /** A [TimePicker] titled [title] in an [AppDialog]: OK closes through
  *  [onDismiss] and sends the picked hour and minute to [onConfirm]. */
