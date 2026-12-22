@@ -454,7 +454,7 @@ sc_death() {
   home
   stop_app kill
   expect $S "am kill ends the backgrounded app's process" "pid '$(app_pid)'" test -z "$(app_pid)"
-  launch; wait_text eq "${STR[log_field_exercise]}" 15
+  launch; wait_text re "$EDITOR_RX" 15
   evidence death-01-editor-restored
   expect $S "set editor restored with its values after process death" "122.5 kg · 5 · 2 left" editor_has_values 122.5
   close_editor
@@ -526,7 +526,7 @@ sc_lowmem() {
   open_set_editor && editor_fill
   home
   r="$(sh_ am send-trim-memory "$APP_ID" COMPLETE)"
-  launch; wait_text eq "${STR[log_field_exercise]}" 15
+  launch; wait_text re "$EDITOR_RX" 15
   evidence lowmem-02-bg-complete
   expect $S "TRIM_MEMORY_COMPLETE in background: editor values kept" "'$r'" editor_has_values 122.5
   close_editor

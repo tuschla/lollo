@@ -173,7 +173,7 @@ tap_nav() {
 selected() { dump_ui | q on "$1" >/dev/null; }
 _discard_or_closed() {
   local x; x="$(dump_ui)"
-  q eq "${STR[log_discard_confirm]}" <<<"$x" >/dev/null || ! q eq "${STR[log_field_exercise]}" <<<"$x" >/dev/null
+  q eq "${STR[log_discard_confirm]}" <<<"$x" >/dev/null || ! q re "$EDITOR_RX" <<<"$x" >/dev/null
 }
 # The label (last field) of the first node matching MODE TEXT, or empty.
 node_label() { find_node "$1" "$2" 2>/dev/null | cut -d' ' -f7-; }
@@ -377,10 +377,13 @@ seed_basic() {
     seed_run 5.0 27.5 $((y + 3600))
 }
 
+# What TalkBack hears only in the set editor: its exercise search ("Exercise") or, once
+# an exercise is chosen, the action beside its name ("Change exercise: Back Squat").
+EDITOR_RX="^${STR[log_field_exercise]}\$|${RX[log_change_exercise_cd]}"
 open_set_editor() {
   tap_node eq "${STR[main_log]}" || return 1
   tap_node eq "${STR[main_log_set_title]}" || return 1
-  wait_text eq "${STR[log_field_exercise]}" 8 || return 1
+  wait_text re "$EDITOR_RX" 8 || return 1
   # No exercise chosen yet: the search field shows its hint. Choose Back Squat.
   if has_text eq "${STR[log_exercise_search_hint]}"; then tap_node eq "Back Squat" || return 1; fi
   # The weight row of the chosen exercise (below the fold at large font and
@@ -398,20 +401,28 @@ tap_scroll() {
   done
   return 1
 }
-REPS5="${STR[log_field_reps]}, 5"
+REPS5="${STR[log_field_reps]}, 5 ${STR[log_unit_reps.other]}"
 LEFT2="$(fmt log_effort_cd 2)"
+# The reps figure opens the keypad. A build from before the figure (upgrade.sh's old
+# one) has a cell per count instead, "Reps, 5" among them.
+type_reps_5() {
+  local cell="${STR[log_field_reps]}, 5"
+  scroll_to pre "${STR[log_field_reps]}, " || return 1
+  if has_text eq "$cell"; then tap_node eq "$cell"; return; fi
+  tap_node pre "${STR[log_field_reps]}, " && tap_node eq 5 && tap_node eq "${STR[log_keypad_done]}"
+}
 # editor_fill: on the Back Squat editor, +2.5 kg, 5 reps, 2 reps left.
 editor_fill() {
   tap_scroll eq "$(fmt ui_cd_adjust_add 2.5 kg)" || return 1
-  tap_scroll eq "$REPS5" || return 1
+  type_reps_5 || return 1
   tap_scroll eq "$LEFT2"
 }
 # editor_has_values WEIGHT: the editor shows WEIGHT kg with editor_fill's reps
-# and reps left selected.
+# and its reps left selected.
 editor_has_values() {
   local x
   x="$(dump_ui)" || return 1
-  q eq "${STR[log_field_weight]}, $1 kg" <<<"$x" >/dev/null && q on "$REPS5" <<<"$x" && q on "$LEFT2" <<<"$x"
+  q eq "${STR[log_field_weight]}, $1 kg" <<<"$x" >/dev/null && q eq "$REPS5" <<<"$x" >/dev/null && q on "$LEFT2" <<<"$x"
 }
 close_editor() {
   if has_text eq "${STR[log_set_done]}"; then tap_node eq "${STR[log_set_done]}"

@@ -111,7 +111,7 @@ screen() {
   local x
   [[ "$(focus)" == "$APP_ID"* ]] || { echo none; return; }
   x="$(dump_ui)" || { echo other; return; }
-  if q eq "${STR[log_field_exercise]}" <<<"$x" >/dev/null; then echo log_set
+  if q re "$EDITOR_RX" <<<"$x" >/dev/null; then echo log_set
   elif q eq "${STR[main_track_run_title]}" <<<"$x" >/dev/null && q eq "${STR[main_log_set_title]}" <<<"$x" >/dev/null; then echo log
   elif q eq "${STR[track_map_attribution]}" <<<"$x" >/dev/null; then echo track
   elif q on "${STR[main_dest_today]}" <<<"$x" >/dev/null; then echo today
