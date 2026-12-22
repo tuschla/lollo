@@ -101,6 +101,7 @@ internal fun TrimRunSheetContent(
         var range by rememberSaveable(firstFixSec, lastFixSec, stateSaver = FloatRangeSaver) {
             mutableStateOf(0f..spanF)
         }
+        HoldsUnsavedInput(range != 0f..spanF)
         val keepFromSec = (firstFixSec + range.start.roundOrZero().toLong())
             .coerceIn(firstFixSec, lastFixSec)
         val keepUntilSec = (firstFixSec + range.endInclusive.roundOrZero().toLong())

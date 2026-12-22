@@ -189,7 +189,7 @@ fun LogActivityEditor(
     var vigorous by rememberSaveable { mutableStateOf(false) }
     var strengthening by rememberSaveable { mutableStateOf(false) }
     var strengtheningSet by rememberSaveable { mutableStateOf(false) }
-    var observedAt by rememberSaveable { mutableStateOf(AppClock.nowSec()) }
+    val time = rememberEntryTime()
     var dirty by rememberSaveable { mutableStateOf(false) }
 
     val minutes = minutesText.toDoubleOrNull()
@@ -204,7 +204,7 @@ fun LogActivityEditor(
         onSave = {
             val k = kind
             if (k != null && minutes != null) {
-                onSave(Event.LogActivity(k, minutes, vigorous = vigorous, strengthening = strengthening, observedAt = observedAt))
+                onSave(Event.LogActivity(k, minutes, vigorous = vigorous, strengthening = strengthening, observedAt = time.sec))
                 UiMessages.post(UiMessage(savedText))
             }
         },
@@ -230,7 +230,7 @@ fun LogActivityEditor(
                 },
                 hintColor = if (minutesText.isNotEmpty() && !minutesValid) DangerText else OnBgMuted,
             )
-            KeypadPanel(keypadOpen, onBack = { keypadOpen = false }) {
+            KeypadPanel(keypadOpen, onFold = { keypadOpen = false }) {
                 NumericKeypad(minutesText, fresh, { minutesText = it; fresh = false; dirty = true }, allowDecimal = false)
             }
             ActivityEffortField(vigorous) { vigorous = it; dirty = true }
@@ -242,7 +242,7 @@ fun LogActivityEditor(
                 }
                 Text(stringResource(Res.string.activity_strengthening_hint), color = OnBgMuted, style = Type.Caption)
             }
-            ObservedAtRow(observedAt, withTime = false) { observedAt = it; dirty = true }
+            ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
         }
     }
 }

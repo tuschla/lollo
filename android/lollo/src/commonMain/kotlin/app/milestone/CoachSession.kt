@@ -161,7 +161,10 @@ internal fun rememberCoachSession(openRequest: OpenRequests): CoachSession {
             if (!RunSession.runActive && !RunSession.locating.value) {
                 session.showTracker = false
             }
-            session.showSetup = showSetupOnBoot(fresh, vm, setupStore)
+            // A setup the saved state brought back stays: a re-run, or one opened from
+            // Today after a first-run skip (no profile yet).
+            val restoredSetup = session.showSetup && (session.setupInitial != null || vm.profile == null)
+            session.showSetup = restoredSetup || showSetupOnBoot(fresh, vm, setupStore)
             // A data import just restarted the process: confirm what it restored.
             takeRestoredEntries(setupStore)?.let { restored ->
                 UiMessages.post(UiMessage(res.getQuantityString(Res.plurals.main_restored_entries, restored, restored)))

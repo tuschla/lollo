@@ -137,6 +137,7 @@ internal fun HistoryDestination(
     onEvent: (Event) -> Unit = {},
     onTrackRun: () -> Unit = {},
     onLogSet: () -> Unit = {},
+    logSheetOpen: Boolean = false,
 ) {
     // The segment tracks whichever type was logged most recently (newest
     // observed_at), falling back to Lifts when empty. A factual shell-side
@@ -201,10 +202,12 @@ internal fun HistoryDestination(
         if (selectedSessionKey != null && selectedSession == null) selectedSessionKey = null
     }
     // A run another screen asked to open (an import's "View"): open its sheet on the
-    // Runs segment, then mark the request handled.
+    // Runs segment, then mark the request handled. An open edit is finished first.
     val focus by HistoryFocus.pending.collectAsState()
-    LaunchedEffect(focus, model.runs) {
+    val editing = LocalUnsavedInput.current?.present == true
+    LaunchedEffect(focus, model.runs, editing) {
         val (id, at) = focus ?: return@LaunchedEffect
+        if (editing) return@LaunchedEffect
         model.runs.firstOrNull { it.entry_id == id && it.observed_at == at }?.let { r ->
             manualFilter = HistoryFilter.Runs
             selectedKey = historyEntryKey(HistoryEntry.Run(r))
@@ -220,9 +223,12 @@ internal fun HistoryDestination(
     // end pane in place of the overview instead of a sheet ([DetailSheet]).
     val twoPane = LocalWindowLayout.current.twoPane && hasAny
     val detailDock = remember { SlotDock() }
+    // The Log sheet can open beside a detail pane. Where the window has no pane (after a
+    // rotation) that detail is a sheet too, and waits for the Log sheet to close.
+    val showDetail = twoPane || !logSheetOpen
     CompositionLocalProvider(LocalDetailDock provides detailDock.takeIf { twoPane }) {
     EntryActionSheets(
-        selected = selected,
+        selected = selected.takeIf { showDetail },
         editorInputs = remember(model) { SetEditorInputs.from(model) },
         weightUnit = weightUnit,
         hrMaxKnown = model.hr_max_known,
@@ -236,7 +242,7 @@ internal fun HistoryDestination(
     // Kept across the set-editor round trip (the sheet leaves composition while a set
     // is open), so it returns to the edited set; a different session starts at the top.
     val sessionScroll = rememberSaveable(selectedSessionKey, saver = ScrollState.Saver) { ScrollState(0) }
-    if (selected == null && selectedSession != null) {
+    if (selected == null && selectedSession != null && showDetail) {
         LiftSessionSheet(
             session = selectedSession,
             model = model,

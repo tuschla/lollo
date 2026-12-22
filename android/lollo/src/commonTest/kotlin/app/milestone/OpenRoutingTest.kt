@@ -38,6 +38,8 @@ class OpenRoutingTest {
         val run = SessionPlanView(epoch_day = day, session_type = SessionType.RunEasy, status = SessionStatus.Next, items = listOf(runItem()))
         assertNull(logSetTarget(ViewModel(today_epoch_day = day, next_session = run, week_plan = listOf(run))))
         assertNull(logSetTarget(ViewModel(today_epoch_day = day)))
+        val allDone = liftDay.copy(next_session = liftSession(squat, epochDay = day + 2), week_plan = listOf(liftSession(squatDone)))
+        assertNull(logSetTarget(allDone), "a finished session has nothing to resume")
         assertNull(logSetTarget(liftDay.copy(hold_reason = HoldReason.Pain)))
     }
 
@@ -106,15 +108,15 @@ class OpenRoutingTest {
                     for (exercise in listOf(null, "Curl")) for (planDay in listOf(null, day - 1)) {
                         val nav = OpenNav(tracker, tab, open, mode, exercise, planDay)
                         val at = "$what: $dest from $nav busy=$busy pinned=$pinned"
-                        val out = routeOpen(dest, nav, m, sheetBusy = busy, trackerPinned = pinned)
+                        val out = routeOpen(dest, nav, m, unsavedInput = busy, trackerPinned = pinned)
                         when {
                             dest == OpenDest.Track -> assertEquals(nav.copy(showTracker = true), out, at)
                             tracker && pinned -> assertEquals(nav, out, "$at: a tracker holding its service stays")
-                            open && busy -> assertEquals(nav.copy(showTracker = false, selected = Dest.Today), out, "$at: unsaved input stays")
+                            busy -> assertEquals(nav.copy(showTracker = false), out, "$at: unsaved input stays")
                             dest == OpenDest.Today -> assertEquals(OpenNav(false, Dest.Today, false, LogMode.Chooser, null, null), out, "$at: Today with the sheet closed")
-                            dest == OpenDest.Log -> assertEquals(OpenNav(false, Dest.Today, true, LogMode.Chooser, null, null), out, "$at: the Log chooser")
+                            dest == OpenDest.Log -> assertEquals(OpenNav(false, Dest.Today, true, LogMode.Chooser, null, null, sheetOpens = 1), out, "$at: the Log chooser")
                             else -> {
-                                assertEquals(OpenNav(false, Dest.Today, true, LogMode.Set, out.sheetPlanExercise, null), out, "$at: the set editor over Today")
+                                assertEquals(OpenNav(false, Dest.Today, true, LogMode.Set, out.sheetPlanExercise, null, sheetOpens = 1), out, "$at: the set editor over Today")
                                 val ex = out.sheetPlanExercise
                                 assertEquals(logSetTarget(m), ex, "$at: the log_set target")
                                 if (m.train_blocked) assertNull(ex, "$at: no prefill under a hold")

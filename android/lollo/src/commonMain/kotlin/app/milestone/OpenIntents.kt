@@ -74,7 +74,9 @@ enum class Dest(val labelRes: StringResource, val iconSelected: DrawableResource
 /** Which content the Log bottom sheet shows: the chooser, or one editor. */
 internal enum class LogMode { Chooser, Set, Run, Checkin, Readiness, Review, WeeklyCheckin, Pain, Activity }
 
-/** The scaffold navigation an open intent can change ([CoachScaffold]'s hoisted state). */
+/** The scaffold navigation an open intent can change ([CoachScaffold]'s hoisted state).
+ *  [sheetOpens] counts the requests that opened the Log sheet, so one that finds it
+ *  open still gets a new editor. */
 internal data class OpenNav(
     val showTracker: Boolean,
     val selected: Dest,
@@ -82,33 +84,39 @@ internal data class OpenNav(
     val sheetMode: LogMode,
     val sheetPlanExercise: String?,
     val sheetPlanDay: Long?,
+    val sheetOpens: Int = 0,
 )
 
 /**
- * Where [dest] lands from [nav]. Nothing typed is thrown away: an open editor with
- * unsaved edits or a set loop in progress ([sheetBusy]) stays as it is, and a
- * tracker holding an armed or locating service ([trackerPinned]) stays in front,
- * since it is the only place to cancel that service. A tracker over a recording run
- * steps aside like Back does (the run keeps recording; the in-app chip leads back).
- * `track` always opens the tracker; during a hold it shows the safety banner itself.
+ * Where [dest] lands from [nav]. Nothing typed is thrown away: with unsaved edits or
+ * a set loop in progress on the destinations' screen ([unsavedInput]) that screen
+ * stays as it is, tab and sheets, and a tracker holding an armed or locating service,
+ * or a review being filled in ([trackerPinned]), stays in front. A tracker over a
+ * recording run steps aside like Back does (the run keeps recording; the in-app chip
+ * leads back). `track` always opens the tracker, over a screen that comes back as it
+ * was; during a hold it shows the safety banner itself.
  * The guided setup is handled by the caller: while it shows, it stays.
  */
 internal fun routeOpen(
     dest: OpenDest,
     nav: OpenNav,
     model: ViewModel,
-    sheetBusy: Boolean,
+    unsavedInput: Boolean,
     trackerPinned: Boolean,
 ): OpenNav {
-    val today = nav.copy(showTracker = false, selected = Dest.Today)
     if (dest != OpenDest.Track) {
         if (nav.showTracker && trackerPinned) return nav
-        if (nav.sheetOpen && sheetBusy) return today
+        if (unsavedInput) return nav.copy(showTracker = false)
     }
+    val today = nav.copy(showTracker = false, selected = Dest.Today)
     return when (dest) {
         OpenDest.Track -> nav.copy(showTracker = true)
-        OpenDest.Log -> today.copy(sheetOpen = true, sheetMode = LogMode.Chooser, sheetPlanExercise = null, sheetPlanDay = null)
-        OpenDest.LogSet -> today.copy(sheetOpen = true, sheetMode = LogMode.Set, sheetPlanExercise = logSetTarget(model), sheetPlanDay = null)
+        OpenDest.Log -> today.copy(
+            sheetOpen = true, sheetMode = LogMode.Chooser, sheetPlanExercise = null, sheetPlanDay = null, sheetOpens = nav.sheetOpens + 1,
+        )
+        OpenDest.LogSet -> today.copy(
+            sheetOpen = true, sheetMode = LogMode.Set, sheetPlanExercise = logSetTarget(model), sheetPlanDay = null, sheetOpens = nav.sheetOpens + 1,
+        )
         OpenDest.Today -> today.copy(sheetOpen = false, sheetMode = LogMode.Chooser, sheetPlanExercise = null, sheetPlanDay = null)
     }
 }
@@ -116,7 +124,7 @@ internal fun routeOpen(
 /**
  * The exercise `log_set` prefills: [ViewModel.openLiftTarget], the Log chooser's
  * "Today's plan" and "Resume" rows. Null (a blank set editor) under a training
- * hold, on a run or rest day, or without a plan.
+ * hold, on a run or rest day, without a plan, or once the session is done.
  */
 internal fun logSetTarget(model: ViewModel): String? {
     if (model.train_blocked) return null

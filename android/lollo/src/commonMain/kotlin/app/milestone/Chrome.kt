@@ -47,8 +47,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -455,7 +457,9 @@ fun RunInProgressChip(onClick: () -> Unit) {
  * [SheetNavBarScrim] applied. A short window (a phone in landscape) leaves the
  * drag handle out and gives its 48dp to the content: the set logger's keypad
  * column, Done and Save need it there. The sheet still drags by its body, and
- * the scrim and Back close it.
+ * the scrim and Back close it. Its saved state is kept with the screen under it: a
+ * window's own registry is one only the Activity saves, and what is typed in the
+ * sheet would be gone once the tracker stands in for that screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -467,6 +471,7 @@ internal fun AppSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shortHeight = LocalWindowLayout.current.shortHeight
+    val registry = LocalSaveableStateRegistry.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.traversalGroup(),
@@ -477,7 +482,7 @@ internal fun AppSheet(
     ) {
         SheetNavBarScrim()
         if (shortHeight) Spacer(Modifier.height(Space.Md.dp))
-        content()
+        CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { content() }
     }
 }
 

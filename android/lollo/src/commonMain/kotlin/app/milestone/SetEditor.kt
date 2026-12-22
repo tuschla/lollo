@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -258,15 +259,9 @@ fun LogSetEditor(
             fields = fields.copy(weightText = if (holdMode) "0" else "")
         }
     }
-    var observedAt by rememberSaveable {
-        mutableStateOf(
-            initial?.observed_at?.takeIf { it > 0 } ?: initialObservedAt ?: AppClock.nowSec()
-        )
-    }
-    // Whether the user picked the stamp. An untouched loop set is stamped when it is
-    // logged (the rest timer and set order read these stamps), not when the editor
-    // last re-seeded.
-    var observedAtTouched by rememberSaveable { mutableStateOf(false) }
+    // An untouched loop set is stamped when it is logged: the rest timer and set order
+    // read these stamps.
+    val time = rememberEntryTime { initial?.observed_at?.takeIf { it > 0 } ?: initialObservedAt }
     var dirty by rememberSaveable { mutableStateOf(false) }
     // The gym-floor loop: every NEW set logged for today (from the plan, the
     // "Today's plan" tile, or a one-off "Log set") keeps the sheet open and
@@ -292,8 +287,10 @@ fun LogSetEditor(
     val editGuard = remember { EditorGuard() }
     // Sets logged in this loop (work sets and warm-ups).
     var loggedHere by rememberSaveable { mutableStateOf(0) }
-    // Clock time of the last one-tap warm-up, for the double-tap guard.
+    // Clock times of the last one-tap warm-up and the last loop set, for the
+    // double-tap guard.
     var lastWarmUpAt by remember { mutableStateOf<Long?>(null) }
+    var lastSetAt by remember { mutableStateOf<Long?>(null) }
     // The new exercise name the user confirmed with "+ Add …".
     var addedName by rememberSaveable { mutableStateOf<String?>(null) }
     // The exercise picker (the planned loop's and an edited set's), collapsed to
@@ -303,6 +300,9 @@ fun LogSetEditor(
     // tap on the well, folded by its Done key, picking reps or effort, a chip
     // switch, or a save.
     var keypadOpen by rememberSaveable { mutableStateOf(false) }
+    // The next key starts a fresh number: set by a tap on the well. Not
+    // `fields.weightFresh`, which says the seeded kg is still the one to save.
+    var keypadFresh by rememberSaveable { mutableStateOf(true) }
     // While the exercise search or the weight keypad has focus the pinned effort
     // row steps aside, so the keypad's bottom row and the "+ Add" row are never
     // under it (and a key tap can never land on an effort cell).
@@ -429,11 +429,17 @@ fun LogSetEditor(
     // from the values just SAVED (an untouched Save repeats the load actually
     // logged; a fresh entry_id + stamp are minted next time), effort resets to
     // unrated, the rest timer starts, and an undo is offered; otherwise the sheet
-    // closes. False when the weight buffer doesn't parse.
+    // closes. False when the weight buffer doesn't parse, or for a loop's repeat tap,
+    // whichever of its buttons it lands on.
     fun commitSet(): Boolean {
         val kg = resolveSaveWeightKg(bodyweightMode, fields.weightFresh, fields.weightVerbatim, fields.weightText, weightUnit)
             ?: return false
-        val stamp = if (loop && !observedAtTouched) AppClock.nowSec() else observedAt
+        if (loop) {
+            val now = AppClock.nowMillis()
+            if (!loopSaveAccepted(lastSetAt, now)) return false
+            lastSetAt = now
+        }
+        val stamp = time.sec
         val name = resolveExerciseName(fields.exercise, knownNames)
         val setReps = if (holdMode) 1 else (fields.reps ?: 1)
         val setHold = if (holdMode) fields.holdSec else null
@@ -450,8 +456,7 @@ fun LogSetEditor(
             val rest = liveItem?.rest_sec ?: 0
             undoRestScheduled = rest > 0
             if (rest > 0) RestAlarm.schedule(ctx, rest, name)
-            observedAt = AppClock.nowSec()
-            observedAtTouched = false
+            time.picked = null
             keypadOpen = false
             loggedHere += 1
             dirty = false
@@ -627,8 +632,7 @@ fun LogSetEditor(
                     },
                     onLogExtra = if (movesOn && saveEnabled) {
                         {
-                            commitSet()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (commitSet()) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                     } else {
                         null
@@ -806,18 +810,18 @@ fun LogSetEditor(
                             // kg keeps a two-decimal load (101.25) through a chip; lb is a half-pound grid.
                             min = 0.0, max = weightMax, decimals = if (weightUnit == WeightUnit.Lb) 1 else 2,
                             adjustments = plateSteps(weightUnit),
-                            onActivate = { focusManager.clearFocus(); keypadOpen = true },
+                            onActivate = { focusManager.clearFocus(); keypadFresh = true; keypadOpen = true },
                             // Only the ± chips report a whole new value (keys go through the
                             // keypad below); a plate change needs no keypad, so it folds.
                             onText = { fields = fields.copy(weightText = trimWeightText(it), weightFresh = false); keypadOpen = false; dirty = true },
                             hint = notes.joinToString("\n").ifEmpty { null },
                         )
                     }
-                    KeypadPanel(keypadOpen) {
+                    KeypadPanel(keypadOpen, onFold = { keypadOpen = false }) {
                         NumericKeypad(
                             fields.weightText,
-                            fields.weightFresh,
-                            { fields = fields.copy(weightText = it, weightFresh = false); dirty = true },
+                            keypadFresh,
+                            { fields = fields.copy(weightText = it, weightFresh = false); keypadFresh = false; dirty = true },
                             onDone = { keypadOpen = false },
                         )
                     }
@@ -840,9 +844,8 @@ fun LogSetEditor(
                     }
                 }
             }
-            ObservedAtRow(observedAt, withTime = true) {
-                observedAt = it
-                observedAtTouched = true
+            ObservedAtRow(time.sec, withTime = true) {
+                time.picked = it
                 dirty = true
             }
         }
@@ -855,6 +858,8 @@ fun LogSetEditor(
     val editing = editingId?.let { id -> recentLifts.firstOrNull { it.entry_id == id } }
     editing?.let { set ->
         val closeEdit = { editingId = null }
+        // Saved with the screen, as an [AppSheet]'s fields are.
+        val registry = LocalSaveableStateRegistry.current
         Dialog(
             onDismissRequest = { if (!editGuard.dirty) closeEdit() },
             properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
@@ -865,7 +870,11 @@ fun LogSetEditor(
                 modifier = Modifier.fillMaxWidth().padding(Space.Md.dp).traversalGroup(),
             ) {
                 Column(Modifier.sheetPadding()) {
-                    CompositionLocalProvider(LocalEditorPinnedActions provides true, LocalEditorGuard provides editGuard) {
+                    CompositionLocalProvider(
+                        LocalEditorPinnedActions provides true,
+                        LocalEditorGuard provides editGuard,
+                        LocalSaveableStateRegistry provides registry,
+                    ) {
                         LogSetEditor(
                             inputs = inputs,
                             initial = set,

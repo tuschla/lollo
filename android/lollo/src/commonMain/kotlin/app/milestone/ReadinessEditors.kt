@@ -125,7 +125,7 @@ fun ReadinessEditor(
 ) {
     var signal by rememberSaveable { mutableStateOf(ReadinessSignal.WellnessZ) }
     var value by rememberSaveable { mutableStateOf(defaultReadinessValue(ReadinessSignal.WellnessZ)) }
-    var observedAt by rememberSaveable { mutableStateOf(AppClock.nowSec()) }
+    val time = rememberEntryTime()
     // Effort minutes for the duration-gated AerobicDecoupling signal (valid only
     // >20 min, File 06), sent only for that signal so the core can validate the
     // reading instead of silently discarding it.
@@ -147,7 +147,7 @@ fun ReadinessEditor(
                 Event.SubmitReadiness(
                     signal = signal,
                     value = value,
-                    observedAt = observedAt,
+                    observedAt = time.sec,
                     effortMin = if (signal == ReadinessSignal.AerobicDecoupling) effortMin else null,
                 )
             )
@@ -236,7 +236,7 @@ fun ReadinessEditor(
                     style = Type.Caption,
                 )
             }
-            ObservedAtRow(observedAt, withTime = false) { observedAt = it; dirty = true }
+            ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
         }
     }
 }
@@ -289,7 +289,9 @@ fun MorningCheckinSheet(
     // from the wire.
     var fatigue by rememberSaveable { mutableStateOf(todayEcho?.fatigue) }
     var stress by rememberSaveable { mutableStateOf(todayEcho?.stress) }
-    var observedAt by rememberSaveable { mutableStateOf(AppClock.nowSec()) }
+    // Answers rehydrated from today's check-in stay on their day if the sheet is saved
+    // after midnight: dated the next day they would be answers nobody gave.
+    val time = rememberEntryTime { if (todayEcho != null) AppClock.nowSec() else null }
     // Optional illness answer (AUTOREG-4): null = not answered, nothing sent.
     var illness by rememberSaveable { mutableStateOf<IllnessLevel?>(null) }
     var dirty by rememberSaveable { mutableStateOf(false) }
@@ -363,6 +365,7 @@ fun MorningCheckinSheet(
             ),
         onClose = onClose,
         onSave = {
+            val observedAt = time.sec
             val rhr = if (hasRhr) rhrParsed else null
             val hrv = if (hasHrv) hrvParsed else null
             val anyCheckin = sleep != null || soreness != null || mood != null || fatigue != null ||
@@ -444,7 +447,7 @@ fun MorningCheckinSheet(
             if (!illnessPrompt) {
                 IllnessQuestion(illness, prompted = false) { v -> answer { illness = v } }
             }
-            ObservedAtRow(observedAt, withTime = false) { observedAt = it; dirty = true }
+            ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
         }
     }
 }
@@ -537,7 +540,7 @@ private fun WatchNumberRow(
         hint = lastValue?.let { stringResource(Res.string.log_checkin_last_unit, formatFixed(it, 0), unit) },
     )
     // Resting HR and rMSSD are whole numbers.
-    KeypadPanel(keypadOpen) { NumericKeypad(text, fresh, onBuffer, allowDecimal = false, onDone = onDone) }
+    KeypadPanel(keypadOpen, onFold = onDone) { NumericKeypad(text, fresh, onBuffer, allowDecimal = false, onDone = onDone) }
 }
 
 /**

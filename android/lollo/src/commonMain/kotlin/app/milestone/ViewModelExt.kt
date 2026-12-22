@@ -87,17 +87,12 @@ internal fun ViewModel.resumableLiftDay(): SessionPlanView? = week_plan.firstOrN
         it.items.any { i -> i.sets_done > 0 || i.logged_sets.isNotEmpty() }
 }
 
-/** The lift item a set logs against today, with its session: today's plan lift
- *  session's first open item (else its first), or once something is logged and
- *  the core moved next_session on, today's started lift session's first open item
- *  (else its last, for an extra set). */
+/** The lift item a set logs against today, with its session: the first open item of
+ *  today's plan lift session, or once something is logged and the core moved
+ *  next_session on, of today's started one. Null when every item is done. */
 internal fun ViewModel.openLiftTarget(): Pair<SessionPlanView, PrescriptionView>? {
-    val plan = todaysPlan()
-    if (plan != null && plan.session_type.discipline == SessionDiscipline.Lift) {
-        return plan to (firstOpenItem(plan.items) ?: plan.items.first())
-    }
-    val started = resumableLiftDay() ?: return null
-    return started to (firstOpenItem(started.items) ?: started.items.last())
+    val session = todaysPlan()?.takeIf { it.session_type.discipline == SessionDiscipline.Lift } ?: resumableLiftDay()
+    return session?.let { s -> firstOpenItem(s.items)?.let { s to it } }
 }
 
 /** The first not-done item of a session: the "Today's plan" prefill target and

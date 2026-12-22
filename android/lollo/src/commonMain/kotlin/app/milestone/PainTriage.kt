@@ -67,14 +67,13 @@ fun PainTriageSheet(
     // A delayed-worsening report (tendon reactive: worse the morning AFTER load) is
     // a distinct signal from immediate rising pain; the core reads it as Rising.
     var worseningAfter24h by rememberSaveable { mutableStateOf(false) }
-    var observedAt by rememberSaveable { mutableStateOf(AppClock.nowSec()) }
-    val initialObservedAt = rememberSaveable { observedAt }
+    val time = rememberEntryTime()
     val dirty = location != null ||
         character != PainCharacter.NotSure ||
         severity != null ||
         rising ||
         worseningAfter24h ||
-        observedAt != initialObservedAt
+        time.picked != null
     val characterLabels = PainCharacter.entries.associateWith { stringResource(it.labelRes) }
     val severityText = PainSeverityValues.associateWith { stringResource(Res.string.log_pain_severity_value, it) }
     val severitySpoken = PainSeverityValues.associateWith { stringResource(Res.string.rating_pain_spoken, it) }
@@ -89,7 +88,7 @@ fun PainTriageSheet(
                 Event.SubmitReadiness(
                     signal = ReadinessSignal.Pain,
                     value = 1.0,
-                    observedAt = observedAt,
+                    observedAt = time.sec,
                     pain = PainDetail(
                         kind = character.kind,
                         // Unrated stays absent on the wire; the core treats an
@@ -154,7 +153,7 @@ fun PainTriageSheet(
             )
             LabeledSwitchRow(stringResource(Res.string.log_pain_worse), rising) { rising = it }
             LabeledSwitchRow(stringResource(Res.string.pain_trend_worsening), worseningAfter24h) { worseningAfter24h = it }
-            ObservedAtRow(observedAt, withTime = true) { observedAt = it }
+            ObservedAtRow(time.sec, withTime = true) { time.picked = it }
         }
     }
 }

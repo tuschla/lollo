@@ -370,6 +370,7 @@ private fun RunActions(run: RunResultView, route: RunRoute?, onTrim: () -> Unit,
 private fun RateRunSheet(run: RunResultView, onDismiss: () -> Unit, onSave: (Int?, WorkoutType?) -> Unit) {
     var rpe by rememberSaveable(run.entry_id, run.observed_at) { mutableStateOf(run.session_rpe) }
     var type by rememberSaveable(run.entry_id, run.observed_at) { mutableStateOf(run.workout_type) }
+    HoldsUnsavedInput(rpe != run.session_rpe || type != run.workout_type)
     AppSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier.sheetBody(rememberScrollState()),

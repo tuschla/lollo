@@ -71,7 +71,8 @@ import org.jetbrains.compose.resources.stringResource
  * Report pain right after them (still on screen at sheet open), the weekly
  * check-in, then one "More" row folding the rarer entries. Each editor shows a
  * close · title row with its primary action pinned at the bottom; closing an
- * editor returns to the chooser (with a discard confirm when dirty).
+ * editor asks the host for the chooser (after a discard confirm when dirty), which
+ * closes the sheet instead when it opened on that editor.
  */
 @Composable
 internal fun LogSheetContent(

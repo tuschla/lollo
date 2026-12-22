@@ -38,15 +38,15 @@ class OpenRequestsTest {
     @Test
     fun aRequestOpensItsDestinationFromToday() {
         val model = ViewModel()
-        assertEquals(today.copy(showTracker = true), routeOpen(OpenDest.Track, today, model, sheetBusy = false, trackerPinned = false))
-        assertEquals(today.copy(sheetOpen = true), routeOpen(OpenDest.Log, today, model, sheetBusy = false, trackerPinned = false))
+        assertEquals(today.copy(showTracker = true), routeOpen(OpenDest.Track, today, model, unsavedInput = false, trackerPinned = false))
+        assertEquals(today.copy(sheetOpen = true, sheetOpens = 1), routeOpen(OpenDest.Log, today, model, unsavedInput = false, trackerPinned = false))
         assertEquals(
-            today.copy(sheetOpen = true, sheetMode = LogMode.Set),
-            routeOpen(OpenDest.LogSet, today, model, sheetBusy = false, trackerPinned = false),
+            today.copy(sheetOpen = true, sheetMode = LogMode.Set, sheetOpens = 1),
+            routeOpen(OpenDest.LogSet, today, model, unsavedInput = false, trackerPinned = false),
             "no plan: a blank set editor",
         )
         val elsewhere = today.copy(selected = Dest.History, sheetOpen = true, sheetMode = LogMode.Run)
-        assertEquals(today, routeOpen(OpenDest.Today, elsewhere, model, sheetBusy = false, trackerPinned = false))
+        assertEquals(today, routeOpen(OpenDest.Today, elsewhere, model, unsavedInput = false, trackerPinned = false))
     }
 
     @Test
@@ -54,24 +54,30 @@ class OpenRequestsTest {
         val model = ViewModel()
         val editing = today.copy(selected = Dest.History, sheetOpen = true, sheetMode = LogMode.Run)
         assertEquals(
-            editing.copy(selected = Dest.Today),
-            routeOpen(OpenDest.Log, editing, model, sheetBusy = true, trackerPinned = false),
-            "a dirty editor stays open on Today",
+            editing,
+            routeOpen(OpenDest.Log, editing, model, unsavedInput = true, trackerPinned = false),
+            "a dirty editor stays as it is",
+        )
+        val historyEdit = today.copy(selected = Dest.History, showTracker = true)
+        assertEquals(
+            historyEdit.copy(showTracker = false),
+            routeOpen(OpenDest.LogSet, historyEdit, model, unsavedInput = true, trackerPinned = false),
+            "a dirty History edit comes back from under the tracker, on its tab",
         )
         val armed = today.copy(showTracker = true)
-        assertEquals(armed, routeOpen(OpenDest.Log, armed, model, sheetBusy = false, trackerPinned = true))
-        assertEquals(today.copy(sheetOpen = true), routeOpen(OpenDest.Log, armed, model, sheetBusy = false, trackerPinned = false))
+        assertEquals(armed, routeOpen(OpenDest.Log, armed, model, unsavedInput = false, trackerPinned = true))
+        assertEquals(today.copy(sheetOpen = true, sheetOpens = 1), routeOpen(OpenDest.Log, armed, model, unsavedInput = false, trackerPinned = false))
     }
 
     @Test
     fun trackAlwaysOpensTheRunTracker() {
         val model = ViewModel()
         val history = today.copy(selected = Dest.History)
-        assertEquals(history.copy(showTracker = true), routeOpen(OpenDest.Track, history, model, sheetBusy = false, trackerPinned = false))
+        assertEquals(history.copy(showTracker = true), routeOpen(OpenDest.Track, history, model, unsavedInput = false, trackerPinned = false))
         val setLoop = today.copy(sheetOpen = true, sheetMode = LogMode.Set)
         assertEquals(
             setLoop.copy(showTracker = true),
-            routeOpen(OpenDest.Track, setLoop, model, sheetBusy = true, trackerPinned = false),
+            routeOpen(OpenDest.Track, setLoop, model, unsavedInput = true, trackerPinned = false),
             "the tracker opens over a set loop, which stays underneath",
         )
     }
