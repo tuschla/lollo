@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use crate::app::format::round_tenths;
 use crate::app::logged_days::{DeloadDays, LoggedDays, lift_deload_days};
 use crate::app::model::{LoggedRun, LoggedSet, Model};
+use crate::app::reviews::FEEDBACK_FRESH_DAYS;
 use crate::app::run_metrics::RunFacts;
 use crate::app::set_index::{NameFacts, SetIndex};
 use crate::day::{is_undated, local_day};
@@ -67,16 +68,36 @@ impl<'a> AnchorCtx<'a> {
     }
 }
 
-/// The local day of the current session review when it marks an off day.
-pub(super) fn off_day(model: &Model, offset: i64) -> Option<i64> {
+/// The session day the current session review marks as an off day.
+pub(super) fn off_day(model: &Model, days: &LoggedDays, offset: i64) -> Option<i64> {
     model
         .review
         .as_ref()
-        .and_then(|r| marked_off_day(r, offset))
+        .and_then(|r| marked_off_day(model, days, r, offset))
 }
 
-fn marked_off_day(r: &SessionReview, offset: i64) -> Option<i64> {
-    (r.bad_day && !is_undated(r.observed_at)).then(|| local_day(r.observed_at, offset))
+/// The session day `r` marks as an off day: the latest one logged by the time
+/// it was submitted, since the session card asks for the mark for
+/// [`FEEDBACK_FRESH_DAYS`] after the session. The review's own day when no
+/// session is that recent.
+fn marked_off_day(model: &Model, days: &LoggedDays, r: &SessionReview, offset: i64) -> Option<i64> {
+    if !r.bad_day || is_undated(r.observed_at) {
+        return None;
+    }
+    let reviewed_on = local_day(r.observed_at, offset);
+    let sets = model.sets.iter().map(|s| s.observed_at).zip(&days.sets);
+    let runs = model
+        .runs
+        .iter()
+        .map(|r| r.observed_at)
+        .zip(days.run_days());
+    let session = sets
+        .chain(runs)
+        .filter(|(at, _)| *at <= r.observed_at)
+        .filter_map(|(_, day)| *day)
+        .max()
+        .filter(|day| reviewed_on.saturating_sub(*day) <= FEEDBACK_FRESH_DAYS);
+    Some(session.unwrap_or(reviewed_on))
 }
 
 /// The off day the plan prescribing the day after local day `through` reads:
@@ -85,19 +106,24 @@ fn marked_off_day(r: &SessionReview, offset: i64) -> Option<i64> {
 /// submitted on or before `through` ([`Model::review_history`]), so a later
 /// review or a `ClearReview` never re-judges that day's anchors. An undated
 /// review cannot be placed in time and marks no past day.
-pub(super) fn off_day_through(model: &Model, through: i64, offset: i64) -> Option<i64> {
+pub(super) fn off_day_through(
+    model: &Model,
+    days: &LoggedDays,
+    through: i64,
+    offset: i64,
+) -> Option<i64> {
     if model
         .today_or_plan_start()
         .is_none_or(|today| through >= today)
     {
-        return off_day(model, offset);
+        return off_day(model, days, offset);
     }
     let in_force = model
         .review_history
         .iter()
         .rev()
         .find(|r| !is_undated(r.observed_at) && local_day(r.observed_at, offset) <= through)?;
-    marked_off_day(in_force, offset)
+    marked_off_day(model, days, in_force, offset)
 }
 
 /// The e1RM anchors per lift the plan synthesizes against
@@ -120,7 +146,7 @@ pub(super) fn lift_anchors_now(
     });
     let ctx = AnchorCtx::for_profile(
         model.profile(),
-        off_day(model, offset),
+        off_day(model, days, model.today_utc_offset_sec),
         lift_deload_days(model, days),
     );
     build_plan_anchors(set_index.with_facts(&model.sets), ctx, today, offset)

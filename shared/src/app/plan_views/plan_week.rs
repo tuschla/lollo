@@ -418,7 +418,7 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
         week_index,
         start,
         past_plans: &model.past_plans,
-        off_day: crate::app::anchors::off_day(model, offset),
+        off_day: crate::app::anchors::off_day(model, &cx.days, offset),
         review_history: &model.review_history,
         calis_placements: &model.calis_placements,
     });

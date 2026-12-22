@@ -1152,3 +1152,51 @@ fn zero_weight_set_does_not_anchor_a_load() {
         assert!(!it.summary.contains("@ 0 kg"), "no @ 0 kg: {}", it.summary);
     }
 }
+
+/// Monday's squat came up short. The card asks to "mark it in the session
+/// review" if it was an off day; the shell stamps the review with the time it
+/// is submitted. Marked just after the session it spares the next load;
+/// marked on Tuesday, while the card still asks, it does not.
+#[test]
+fn an_off_day_marked_the_next_day_spares_the_next_load() {
+    let d = POS_MON;
+    let run = |review_at: i64| {
+        let (app, mut model) = planned_on(
+            strength_profile(),
+            [log_set(
+                "Back Squat",
+                120.0,
+                3,
+                8.0,
+                local_at(d - 3, 18, 0, 0),
+            )],
+            d,
+        );
+        app.update(
+            log_set("Back Squat", 100.0, 3, 9.0, local_at(d, 18, 0, 0)),
+            &mut model,
+        )
+        .expect_only_render();
+        app.update(set_today_ev(d + 1), &mut model)
+            .expect_only_render();
+        app.update(
+            Event::SubmitReview(SessionReview {
+                bad_day: true,
+                observed_at: review_at,
+                ..SessionReview::default()
+            }),
+            &mut model,
+        )
+        .expect_only_render();
+        let cx = ViewCtx::new(&model);
+        cx.lift_anchors_now()
+            .load_frac_for("Back Squat")
+            .map(|x| x.frac)
+    };
+    assert_eq!(run(local_at(d, 20, 0, 0)), None, "marked on the day");
+    assert_eq!(
+        run(local_at(d + 1, 9, 0, 0)),
+        None,
+        "marked the next morning"
+    );
+}

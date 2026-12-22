@@ -51,7 +51,7 @@ pub(super) fn plan_week_anchors(
             &cx.days.sets,
             AnchorCtx::for_profile(
                 Some(day_profile),
-                off_day_through(model, through, offset),
+                off_day_through(model, &cx.days, through, offset),
                 lift_deload_days(model, &cx.days),
             ),
             through,

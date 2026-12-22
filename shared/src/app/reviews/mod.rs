@@ -21,5 +21,7 @@ pub(super) use rows::{
 pub(super) use session_feedback::{
     FeedbackCtx, build_feedback, feedback_track_split, latest_run_spike, link_win_advice,
 };
-pub(super) use split::{merged_review, review_adjustment_expired, review_age_days};
+pub(super) use split::{
+    FEEDBACK_FRESH_DAYS, merged_review, review_adjustment_expired, review_age_days,
+};
 pub(super) use trend::build_trend;
