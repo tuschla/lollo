@@ -4738,6 +4738,64 @@
       ]
     }
   ],
+  "lift_records": [
+    {
+      "key": "back squat",
+      "exercise": "Back Squat",
+      "kind": "estimated_max",
+      "measure": "estimated max",
+      "value": {
+        "value": 136.0,
+        "text": "136",
+        "unit": "kg"
+      },
+      "set": "120 kg × 3, 1 rep left",
+      "entry_id": 1,
+      "observed_at": 1727460000,
+      "series": [
+        {
+          "epoch_day": 19993,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 19994,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 19995,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 19996,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 19997,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 19998,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 19999,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 20000,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 20001,
+          "value": 136.0
+        },
+        {
+          "epoch_day": 20002,
+          "value": 136.0
+        }
+      ]
+    }
+  ],
   "calisthenics_ladders": [],
   "hold_resolutions": [],
   "illness_check_prompt": false,
