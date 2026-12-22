@@ -299,7 +299,7 @@ class ScreenshotTodayTest {
 
     private fun restDay(mode: DarkMode) {
         useDarkMode(mode)
-        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile().copy(liftDaysPerWeek = 2)))
         rule.launchApp()
         rule.onNode(hasClickAction() and hasContentDescription(str(R.string.main_move_session), substring = true)).performClick()
         val target = SemanticsMatcher("testTag starts with move-target:") {
@@ -331,7 +331,7 @@ class ScreenshotTodayTest {
             },
         )
         rule.launchApp()
-        rule.waitForText(str(R.string.main_restart_hrv_baseline))
+        rule.scrollTodayTo(hasText(str(R.string.main_restart_hrv_baseline)))
         rule.shot("today-hrv-suspended-${mode.suffix}")
     }
 

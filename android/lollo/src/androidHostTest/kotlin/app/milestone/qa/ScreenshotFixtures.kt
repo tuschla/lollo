@@ -17,11 +17,12 @@ internal const val TYPED_SQUAT = "Back squat"
 /** A strength lifter two days after an anchored squat plus accessory sets, so
  *  Today's item faces carry plates, an effort line and "Last:" lines. */
 internal fun seedStrengthWithHistory(ctx: Context) {
+    // Two lift days: with three, no day of the week is left to move a session to.
     val prior = QaHarness.daysAgoAtMidday(2)
     QaHarness.seedLog(
         ctx,
         listOf(
-            QaHarness.strengthProfile(),
+            QaHarness.strengthProfile().copy(liftDaysPerWeek = 2),
             Event.LogSet(TYPED_SQUAT, 120.0, 3, 8.0, prior - 1_800, (prior - 1_800) * 1000),
             Event.LogSet("Row", 60.0, 8, 7.0, prior, prior * 1000),
             Event.LogSet("Bench press", 60.0, 8, 7.0, prior + 600, prior * 1000 + 1),

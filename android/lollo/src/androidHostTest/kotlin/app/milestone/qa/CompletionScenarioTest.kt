@@ -108,7 +108,7 @@ class CompletionScenarioTest {
         // Only lifts exist, so History opens on the Lifts list.
         rule.selectTab(str(R.string.main_dest_history))
         rule.scrollToText("Back squat")
-        rule.onNodeWithText("Back squat", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("Back squat", substring = true)[0].assertIsDisplayed()
     }
 
     @Test

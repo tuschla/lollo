@@ -396,6 +396,20 @@ class ScreenshotTraceTodayTest {
     }
 
     @Test
+    fun newBest_isNamedAtTheSetThatMadeIt() {
+        look()
+        launchWith(lifterLog())
+        onDayOf(ItemKind.Lift)
+        rule.openLoopFor(model.next_session!!.items.first().exercise)
+        rule.typeWeight("140")
+        rule.tapEditorPrimary()
+        rule.waitForState { model.lifts.last().observed_at > QaHarness.daysAgoAtMidday(1) }
+        val best = checkNotNull(model.lifts.last().best) { "scenario: the planned set is a best" }
+        rule.waitForNode(hasTestTag("new-best") and hasText("${best.measure} ${best.value.text}", substring = true))
+        rule.shot("trace-log-best")
+    }
+
+    @Test
     fun finish_completesTheWeek() {
         look()
         launchWith(lifterLog(runs = false))

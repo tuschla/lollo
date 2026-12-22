@@ -439,6 +439,8 @@ class RandomUiWalkTest : UiProbeTest() {
     private fun SemanticsNode.isPicker(): Boolean {
         val labels = flatten(this).map { labelOf(it) }.toSet()
         return libraryString("m3c_date_picker_title") in labels ||
+            // In landscape it has no title.
+            flatten(this).any { it.config.getOrNull(SemanticsProperties.TestTag) == "date-picker-scroll" } ||
             (str(R.string.log_logged_at) in labels && str(R.string.log_ok) in labels && flatten(this).none { it.config.getOrNull(SemanticsProperties.TestTag) == "editor-primary" })
     }
 

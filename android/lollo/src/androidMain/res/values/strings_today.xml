@@ -38,6 +38,8 @@
 
     <!-- The finish screen. -->
     <string name="finish_new_best">New best</string>
+    <!-- Under the set just logged: %1$s = what is measured ("estimated max"), %2$s = the figure ("140 kg"). -->
+    <string name="log_new_best">New best: %1$s %2$s</string>
     <string name="finish_more_bests">More new bests</string>
     <!-- %1$s = how much ("2.9 kg"), %2$s = the old best ("137.1 kg on Oct 2"). -->
     <string name="finish_gain">%1$s over %2$s</string>

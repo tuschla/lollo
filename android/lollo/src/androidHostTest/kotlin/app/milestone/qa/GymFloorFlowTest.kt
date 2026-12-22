@@ -327,7 +327,9 @@ class GymFloorFlowTest {
         rule.onAllNodesWithText(str(R.string.plan_set_not_counted), substring = true).assertCountEquals(1)
         assertTrue(UxInvariants.check(rule, rule.density).none { it.kind == "forbidden-text" })
         rule.selectTab(str(R.string.main_dest_history))
-        rule.scrollToText("40 kg")
+        // The day's sheet lists the sets.
+        rule.onAllNodes(hasText("Back Squat", substring = true) and hasClickAction())[0].scrollClearOfChrome().performClick()
+        rule.waitForNode(hasText("40 kg", substring = true))
         val history = UxInvariants.check(rule, rule.density).filter { it.kind == "forbidden-text" }
         assertTrue("History shows no fabricated RPE: $history", history.isEmpty())
     }

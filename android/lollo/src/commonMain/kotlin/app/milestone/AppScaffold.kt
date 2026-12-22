@@ -316,6 +316,7 @@ private fun CoachScaffoldBody(session: CoachSession) {
 
     val ctx = currentPlatformContext()
     val setupStore = remember(ctx) { ctx.setupStore() }
+    val scope = rememberCoroutineScope()
     finishDay?.let { day ->
         val summary = finishSummary(session.model).takeIf { day == session.model.today() }
         LaunchedEffect(day, summary?.complete) {
@@ -344,10 +345,16 @@ private fun CoachScaffoldBody(session: CoachSession) {
                 nav,
                 todayListState,
                 onFinished = {
-                    val model = session.model
-                    finishSummary(model)
-                        ?.takeIf { !finishShown(setupStore, model.today(), it.complete) }
-                        ?.let { finishDay = model.today() }
+                    scope.launch {
+                        // The set logger moves on before the core has the last set: its turn
+                        // comes after every set sent so far.
+                        EventDispatcher.exclusive { null }
+                        val model = EventDispatcher.model.value ?: return@launch
+                        session.model = model
+                        finishSummary(model)
+                            ?.takeIf { !finishShown(setupStore, model.today(), it.complete) }
+                            ?.let { finishDay = model.today() }
+                    }
                 },
                 // Re-run guided setup (Profile's row, Today's "nothing to plan" card): seed
                 // the wizard from the current profile (or SEED when none) and open it
