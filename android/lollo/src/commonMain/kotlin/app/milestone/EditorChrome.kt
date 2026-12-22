@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -36,10 +37,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +68,7 @@ import app.milestone.resources.log_logged_change_cd
 import app.milestone.resources.log_today
 import app.milestone.resources.main_close
 import app.milestone.resources.main_save
+import kotlin.random.Random
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -134,6 +139,7 @@ fun EditorScaffold(
         guard?.report(dirty, locksSheet)
         onDispose { guard?.release() }
     }
+    HoldsUnsavedInput(dirty || locksSheet)
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     // In-flight latch for the closing path: the host's Save callback is
     // `{ ev -> onEvent(ev); onDismiss() }`, and the sheet takes ~300 ms to hide. A
@@ -305,9 +311,6 @@ internal class EditorGuard {
     var locked by mutableStateOf(false)
         private set
 
-    /** What a sheet close or an open intent must not drop. */
-    val busy: Boolean get() = dirty || locked
-
     fun report(dirty: Boolean, locked: Boolean) {
         this.dirty = dirty
         this.locked = locked
@@ -320,10 +323,74 @@ internal class EditorGuard {
 internal val LocalEditorGuard = staticCompositionLocalOf<EditorGuard?> { null }
 
 /**
+ * The unsaved input of one full screen, wherever on it the form sits (a sheet, a
+ * dialog in a sheet, a tab): each form reports through [HoldsUnsavedInput], and
+ * whatever would replace the screen's content asks [present] first. A form that
+ * leaves because another full screen [covered] this one still counts: its fields wait
+ * in the saved state. Saved itself, so a request that arrives with a restored process
+ * finds the answer before the restored form is composed.
+ */
+@Stable
+internal class UnsavedInput(held: List<Long> = emptyList(), private val covered: () -> Boolean = { false }) {
+    private val held = held.toMutableStateList()
+
+    val present: Boolean get() = held.isNotEmpty()
+
+    fun report(form: Long, unsaved: Boolean) {
+        held -= form
+        if (unsaved) held += form
+    }
+
+    fun left(form: Long) {
+        if (!covered()) held -= form
+    }
+
+    companion object {
+        fun saver(covered: () -> Boolean): Saver<UnsavedInput, Any> =
+            listSaver(save = { it.held.toList() }, restore = { UnsavedInput(it, covered) })
+    }
+}
+
+/** The [UnsavedInput] of the full screen a form is on; null outside the app's root. */
+internal val LocalUnsavedInput = staticCompositionLocalOf<UnsavedInput?> { null }
+
+/** Reports this form's input to the screen's [UnsavedInput] while it is [unsaved]. */
+@Composable
+internal fun HoldsUnsavedInput(unsaved: Boolean) {
+    val input = LocalUnsavedInput.current ?: return
+    val form = rememberSaveable { Random.nextLong() }
+    DisposableEffect(input, form, unsaved) {
+        input.report(form, unsaved)
+        onDispose { input.left(form) }
+    }
+}
+
+/**
+ * When the entry in an editor happened: the time the user [picked] (or the editor was
+ * opened for), else the moment [sec] is read. A sheet can stay open overnight, so a
+ * save reads it then and never keeps the time the sheet opened.
+ */
+@Stable
+internal class EntryTime(picked: Long?) {
+    var picked by mutableStateOf(picked)
+
+    val sec: Long get() = picked ?: AppClock.nowSec()
+
+    /** A day other than today was picked. */
+    val otherDay: Boolean
+        get() = picked.let { it != null && localDayStartSec(it) != localDayStartSec(AppClock.nowSec()) }
+}
+
+/** An [EntryTime] kept across recreation, starting at [initial] (null = the time of the save). */
+@Composable
+internal fun rememberEntryTime(initial: () -> Long? = { null }): EntryTime =
+    rememberSaveable(saver = listSaver(save = { listOf(it.picked) }, restore = { EntryTime(it.single()) })) { EntryTime(initial()) }
+
+/**
  * The bottom sheet that hosts editors (the Log sheet, History's edit sheet):
  * fully expanded, growing with the keyboard (the exercise search is the one
- * IME-summoning field), and guarding its editor through [guard]. A locked set
- * loop refuses to be swiped or scrim-tapped away; a dirty editor blocks the
+ * IME-summoning field), and guarding its editor through an [EditorGuard]. A locked
+ * set loop refuses to be swiped or scrim-tapped away; a dirty editor blocks the
  * swipe and raises "Discard this entry?" instead, the sheet staying visible
  * under the dialog so "Keep editing" leaves it in place. [content] gets the
  * animated close for after a save; [onClosed] runs once the sheet is gone.
@@ -331,10 +398,10 @@ internal val LocalEditorGuard = staticCompositionLocalOf<EditorGuard?> { null }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EditorSheet(
-    guard: EditorGuard,
     onClosed: () -> Unit,
     content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
+    val guard = remember { EditorGuard() }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -351,17 +418,25 @@ internal fun EditorSheet(
         },
     )
     val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
     val close: () -> Unit = {
         guard.release()
+        closing = true
         scope.launch { sheetState.hide() }.invokeOnCompletion {
+            closing = false
             if (!sheetState.isVisible) onClosed()
         }
     }
     // The guards above already kept a dirty or locked sheet up; by the time this
     // fires the hide is committed, so it only finishes the close.
     AppSheet(onDismiss = { guard.release(); onClosed() }, sheetState = sheetState, sheetGesturesEnabled = !guard.locked) {
-        Column(Modifier.fillMaxWidth().imePadding()) {
-            CompositionLocalProvider(LocalEditorGuard provides guard) { content(close) }
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
+            Column(Modifier.weight(1f, fill = false)) {
+                CompositionLocalProvider(LocalEditorGuard provides guard) { content(close) }
+            }
+            // The sheet is its own window: a set loop's failed save is reported here,
+            // not under the sheet. A closing sheet leaves its messages to the screen.
+            if (!closing) UiMessageHost(Modifier.fillMaxWidth())
         }
     }
     if (confirmDiscard) {

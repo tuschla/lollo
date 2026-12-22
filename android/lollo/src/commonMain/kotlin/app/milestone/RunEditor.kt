@@ -156,11 +156,7 @@ fun LogRunEditor(
     val hrRange = if (bpmMode) CoreConstants.AVG_HR_MIN_BPM..CoreConstants.AVG_HR_MAX_BPM else RunHrPctMin..CoreConstants.HR_PCT_MAX_CEILING
     val hrValid = hrText.isBlank() || (hrParsed != null && hrParsed in hrRange)
     var sessionRpe by rememberSaveable { mutableStateOf(initial?.session_rpe) }
-    var observedAt by rememberSaveable {
-        mutableStateOf(
-            initial?.observed_at?.takeIf { it > 0 } ?: initialObservedAt ?: AppClock.nowSec()
-        )
-    }
+    val time = rememberEntryTime { initial?.observed_at?.takeIf { it > 0 } ?: initialObservedAt }
     var dirty by rememberSaveable { mutableStateOf(false) }
     var workoutType by rememberSaveable {
         mutableStateOf(if (initial != null) initial.workout_type else plannedType)
@@ -198,7 +194,7 @@ fun LogRunEditor(
                     distanceKm = runSaveDistanceKm(initial, distFresh, unit, distParsed),
                     durationMin = if (initial != null && durFresh) initial.duration_min else durParsed,
                     hrPctMax = if (bpmMode || hrText.isBlank()) 0.0 else hrParsed ?: 0.0,
-                    observedAt = observedAt,
+                    observedAt = time.sec,
                     workoutType = workoutType,
                     sessionRpe = sessionRpe,
                     avgHrBpm = if (bpmMode && hrText.isNotBlank()) hrParsed else null,
@@ -223,7 +219,7 @@ fun LogRunEditor(
             dirty = true
         }
         val keypadUnder: @Composable (RunField) -> Unit = { field ->
-            KeypadPanel(keypadOpen && active == field, alsoReveal = fieldRequesters.getValue(field), onBack = { keypadOpen = false }) {
+            KeypadPanel(keypadOpen && active == field, onFold = { keypadOpen = false }, alsoReveal = fieldRequesters.getValue(field)) {
                 when (field) {
                     RunField.Distance -> NumericKeypad(distText, fresh, { distText = it; distFresh = false; edited() })
                     RunField.Duration -> NumericKeypad(
@@ -309,7 +305,7 @@ fun LogRunEditor(
                 workoutType = if (picked == workoutType) null else picked
                 dirty = true
             })
-            ObservedAtRow(observedAt, withTime = true) { observedAt = it; dirty = true }
+            ObservedAtRow(time.sec, withTime = true) { time.picked = it; dirty = true }
         }
     }
 }

@@ -220,6 +220,7 @@ fun RunTrackingScreen(
     // the picks.
     var finishRpe by rememberSaveable { mutableStateOf<Int?>(null) }
     var finishType by rememberSaveable { mutableStateOf<WorkoutType?>(null) }
+    HoldsUnsavedInput(finishStep != FinishStep.Closed)
 
     // Today's open planned run. Before Start the runner sees its targets and chooses
     // whether to follow it (default on); Start hands it to [RunSession], where the

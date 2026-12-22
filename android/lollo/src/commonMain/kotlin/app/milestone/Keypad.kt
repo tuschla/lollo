@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,12 +32,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -116,6 +119,7 @@ fun KeypadValueField(
     onUnitClick: (() -> Unit)? = null,
     unitClickDescription: String? = null,
 ) {
+    val activate by rememberUpdatedState(onActivate)
     Column(Modifier.fillMaxWidth()) {
         FieldLabel(
             label,
@@ -222,7 +226,11 @@ fun KeypadValueField(
             color = if (invalid) DangerText else hintColor,
             style = Type.Caption.merge(TabularFigures),
             minLines = 1,
-            modifier = Modifier.padding(top = Space.Xs.dp),
+            // The caption is part of the field ("Tap to enter a weight"), so a tap on it
+            // counts. TalkBack already has the well as the control.
+            modifier = Modifier.fillMaxWidth()
+                .pointerInput(Unit) { detectTapGestures { activate() } }
+                .padding(top = Space.Xs.dp),
         )
     }
 }
@@ -351,15 +359,15 @@ fun NumericKeypad(
  *  opens, then [alsoReveal] (the field it types into), so a short window never
  *  leaves the keypad below the fold. Under a side-by-side editor
  *  ([LocalKeypadDock]) the keypad stands in the controls column beside the form
- *  instead, and only the field is revealed. System Back calls [onBack] (fold the
+ *  instead, and only the field is revealed. System Back calls [onFold] (fold the
  *  keypad) while any of the keypad is on screen; once the form is scrolled away
  *  from it, Back goes on to the sheet (close, or ask to discard), since folding a
  *  keypad out of sight would change nothing the user sees. */
 @Composable
 fun KeypadPanel(
     open: Boolean,
+    onFold: () -> Unit,
     alsoReveal: BringIntoViewRequester? = null,
-    onBack: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     if (!open) return
@@ -371,7 +379,7 @@ fun KeypadPanel(
         alsoReveal?.bringIntoView()
     }
     var onScreen by remember { mutableStateOf(true) }
-    if (onBack != null) BackHandler(enabled = onScreen, onBack = onBack)
+    BackHandler(enabled = onScreen, onBack = onFold)
     val tracked = Modifier.onGloballyPositioned { onScreen = !it.boundsInWindow().isEmpty }
     if (dock != null) {
         // Docked beside the form: what stays here is an empty marker right under

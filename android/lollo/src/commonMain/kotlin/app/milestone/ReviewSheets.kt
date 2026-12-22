@@ -97,11 +97,9 @@ fun SessionReviewSheet(
     // hand-logged one.
     var hasPositiveSplit by rememberSaveable { mutableStateOf(false) }
     var positiveSplitPct by rememberSaveable { mutableStateOf(0.0) }
-    val openedAt = rememberSaveable { AppClock.nowSec() }
-    var observedAt by rememberSaveable { mutableStateOf(openedAt) }
-    val dateEdited = localDayStartSec(observedAt) != localDayStartSec(openedAt)
+    val time = rememberEntryTime()
     val answered = badDay || (showRun && (hasDecoupling || hasEasyIntensity || hasPositiveSplit))
-    val dirty = answered || dateEdited
+    val dirty = answered || time.otherDay
 
     EditorScaffold(
         title = stringResource(Res.string.log_review_title),
@@ -118,7 +116,7 @@ fun SessionReviewSheet(
                     easyFracTimeAboveVt1 = if (showRun && hasEasyIntensity) easyPctAboveZ1 / 100.0 else null,
                     positiveSplitPct = if (showRun && hasPositiveSplit) positiveSplitPct else null,
                     badDay = badDay,
-                    observedAt = observedAt,
+                    observedAt = time.sec,
                 )
             )
         },
@@ -154,7 +152,7 @@ fun SessionReviewSheet(
                 HalfPercentField(Res.string.log_field_second_half_slowdown, positiveSplitPct) { positiveSplitPct = it }
             }
         }
-        ObservedAtRow(observedAt, withTime = false) { observedAt = it }
+        ObservedAtRow(time.sec, withTime = false) { time.picked = it }
     }
 }
 
@@ -250,9 +248,7 @@ fun WeeklyCheckinSheet(
     val velocityParsed = velocityText.toDoubleOrNull()
     val velocityValid = velocityText.isEmpty() || (velocityParsed != null && velocityParsed in VelocityDropRange)
     var moreDetails by rememberSaveable { mutableStateOf(false) }
-    val openedAt = rememberSaveable { AppClock.nowSec() }
-    var observedAt by rememberSaveable { mutableStateOf(openedAt) }
-    val dateEdited = localDayStartSec(observedAt) != localDayStartSec(openedAt)
+    val time = rememberEntryTime()
     var confirmClear by remember { mutableStateOf(false) }
     // In-flight latch for the all-clear, like EditorScaffold's Save: the sheet
     // takes a moment to hide, and a second tap must not send a second check-in.
@@ -267,7 +263,7 @@ fun WeeklyCheckinSheet(
     // unticked sign says nothing, and nothing is what an all-"no" Save would invent.
     val answered = signs.anyTicked || failedKeySessions != null || rpeLoadGapSessions != null ||
         velocityText.isNotEmpty() || compulsive != null || bonePain != null || reds != null
-    val dirty = answered || dateEdited
+    val dirty = answered || time.otherDay
     val savedMessage = stringResource(Res.string.log_weekly_saved)
     fun submit(checkin: Event.SubmitWeeklyCheckin) {
         onSubmit(checkin)
@@ -295,7 +291,7 @@ fun WeeklyCheckinSheet(
                     failedKeySessions = failedKeySessions,
                     rpeLoadGapSessions = rpeLoadGapSessions,
                     weeklyVelocityDropMS = if (velocityText.isEmpty()) null else velocityParsed,
-                    observedAt = observedAt,
+                    observedAt = time.sec,
                 ),
             )
         },
@@ -308,7 +304,7 @@ fun WeeklyCheckinSheet(
                     onClick = {
                         if (!allClearSent) {
                             allClearSent = true
-                            submit(weeklyAllClear(observedAt))
+                            submit(weeklyAllClear(time.sec))
                         }
                     },
                     modifier = Modifier.offset(x = -TextActionInset),
@@ -351,7 +347,7 @@ fun WeeklyCheckinSheet(
                     onActivate = { velocityFresh = true; velocityKeypad = true },
                     onText = { velocityText = it; velocityFresh = false },
                 )
-                KeypadPanel(velocityKeypad) {
+                KeypadPanel(velocityKeypad, onFold = { velocityKeypad = false }) {
                     NumericKeypad(
                         velocityText,
                         velocityFresh,
@@ -415,7 +411,7 @@ fun WeeklyCheckinSheet(
                 checked = reds,
             ) { reds = it }
         }
-        ObservedAtRow(observedAt, withTime = false) { observedAt = it }
+        ObservedAtRow(time.sec, withTime = false) { time.picked = it }
         if (checkinPresent) {
             TextAction(
                 stringResource(Res.string.log_weekly_clear),

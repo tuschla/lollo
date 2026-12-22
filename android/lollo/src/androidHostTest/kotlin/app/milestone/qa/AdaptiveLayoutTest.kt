@@ -463,6 +463,24 @@ class AdaptiveLayoutTest {
         assertEquals(1, rule.countOf(hasTestTag("history-overview-pane")))
     }
 
+    /** The pane is a sheet in portrait: it must not open over the Log sheet, which
+     *  was opened after it. */
+    @Test
+    fun anEntryOpenBesideTheListWaitsForTheLogSheetAfterRotation() {
+        window(LANDSCAPE)
+        seedRuns(gpsTenK())
+        rule.launchApp()
+        rule.selectTab(str(R.string.main_dest_history))
+        rule.onAllNodes(runCard).onFirst().performClick()
+        rule.waitForNode(hasTestTag("run-trim"))
+        rule.openLogChooser()
+        rotate(PORTRAIT)
+        rule.waitForNode(hasText(str(R.string.main_morning_checkin_title)))
+        assertEquals("the run's detail waits", 0, rule.countOf(hasTestTag("run-trim")))
+        androidx.test.espresso.Espresso.pressBack()
+        rule.waitForNode(hasTestTag("run-trim"))
+    }
+
     private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
     /** A clickable entry card in History's list (a button; the Lifts | Runs
      *  segment above the cards is selectable too, but not a button). */

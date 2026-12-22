@@ -702,7 +702,7 @@ fun RacePredictorForm(
                 onKeypad(false)
             }
         }
-        KeypadPanel(keypadOpen, onBack = { onKeypad(false) }) {
+        KeypadPanel(keypadOpen, onFold = { onKeypad(false) }) {
             NumericKeypad(
                 buffer(),
                 fresh,
@@ -904,7 +904,7 @@ fun ProteinForm(
                 style = Type.Caption,
             )
         }
-        KeypadPanel(keypadOpen, onBack = { onKeypad(false) }) {
+        KeypadPanel(keypadOpen, onFold = { onKeypad(false) }) {
             NumericKeypad(bwText, fresh, { bwText = it; fresh = false; untouchedSinceOpen = false }, onDone = { onKeypad(false) })
         }
         PrimaryButton(
@@ -980,7 +980,7 @@ fun HrZonesForm(
                 onKeypad(false)
             }
         }
-        KeypadPanel(keypadOpen, onBack = { onKeypad(false) }) {
+        KeypadPanel(keypadOpen, onFold = { onKeypad(false) }) {
             NumericKeypad(ageText, fresh, { ageText = it; fresh = false }, allowDecimal = false, onDone = { onKeypad(false) })
         }
         PrimaryButton(

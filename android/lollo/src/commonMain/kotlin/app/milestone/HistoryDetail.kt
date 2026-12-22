@@ -81,10 +81,11 @@ internal fun EntryActionSheets(
 ) {
     if (selected == null) return
     val undoLabel = stringResource(Res.string.log_undo)
-    // Saveable so a rotation mid-edit keeps the editor open (keyed on the
-    // selected entry, so picking a different entry resets these).
-    var editing by rememberSaveable(selected) { mutableStateOf(false) }
-    var trimming by rememberSaveable(selected) { mutableStateOf(false) }
+    // Saveable so a rotation mid-edit keeps the editor open. Keyed on which entry is
+    // selected: picking another one resets these, new derived figures do not.
+    val row = relogQueryOf(selected)
+    var editing by rememberSaveable(row) { mutableStateOf(false) }
+    var trimming by rememberSaveable(row) { mutableStateOf(false) }
     val route = (selected as? HistoryEntry.Run)?.let { rememberRunRoute(it.v) }
     val isRun = selected is HistoryEntry.Run
     val deletedText = stringResource(if (isRun) Res.string.history_run_deleted else Res.string.history_set_deleted)
@@ -94,10 +95,8 @@ internal fun EntryActionSheets(
         onDismiss()
     }
 
-    val editGuard = remember(selected) { EditorGuard() }
-
     if (editing) {
-        EditorSheet(editGuard, onClosed = { editing = false }) {
+        EditorSheet(onClosed = { editing = false }) {
             // The editor scrolls its own form and pins Save in thumb reach, as in the
             // Log sheet, so Save sits in one place for a new and an edited entry.
             Column(
