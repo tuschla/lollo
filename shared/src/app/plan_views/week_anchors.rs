@@ -61,7 +61,7 @@ pub(super) fn plan_week_anchors(
             .is_some_and(|d| through.saturating_sub(d) <= crate::running::SPIKE_WINDOW_DAYS),
         calisthenics: build_calisthenics_anchors(
             sets_through(&model.sets, &cx.set_index, &cx.days.sets, through)
-                .map(|(s, facts, _)| (s, facts.calis_tier)),
+                .map(|(s, facts, day)| (s, facts.calis_tier, day)),
             &calis_placements_through(model, through),
             &day_inputs,
             day_profile.lift_goal,

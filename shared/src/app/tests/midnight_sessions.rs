@@ -112,3 +112,36 @@ fn a_back_off_set_after_midnight_is_no_readiness_drop() {
     };
     assert_eq!(recs(22 * 60), recs(23 * 60 + 50));
 }
+
+/// Six good sets from 23:50 are one session, and one session does not move a
+/// ladder up (CAL-PROG-TRIGGER-001).
+#[test]
+fn a_bodyweight_session_across_midnight_counts_once() {
+    let next = |start: i64| {
+        let rung = Event::SetCalisthenicsRung {
+            ladder: Lad::HorizontalPush,
+            rung: 2,
+            observed_at: (POS_MON - 1) * DAY_SEC,
+        };
+        let (app, mut model) = planned_on(calisthenics_profile(), [rung], POS_MON);
+        let it = cal_item(&app.view(&model), Lad::HorizontalPush).expect("a push item");
+        for k in 0..6 {
+            let at = POS_MON * DAY_SEC + start + k * 200;
+            let set = log_set(&it.exercise, 0.0, u32::from(it.reps_high), 8.0, at);
+            app.update(set, &mut model).expect_only_render();
+        }
+        set_today(&app, &mut model, POS_MON + 1);
+        app.view(&model)
+            .week_plan
+            .iter()
+            .filter(|s| s.epoch_day > POS_MON)
+            .flat_map(|s| &s.items)
+            .find(|i| {
+                crate::calisthenics::tier_by_name(&i.exercise)
+                    .is_some_and(|(l, _)| l == Lad::HorizontalPush)
+            })
+            .map(|i| i.summary.clone())
+            .expect("the next push session")
+    };
+    assert_eq!(next(24 * HOUR - 600), next(18 * HOUR));
+}

@@ -1201,3 +1201,41 @@ fn an_off_day_marked_the_next_day_spares_the_next_load() {
         "marked the next morning"
     );
 }
+
+/// Marked before or after the training of its day, an off day is that day. A mark
+/// made after midnight still means the session of the evening before, whatever
+/// is trained later that day.
+#[test]
+fn an_off_day_mark_means_the_session_of_its_day() {
+    use crate::event::SessionReview;
+    let d = POS_MON + 2;
+    let next_load = |trained_at: i64, marked_at: i64, trained_next_day: bool| {
+        let squat = |kg: f64, rpe: f64, at: i64| log_set("Back Squat", kg, 3, rpe, at);
+        let before = [POS_MON - 5, POS_MON].map(|day| squat(120.0, 8.0, day * DAY_SEC + 17 * HOUR));
+        let (app, mut model) = planned_on(strength_profile(), before, POS_MON);
+        set_today(&app, &mut model, d);
+        let mark = Event::SubmitReview(SessionReview {
+            bad_day: true,
+            observed_at: marked_at,
+            ..SessionReview::default()
+        });
+        for ev in [mark, squat(100.0, 9.0, trained_at)] {
+            app.update(ev, &mut model).expect_only_render();
+        }
+        if trained_next_day {
+            let curl = log_set("Biceps Curl", 10.0, 10, 7.0, (d + 1) * DAY_SEC + 17 * HOUR);
+            app.update(curl, &mut model).expect_only_render();
+        }
+        set_today(&app, &mut model, d + 2);
+        day_row(&app, &model, d + 2)
+            .items
+            .iter()
+            .find(|i| i.exercise.eq_ignore_ascii_case("back squat"))
+            .and_then(|i| i.load_kg)
+    };
+    let at = |hour: i64| d * DAY_SEC + hour * HOUR;
+    let marked_after = next_load(at(17), at(20), false);
+    assert!(marked_after.is_some());
+    assert_eq!(next_load(at(17), at(8), false), marked_after);
+    assert_eq!(next_load(at(23), at(25), true), marked_after);
+}

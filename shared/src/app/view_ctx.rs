@@ -4,7 +4,7 @@
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use crate::app::anchors::{build_run_anchors, lift_anchors_now};
+use crate::app::anchors::{build_run_anchors, lift_anchors_now, session_sets};
 use crate::app::bests::{SetBests, set_bests};
 use crate::app::calis_anchors::build_calisthenics_anchors;
 use crate::app::logged_days::LoggedDays;
@@ -66,9 +66,8 @@ impl<'m> ViewCtx<'m> {
                 return Vec::new();
             };
             build_calisthenics_anchors(
-                self.set_index
-                    .with_facts(&m.sets)
-                    .map(|(s, facts)| (s, facts.calis_tier)),
+                session_sets(&m.sets, &self.set_index, &self.days.sets)
+                    .map(|(s, facts, day)| (s, facts.calis_tier, day)),
                 &m.calis_placements,
                 &m.inputs,
                 p.lift_goal,

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use crate::app::format::round_tenths;
-use crate::app::logged_days::{DeloadDays, LoggedDays, lift_deload_days};
+use crate::app::logged_days::{DeloadDays, LoggedDays, lift_deload_days, session_day};
 use crate::app::model::{LoggedRun, LoggedSet, Model};
 use crate::app::reviews::FEEDBACK_FRESH_DAYS;
 use crate::app::run_metrics::RunFacts;
@@ -76,26 +76,29 @@ pub(super) fn off_day(model: &Model, days: &LoggedDays, offset: i64) -> Option<i
         .and_then(|r| marked_off_day(model, days, r, offset))
 }
 
-/// The session day `r` marks as an off day: the latest one logged by the time
-/// it was submitted, since the session card asks for the mark for
-/// [`FEEDBACK_FRESH_DAYS`] after the session. The review's own day when no
-/// session is that recent.
+/// The session day `r` marks as an off day: the review's own day when it has a
+/// session, before or after the mark, else the latest one logged by then, since
+/// the session card asks for the mark for [`FEEDBACK_FRESH_DAYS`] after the
+/// session. The review's own day when no session is that recent.
 fn marked_off_day(model: &Model, days: &LoggedDays, r: &SessionReview, offset: i64) -> Option<i64> {
     if !r.bad_day || is_undated(r.observed_at) {
         return None;
     }
-    let reviewed_on = local_day(r.observed_at, offset);
     let sets = model.sets.iter().map(|s| s.observed_at).zip(&days.sets);
     let runs = model
         .runs
         .iter()
         .map(|r| r.observed_at)
         .zip(days.run_days());
-    let session = sets
+    let before = sets
         .chain(runs)
         .filter(|(at, _)| *at <= r.observed_at)
-        .filter_map(|(_, day)| *day)
-        .max()
+        .filter_map(|(at, day)| Some((at, (*day)?)))
+        .max();
+    let reviewed_on = session_day(r.observed_at, offset, before);
+    let session = before
+        .map(|(_, day)| day)
+        .filter(|_| !days.active.contains(&reviewed_on))
         .filter(|day| reviewed_on.saturating_sub(*day) <= FEEDBACK_FRESH_DAYS);
     Some(session.unwrap_or(reviewed_on))
 }
@@ -151,7 +154,7 @@ pub(super) type SessionSet<'a> = (&'a LoggedSet, NameFacts, Option<i64>);
 
 /// `sets` as [`SessionSet`]s; `set_days` is [`LoggedDays`]' per-set day,
 /// aligned to `sets`.
-fn session_sets<'a>(
+pub(super) fn session_sets<'a>(
     sets: &'a [LoggedSet],
     set_index: &'a SetIndex,
     set_days: &'a [Option<i64>],
