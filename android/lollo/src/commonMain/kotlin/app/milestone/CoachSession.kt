@@ -28,6 +28,7 @@ import app.milestone.resources.main_save_failed
 import app.milestone.resources.track_action_resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.getAndUpdate
@@ -171,16 +172,17 @@ internal fun rememberCoachSession(openRequest: OpenRequests): CoachSession {
             }
             val tracker = session.tracker
             if (!RunSession.tracking.value && RunSession.points.value.isEmpty() && tracker.hasInterruptedRun(ctx)) {
-                // Raised from the read itself: the check is done for the process, so a
-                // screen closed while the run is read (this effect cancelled) must still
-                // leave the offer for the next one.
-                withContext(Dispatchers.IO) {
+                // Raised from the read itself, and not cancellable: the check is done for
+                // the process, so a screen closed while the run is read, or before an IO
+                // thread starts reading it (this effect cancelled), must still leave the
+                // offer for the next one.
+                withContext(Dispatchers.IO + NonCancellable) {
                     val recovered = tracker.recoverInterruptedRun(ctx)
                     when {
                         // Saved, but the app died before the file was deleted. Not offered:
                         // the runner had finished it. The file goes once the log is on disk.
                         savedAlready(recovered, vm) -> if (AppCore.engine.syncLog()) tracker.discardInterruptedRun()
-                        resumable(recovered, wallClockMillis() / 1000) -> ResumeOffer.raise(recovered)
+                        resumable(recovered, AppClock.nowSec()) -> ResumeOffer.raise(recovered)
                         // Under 2 fixes, or a dead run that must not become a multi-hour run.
                         else -> tracker.discardInterruptedRun()
                     }

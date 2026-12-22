@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.qa.LongHistorySeed
 import app.milestone.qa.QaHarness
+import app.milestone.qa.awaitRunFileWrites
 import app.milestone.qa.QaHarness.daysAgoAtMidday as at
 import app.milestone.qa.QaHarness.onAppScope
 import app.milestone.qa.launchApp
@@ -74,7 +75,7 @@ class PersistenceTortureTest {
         ctx.filesDir.setWritable(true, true)
         logFile.setWritable(true, true)
         File(ctx.filesDir, AppFileNames.EVENT_LOG + AppFileNames.TMP_SUFFIX).let { if (it.isDirectory) it.deleteRecursively() }
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         sidecar.delete()
         QaHarness.teardown()
         RunSession.reset()
@@ -394,7 +395,7 @@ class PersistenceTortureTest {
         ActiveRunStore.start(ctx)
         ActiveRunStore.begin()
         ActiveRunStore.append(GpsPoint(52.5, 13.4, at(0), 5.0), segmentStart = false)
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         assertEquals(0, ActiveRunStore.recover().size)
         ctx.filesDir.setWritable(true, true)
         logFile.setWritable(true, true)
@@ -756,7 +757,7 @@ class PersistenceTortureTest {
     private fun recorded(fixes: List<GpsPoint>, segmentStarts: Set<Int> = emptySet()): ByteArray {
         ActiveRunStore.begin()
         fixes.forEachIndexed { i, p -> ActiveRunStore.append(p, segmentStart = i in segmentStarts) }
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         return sidecar.readBytes()
     }
 
@@ -804,7 +805,7 @@ class PersistenceTortureTest {
         val resumed = fix(40)
         assertTrue(RunSession.add(resumed, (android.os.SystemClock.elapsedRealtime() + 2_000) * 1_000_000))
         ActiveRunStore.append(resumed, RunSession.isSegmentStart(resumed))
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         val again = ActiveRunStore.recover()
         assertEquals("the post-resume fix survives a second crash", fixes + resumed, again.toList())
         assertEquals("…and still opens a segment", listOf(5), again.segmentStarts)

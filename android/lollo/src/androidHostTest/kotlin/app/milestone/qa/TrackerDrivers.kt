@@ -1,6 +1,7 @@
 package app.milestone.qa
 
 import android.content.Context
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,10 +22,13 @@ internal fun ComposeTestRule.launchOnTracker() {
     waitUntil(30_000) { AppRuntime.bootHandled }
 }
 
+/** The finish screen after Stop. */
+internal val finishScreen = hasTestTag("tracker-finish-review")
+
 /** On the recording tracker: Stop, and wait for the Finish review. */
 internal fun ComposeTestRule.stopToFinishReview() {
     onNodeWithText(str(R.string.track_btn_stop)).performClick()
-    waitForNode(hasText(str(R.string.track_finish_title)))
+    waitForNode(finishScreen)
 }
 
 /**

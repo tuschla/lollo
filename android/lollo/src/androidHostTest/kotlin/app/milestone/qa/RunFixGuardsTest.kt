@@ -13,11 +13,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.ActiveRunStore
+import app.milestone.AppClock
 import app.milestone.AppSettings
 import app.milestone.DistanceUnit
 import app.milestone.Event
@@ -27,7 +27,6 @@ import app.milestone.M_PER_DEG
 import app.milestone.R
 import app.milestone.RunSession
 import app.milestone.RunTrackingService
-import app.milestone.TestClock
 import app.milestone.finishSummarySpoken
 import app.milestone.northFix
 import app.milestone.spokenDuration
@@ -58,7 +57,7 @@ import org.robolectric.Shadows.shadowOf
 class RunFixGuardsTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -112,13 +111,11 @@ class RunFixGuardsTest {
 
     @Test
     fun aRecoveredRunResumedFromTheBootPromptKeepsItsPause() {
-        // The resume gate ages the sidecar against the wall clock, so run on it.
-        TestClock.offsetMillis = 0
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
         // 3 m/s, paused at fix 100 for 20 s (under the fix-gap rule) while the
         // runner walked 30 m: only the recorded pause boundary keeps that walk out.
-        val t0 = System.currentTimeMillis() / 1000 - 900
+        val t0 = AppClock.nowSec() - 900
         val pts = (0 until 200).map { i ->
             if (i < 100) northFix(3.0 * i, t0 + i) else northFix(3.0 * i + 30.0, t0 + i + 19)
         }

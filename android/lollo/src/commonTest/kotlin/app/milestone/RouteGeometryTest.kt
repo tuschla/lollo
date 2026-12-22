@@ -23,6 +23,19 @@ class RouteGeometryTest {
     private fun fitted(track: RouteTrack, w: Float = 400f, h: Float = 300f, inset: Float = 24f) =
         MercatorFit().also { it.fit(track, w, h, inset, 0f, 0f, 1f, 0f, 0f) }
 
+    /** A route drawn half way shows the first of its two equal segments whole. */
+    @Test
+    fun aRouteIsDrawnAlongItsLength() {
+        val seg = straightTrack(11, firstAt = 0L, stepM = 100.0)
+        val track = RouteTrack(listOf(seg, seg))
+        val l = layout()
+        fun legs(drawn: Float) = track.segs.indices.map { l.drawnLegs(track, it, RouteDrawOptions(drawn = drawn)) }
+        assertEquals(listOf(0, 0), legs(0f))
+        assertEquals(listOf(2, 0), legs(0.125f))
+        assertEquals(listOf(10, 2), legs(0.625f))
+        assertEquals(listOf(10, 10), legs(1f))
+    }
+
     @Test
     fun trackKeepsRealSegmentsAndCountsNoGap() {
         val a = north(47.0, 8.0, 11, 100.0)

@@ -32,7 +32,7 @@ internal const val RouteRampSteps = 32
 internal const val MaxFrameZoom = 17.0
 
 /** Past this many whole units only every [DenseMarkerStep]th gets a distance marker. */
-private const val DenseMarkerUnits = 20
+private const val DenseMarkerUnits = 10
 private const val DenseMarkerStep = 5
 
 // dp sizes of the drawn route (multiplied by density by the painter).
@@ -141,6 +141,11 @@ internal class RouteDrawOptions(
     val trim: Boolean = false,
     val keepFromSec: Long = Long.MIN_VALUE,
     val keepUntilSec: Long = Long.MAX_VALUE,
+    /** The part of the route drawn so far, 0 to 1 along its length: the finish and the
+     *  distance markers appear as the line reaches them. */
+    val drawn: Float = 1f,
+    /** The "Start" and "Finish" pills beside the end markers. */
+    val labels: Boolean = true,
 )
 
 /** A mutable pixel rectangle (android.graphics.RectF semantics), reused across draws. */
@@ -243,6 +248,14 @@ internal class RouteLayout(
     fun legKept(seg: List<GpsPoint>, i: Int, o: RouteDrawOptions) =
         kept(seg[i].observedAt, o) && kept(seg[i + 1].observedAt, o)
 
+    /** How many legs of segment [si] are drawn at [RouteDrawOptions.drawn]. */
+    fun drawnLegs(track: RouteTrack, si: Int, o: RouteDrawOptions): Int {
+        val cum = track.cumM[si]
+        if (o.drawn >= 1f) return cum.size - 1
+        val untilM = track.totalM * o.drawn
+        return cum.indexOfFirst { it > untilM }.let { if (it < 0) cum.size - 1 else (it - 1).coerceAtLeast(0) }
+    }
+
     /** Lays out a non-empty [track] projected through [projector], labels kept inside [bounds]. */
     fun layout(track: RouteTrack, projector: RouteProjector, bounds: RouteRect, o: RouteDrawOptions) {
         val segs = track.segs
@@ -338,7 +351,7 @@ internal class RouteLayout(
         val chunkSize = ((totalPoints + MaxTrackChunks - 1) / MaxTrackChunks).coerceAtLeast(2)
         for (si in segs.indices) {
             val seg = segs[si]
-            val n = seg.size
+            val n = drawnLegs(track, si, o) + 1
             var i = 0
             while (i < n - 1) {
                 if (!legKept(seg, i, o)) { i++; continue }

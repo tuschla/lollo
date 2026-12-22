@@ -16,7 +16,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -75,7 +74,7 @@ import org.robolectric.annotation.Config
 class LongHistoryUiTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -272,7 +271,7 @@ class LongHistoryUiTest {
         val run = model().runs.first { it.entry_id == h.longestRun.entryId }
         val n = run.splits.size
         assertEquals("34.2 km = 34 full kilometres + the partial", 35, n)
-        assertEquals("folded: 10 rows", 10, splitRows().size)
+        assertEquals("the splits in figures open on request", 0, splitRows().size)
         val showAll = hasText(str(R.string.run_splits_show_all, n)) and hasClickAction()
         rule.onNode(showAll).performScrollTo()
         sheetChecks("run sheet, folded splits")

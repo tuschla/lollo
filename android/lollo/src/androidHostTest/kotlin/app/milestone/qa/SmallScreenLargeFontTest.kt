@@ -15,7 +15,6 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -57,7 +56,7 @@ import org.robolectric.annotation.Config
 class SmallScreenLargeFontTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 

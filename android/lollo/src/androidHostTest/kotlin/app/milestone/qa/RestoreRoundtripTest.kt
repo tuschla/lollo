@@ -19,7 +19,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -52,19 +51,22 @@ import app.milestone.MainActivity
 import app.milestone.R
 import app.milestone.RecentRace
 import app.milestone.RunSession
-import app.milestone.TestClock
 import app.milestone.eventLogPath
 import app.milestone.runDistLabel
 import app.milestone.segmentKm
 import app.milestone.todayEpochDay
 import app.milestone.utcOffsetSec
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -104,7 +106,7 @@ import org.robolectric.android.controller.ActivityController
 class RestoreRoundtripTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -286,7 +288,7 @@ class RestoreRoundtripTest {
         val effort = ratingState("effort-scale")
 
         recreate()
-        rule.waitForNode(hasText(str(R.string.track_finish_title)))
+        rule.waitForNode(finishScreen)
         assertEquals("the effort answer is kept", effort, ratingState("effort-scale"))
         rule.onNodeWithText(str(R.string.run_type_interval)).performScrollTo().assertIsSelected()
         assertEquals("the captured track is untouched", 21, RunSession.points.value.size)
@@ -299,7 +301,7 @@ class RestoreRoundtripTest {
         val saved = journeyLog().single { it.variant == "LogRunTrack" }.payload
         assertEquals(7, saved["session_rpe"]!!.jsonPrimitive.int)
         assertEquals("Interval", saved["workout_type"]!!.jsonPrimitive.content)
-        assertEquals(0, rule.countOf(hasText(str(R.string.track_finish_title))))
+        assertEquals(0, rule.countOf(finishScreen))
 
         killProcess()
         rule.launchApp()
@@ -660,7 +662,7 @@ class RestoreRoundtripTest {
 
     /** The process dies: RunSession is gone, the sidecar is read back and resumed. */
     private fun dieAndRecover(): List<GpsPoint> {
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         RunSession.reset()
         val recovered = ActiveRunStore.recover()
         RunSession.restore(recovered)
@@ -773,7 +775,7 @@ class RestoreRoundtripTest {
         val pts = synthRun(seed = 36, startSec = t0, n = 300)
         ActiveRunStore.begin()
         feedLive(pts, t0, baseElapsedMs = 5_000)
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         val f = File(ctx.filesDir, AppFileNames.ACTIVE_RUN)
         f.appendText("{\"lat\":52.5,\"lon\":13.4,\"observed_at\":")
         val recovered = dieAndRecover()
@@ -783,11 +785,9 @@ class RestoreRoundtripTest {
 
     @Test
     fun aRunInterruptedByProcessDeathIsOfferedResumedWithEveryFixAndSavedOnce() {
-        // The resume gate ages the sidecar against the wall clock, so run on it.
-        TestClock.offsetMillis = 0
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        val now = System.currentTimeMillis() / 1000
+        val now = AppClock.nowSec()
         val pts = synthRun(seed = 37, startSec = now - 900, n = 290)
         ActiveRunStore.begin()
         feedLive(pts, pts.first().observedAt, baseElapsedMs = 5_000)
@@ -816,7 +816,7 @@ class RestoreRoundtripTest {
         val saved = model.runs.single()
         assertTrue("saved ${saved.distance_km} km vs live ${live.km} km", abs(saved.distance_km - live.km) <= 0.02 * live.km + 0.01)
         assertEquals(pts.last().observedAt, saved.observed_at)
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         assertFalse("the sidecar of a saved run is gone", File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
 
         killProcess()
@@ -847,16 +847,15 @@ class RestoreRoundtripTest {
 
     @Test
     fun aStaleOrOneFixSidecarIsDroppedWithoutAPromptOrARun() {
-        TestClock.offsetMillis = 0
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
-        val now = System.currentTimeMillis() / 1000
+        val now = AppClock.nowSec()
         // Older than the resume window.
         val stale = synthRun(seed = 39, startSec = now - 4 * 3600 - 900, n = 200)
         ActiveRunStore.begin()
         stale.forEach { ActiveRunStore.append(it, segmentStart = false) }
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         rule.launchApp()
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         assertEquals(0, rule.countOf(hasText(str(R.string.main_resume_run_title))))
         assertFalse(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
         assertEquals(0, model.runs.size)
@@ -866,9 +865,9 @@ class RestoreRoundtripTest {
         ActiveRunStore.start(ctx)
         ActiveRunStore.begin()
         ActiveRunStore.append(GpsPoint(52.5, 13.4, now - 5, 5.0), segmentStart = false)
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         rule.launchApp()
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         assertEquals(0, rule.countOf(hasText(str(R.string.main_resume_run_title))))
         assertFalse(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
     }
@@ -879,13 +878,12 @@ class RestoreRoundtripTest {
      *  once while both exist, and Resume must save the run once. */
     @Test
     fun aResumeOfferOutlivesTheScreenThatRaisedIt() {
-        TestClock.offsetMillis = 0
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
-        val now = System.currentTimeMillis() / 1000
+        val now = AppClock.nowSec()
         val pts = synthRun(seed = 41, startSec = now - 600, n = 120)
         ActiveRunStore.begin()
         pts.forEach { ActiveRunStore.append(it, segmentStart = false) }
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         val title = hasText(str(R.string.main_resume_run_title))
 
         val first = launchWithSplashWatchdog { Robolectric.buildActivity(MainActivity::class.java).setup() }
@@ -913,9 +911,8 @@ class RestoreRoundtripTest {
      *  which the next screen shows; Discard then drops the run's file. */
     @Test
     fun aResumeOfferReadWhileItsScreenClosesShowsInTheNextScreen() {
-        TestClock.offsetMillis = 0
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
-        val now = System.currentTimeMillis() / 1000
+        val now = AppClock.nowSec()
         val pts = synthRun(seed = 42, startSec = now - 600, n = 120)
         // The run's file as a pipe: the boot check's read waits until it is written.
         val sidecar = File(ctx.filesDir, AppFileNames.ACTIVE_RUN)
@@ -940,10 +937,42 @@ class RestoreRoundtripTest {
         rule.assertCountEventually(title, 1)
         rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         rule.assertCountEventually(title, 0)
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         assertFalse("Discard drops the run's file", sidecar.exists())
         assertTrue(RunSession.points.value.isEmpty())
         assertEquals(0, logCount("LogRunTrack"))
+    }
+
+    /** The boot check hands the read to an IO thread. A screen closed before one is
+     *  free (every IO thread busy) still leaves the offer for the next screen. */
+    @Test
+    fun aResumeOfferWhoseReadHasNotStartedWhenItsScreenClosesShowsInTheNextScreen() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
+        val pts = synthRun(seed = 43, startSec = AppClock.nowSec() - 600, n = 120)
+        ActiveRunStore.begin()
+        pts.forEach { ActiveRunStore.append(it, segmentStart = false) }
+        awaitRunFileWrites()
+
+        val ioFree = CountDownLatch(1)
+        val ioThreads = maxOf(64, Runtime.getRuntime().availableProcessors())
+        val busy = CountDownLatch(ioThreads)
+        repeat(ioThreads) {
+            Dispatchers.IO.dispatch(EmptyCoroutineContext) {
+                busy.countDown()
+                ioFree.await()
+            }
+        }
+        try {
+            assertTrue("every IO thread is busy", busy.await(30, TimeUnit.SECONDS))
+            val first = launchWithSplashWatchdog { Robolectric.buildActivity(MainActivity::class.java).setup() }
+            rule.waitUntil(30_000) { AppRuntime.bootHandled }
+            first.pause().stop().destroy()
+        } finally {
+            ioFree.countDown()
+        }
+
+        restored = launchWithSplashWatchdog { Robolectric.buildActivity(MainActivity::class.java).setup() }
+        rule.assertCountEventually(hasText(str(R.string.main_resume_run_title)), 1)
     }
 
     /** The save path after a recovery sends the same run the core would have got

@@ -9,7 +9,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.ActiveRunStore
@@ -25,7 +24,6 @@ import app.milestone.FakeCore
 import app.milestone.R
 import app.milestone.RunSession
 import app.milestone.RunTrackingService
-import app.milestone.TestClock
 import app.milestone.core.CoreBridge
 import app.milestone.core.JniCore
 import app.milestone.exportDataTo
@@ -63,7 +61,7 @@ import org.robolectric.Shadows.shadowOf
 class BootResilienceTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
     private val app get() = ctx as Application
@@ -100,11 +98,9 @@ class BootResilienceTest {
     /** A live run's sidecar, then process death and a location revoke (the
      *  platform kills the process on revoke). */
     private fun interruptedRunWithLocationRevoked(): Int {
-        // The resume gate ages the sidecar against the wall clock, so run on it.
-        TestClock.offsetMillis = 0
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        val t0 = System.currentTimeMillis() / 1000 - 600
+        val t0 = AppClock.nowSec() - 600
         val pts = (0 until 60).map { northFix(3.0 * it, t0 + it) }
         ActiveRunStore.begin()
         pts.forEach { p -> if (RunSession.add(p, (5_000L + (p.observedAt - t0) * 1000L) * 1_000_000L)) ActiveRunStore.append(p, RunSession.isSegmentStart(p)) }

@@ -342,7 +342,7 @@ object RunSession {
 
         fun startSteps(nowMs: Long) {
             if (stepMachine != null) return
-            val steps = plannedRun.value?.run_structure?.let { buildRunSteps(it) }.orEmpty()
+            val steps = plannedRun.value?.let(::planSteps).orEmpty()
             if (steps.isEmpty()) return
             val m = RunStepMachine(steps, nowMs, distanceKm.value * 1000.0)
             stepMachine = m

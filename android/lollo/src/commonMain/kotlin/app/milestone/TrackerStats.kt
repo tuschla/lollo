@@ -1,32 +1,28 @@
 package app.milestone
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.milestone.resources.Res
 import app.milestone.resources.ic_safety_warning_triangle
@@ -52,25 +48,15 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val PAUSED_FIGURE_ALPHA = 0.6f
 
-/** Starting size (sp) of a live figure beside the map. */
-internal const val LIVE_FIGURE_MAX_SP = 36
-
-/** Starting size (sp) of the live figures when no map shares the screen. */
-private const val LIVE_FIGURE_LARGE_SP = 48
-
-private const val LIVE_FIGURE_MIN_SP = 18
-private const val LIVE_FIGURE_STEP_SP = 2
-
-/** Line height of a live figure over its font size (sp). */
-private const val LIVE_FIGURE_LEADING_SP = 4
-
-private const val LIVE_FIGURE_SUFFIX_SP = 13
-
 /**
- * The live readouts: MOVING · DISTANCE · PACE NOW at one size, the whole-run average
- * under PACE NOW, then the last completed N-minute slice. A leaf, so per-fix updates
- * recompose only these figures. Following a plan, PACE NOW gets a cue against
- * [paceTarget] and DISTANCE shows what is left of [planKm]. Screen readers get ONE
+ * The live readouts of a run. The distance leads in the largest figure, with what is
+ * left of [planKm] on a line under it, then the moving time and the current pace. When
+ * a guided step's countdown leads above ([distanceLeads] false) all three share a row.
+ * Against [paceTarget] a line says what to do about the pace; it keeps its height
+ * while there is no pace, so the sheet stands still. Last, the whole-run average and
+ * the newest completed N-minute slice.
+ *
+ * A leaf, so per-fix updates recompose only these figures. Screen readers get ONE
  * node with units spelled out.
  */
 @Composable
@@ -78,7 +64,8 @@ internal fun TrackerStats(
     unit: DistanceUnit,
     paceBucketN: Int,
     paused: Boolean,
-    large: Boolean,
+    room: LiveRoom,
+    distanceLeads: Boolean,
     paceTarget: RunTargetView?,
     planKm: Double?,
 ) {
@@ -102,9 +89,6 @@ internal fun TrackerStats(
         null -> null
     }
     val toGoLeft = planKm?.let { it - liveKm }
-    val toGoText = toGoLeft?.let { left ->
-        if (left > 0.0) stringResource(Res.string.track_stat_to_go, runDistLabel(left, unit)) else stringResource(Res.string.track_stat_plan_done)
-    }
     // The newest COMPLETED N-minute slice; the in-progress tail is not a finished split.
     val lastSlice = paceBuckets.lastOrNull { it.complete }
     val res = currentResources()
@@ -120,144 +104,110 @@ internal fun TrackerStats(
         spokenPace(res, avgPaceMinPerKm, unit),
     )
     val toGoSpoken = toGoLeft?.let { left ->
-        if (left > 0.0) stringResource(Res.string.track_stat_to_go, spokenRunDistance(res, left, unit)) else toGoText
+        if (left > 0.0) stringResource(Res.string.track_stat_to_go, spokenRunDistance(res, left, unit)) else stringResource(Res.string.track_stat_plan_done)
     }
     val spoken = listOfNotNull(spokenFigures, cueSpoken, toGoSpoken).joinToString(" ")
-    val avgLine = stringResource(Res.string.track_stat_avg_pace, avgText)
-    val sliceLine = lastSlice?.let {
-        stringResource(Res.string.track_stat_last_slice, paceBucketN, formatPaceMinutes(paceInUnit(it.paceMinPerKm, unit)), unit.paceSuffix)
-    }
-    Column(
-        modifier = Modifier
-            .clearAndSetSemantics { contentDescription = spoken }
-            .alpha(if (paused) PAUSED_FIGURE_ALPHA else 1f),
-        verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
-        ) {
-            val maxSp = if (large) LIVE_FIGURE_LARGE_SP else LIVE_FIGURE_MAX_SP
-            LiveFigure(
-                label = stringResource(if (paused) Res.string.track_stat_elapsed_paused else Res.string.track_stat_elapsed),
-                value = formatElapsed(elapsedSec),
-                suffix = null,
-                known = true,
-                maxSp = maxSp,
-                modifier = Modifier.weight(1f),
-            )
-            LiveFigure(
-                label = stringResource(Res.string.run_stat_distance),
-                value = distanceText,
-                suffix = unit.distanceLabel,
-                known = liveKm > 0.0,
-                maxSp = maxSp,
-                note = toGoText,
-                modifier = Modifier.weight(1f),
-            )
-            LiveFigure(
-                label = stringResource(Res.string.track_stat_pace_now),
-                value = nowText,
-                suffix = unit.paceSuffix,
-                known = nowPace.isFinite(),
-                maxSp = maxSp,
-                status = cue?.let { c -> @Composable { PaceStatusLine(c) } },
-                detail = avgLine,
-                modifier = Modifier.weight(1f),
-            )
+    val averages = listOfNotNull(
+        avgPaceMinPerKm.takeIf { it.isFinite() }?.let { stringResource(Res.string.track_stat_avg_pace, avgText, unit.paceSuffix) },
+        lastSlice?.let {
+            stringResource(Res.string.track_stat_last_slice, paceBucketN, formatPaceMinutes(paceInUnit(it.paceMinPerKm, unit)), unit.paceSuffix)
+        },
+    )
+    val moving = RunStat(
+        stringResource(if (paused) Res.string.track_stat_elapsed_paused else Res.string.track_stat_elapsed), formatElapsed(elapsedSec), "", spoken = "",
+    )
+    val pace = RunStat(stringResource(Res.string.track_stat_pace_now), nowText, unit.paceSuffix, spoken = "", known = nowPace.isFinite())
+    val figures = @Composable {
+        if (distanceLeads) {
+            RunStatColumns(listOf(moving, pace), if (room == LiveRoom.Short) RunStatLook.LiveSmall else RunStatLook.Live)
+        } else {
+            val distance = RunStat(stringResource(Res.string.run_stat_distance), distanceText, unit.distanceLabel, spoken = "", known = liveKm > 0.0)
+            RunStatColumns(listOf(distance, moving, pace), RunStatLook.LiveSmall)
         }
-        sliceLine?.let {
-            Text(
-                it,
-                color = OnBgMuted,
-                style = Type.Caption.merge(TabularFigures),
-            )
+        if (paceTarget != null) PaceStatusLine(cue)
+        if (averages.isNotEmpty()) {
+            Text(averages.joinToString(" · "), color = OnBgMuted, style = Type.Body.merge(TabularFigures))
+        }
+    }
+    val lead = @Composable {
+        FigureText(distanceText, room.lead.merge(TabularFigures), unit = unit.distanceLabel, color = if (liveKm > 0.0) OnBgBody else OnBgFaint)
+        if (planKm != null && toGoLeft != null) PlanLeft(liveKm / planKm, toGoLeft, unit)
+    }
+    val frame = Modifier
+        .fillMaxWidth()
+        .clearAndSetSemantics { contentDescription = spoken }
+        .alpha(if (paused) PAUSED_FIGURE_ALPHA else 1f)
+    val spacing = Arrangement.spacedBy(Space.Card.dp)
+    if (distanceLeads && room == LiveRoom.Wide) {
+        Row(frame, horizontalArrangement = Arrangement.spacedBy(Space.Lg.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = spacing) { lead() }
+            Column(Modifier.weight(1f), verticalArrangement = spacing) { figures() }
+        }
+    } else {
+        Column(frame, verticalArrangement = spacing) {
+            if (distanceLeads) lead()
+            figures()
         }
     }
 }
 
-/**
- * One live figure: overline, then the value (ExtraBold, tabular) with an optional
- * small faint unit, then an optional one-line [note] (to go), an optional [status]
- * line (the pace status) and a muted one-line [detail] (the whole-run average). The
- * value starts at [maxSp] and steps down only as far as needed to fit its third of
- * the row on one line (a 1:05:30 elapsed, a large font scale), so the three figures
- * never clip or wrap. [known] = false draws the value in the faint tone; a known
- * value is always the body tone.
- */
+/** The room the live figures have, and the size it gives the figure that leads. */
+internal enum class LiveRoom(val lead: TextStyle) {
+    /** The map shares the column. */
+    BesideMap(Type.FigureLg),
+    /** The whole window, without a map. */
+    Full(Type.FigureXl),
+    /** The whole of a landscape window: the figures stand in two columns. */
+    Wide(Type.FigureLg),
+    /** The side panel of a phone in landscape. */
+    Short(Type.FigureMd),
+}
+
+private val PlanLineHeight = 22.dp
+private val PlanLineWidth = 6.dp
+
+/** What is left of the planned distance ([leftKm]), under the plan drawn as a line of
+ *  which [done] (0 to 1) is run. The ring at its end fills once the distance is reached. */
 @Composable
-internal fun LiveFigure(
-    label: String,
-    value: String,
-    suffix: String?,
-    known: Boolean,
-    maxSp: Int,
-    modifier: Modifier = Modifier,
-    note: String? = null,
-    status: (@Composable () -> Unit)? = null,
-    detail: String? = null,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-        TileOverline(label)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val measurer = rememberTextMeasurer()
-            val faint = OnBgFaint
-            val text = remember(value, suffix, faint) { liveFigureText(value, suffix, faint) }
-            val maxPx = constraints.maxWidth
-            val style = remember(text, maxPx, measurer, maxSp) {
-                var sp = maxSp
-                var s = liveFigureStyle(sp)
-                while (sp > LIVE_FIGURE_MIN_SP &&
-                    measurer.measure(text, s, maxLines = 1, softWrap = false).size.width > maxPx
-                ) {
-                    sp -= LIVE_FIGURE_STEP_SP
-                    s = liveFigureStyle(sp)
-                }
-                s
+private fun PlanLeft(done: Double, leftKm: Double, unit: DistanceUnit) {
+    val ink = rememberTraceInk(BgTop)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(PlanLineHeight)) {
+            val r = size.height / 2
+            val width = PlanLineWidth.toPx()
+            val start = Offset(width / 2, r)
+            val end = Offset(size.width - r, r)
+            withTransform({ if (rtl) scale(-1f, 1f) }) {
+                drawLine(ink.line, start, end, width, StrokeCap.Round)
+                if (done > 0.0) drawLine(ink.run, start, start + (end - start) * done.coerceAtMost(1.0).toFloat(), width, StrokeCap.Round)
+                if (done < 1.0) drawRing(end, r, PlanRingWidth.toPx(), ink.node, ink.ground)
             }
-            Text(
-                text,
-                color = if (known) OnBgBody else faint,
-                style = style,
-                maxLines = 1,
-                softWrap = false,
-            )
+            if (done >= 1.0) drawDisc(if (rtl) Offset(r, r) else end, r, 0f, ink.run, ink.ground, checked = true)
         }
-        if (note != null) {
-            Text(note, color = OnBgMuted, style = Type.Caption.merge(TabularFigures), maxLines = 1)
-        }
-        status?.invoke()
-        if (detail != null) {
-            Text(detail, color = OnBgMuted, style = Type.Caption.merge(TabularFigures), maxLines = 1)
+        if (leftKm > 0.0) {
+            FigureText(distanceFigure(leftKm, unit), Type.FigureSm.merge(TabularFigures), unit = stringResource(Res.string.track_stat_to_go, unit.distanceLabel))
+        } else {
+            Text(stringResource(Res.string.track_stat_plan_done), color = OnBgBody, style = Type.Title)
         }
     }
 }
 
-private fun liveFigureText(value: String, suffix: String?, faint: Color): AnnotatedString = buildAnnotatedString {
-    append(value)
-    if (suffix != null) {
-        withStyle(SpanStyle(fontSize = LIVE_FIGURE_SUFFIX_SP.sp, fontWeight = FontWeight.Normal, color = faint)) {
-            append(" $suffix")
-        }
-    }
-}
-
-private fun liveFigureStyle(sp: Int): TextStyle =
-    Type.Display.copy(fontWeight = FontWeight.ExtraBold, fontSize = sp.sp, lineHeight = (sp + LIVE_FIGURE_LEADING_SP).sp).merge(TabularFigures)
-
-/** Width (px, at [measurer]'s density and font scale) a [LiveFigure] needs to show
- *  [value] and [suffix] whole on one line at its smallest size. */
-internal fun liveFigureMinWidthPx(measurer: TextMeasurer, value: String, suffix: String?): Int =
-    measurer.measure(liveFigureText(value, suffix, Color.Unspecified), liveFigureStyle(LIVE_FIGURE_MIN_SP), maxLines = 1, softWrap = false).size.width
+private val PlanRingWidth = 3.dp
 
 /**
  * What to do about the live pace against the followed plan's range: "Speed up" /
  * "Ease off" in the warn text tone behind a warning glyph, "On target" in the body
- * tone behind a check. It names an action, never the current pace, so it can't read
- * as a description that contradicts the figure above it.
+ * tone behind a check; an empty line without a pace to judge. It names an action,
+ * never the current pace, so it can't read as a description that contradicts the
+ * figure above it.
  */
 @Composable
-private fun PaceStatusLine(cue: PaceCue) {
+private fun PaceStatusLine(cue: PaceCue?) {
+    if (cue == null) {
+        Text("", style = Type.Title)
+        return
+    }
     val (textRes, iconRes, tone) = when (cue) {
         PaceCue.SpeedUp -> Triple(Res.string.track_pace_status_speed_up, Res.drawable.ic_safety_warning_triangle, WarnText)
         PaceCue.EaseOff -> Triple(Res.string.track_pace_status_ease_off, Res.drawable.ic_safety_warning_triangle, WarnText)
@@ -265,14 +215,9 @@ private fun PaceStatusLine(cue: PaceCue) {
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.Xs.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
-        Icon(painterResource(iconRes), contentDescription = null, tint = tone, modifier = Modifier.size(16.dp))
-        Text(
-            stringResource(textRes),
-            color = tone,
-            style = Type.BodyBold,
-            modifier = Modifier.weight(1f, fill = false),
-        )
+        Icon(painterResource(iconRes), contentDescription = null, tint = tone, modifier = Modifier.size(IconSize.Control))
+        Text(stringResource(textRes), color = tone, style = Type.Title, modifier = Modifier.weight(1f, fill = false))
     }
 }

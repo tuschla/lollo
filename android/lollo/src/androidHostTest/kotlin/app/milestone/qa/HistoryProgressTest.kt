@@ -8,7 +8,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,7 +42,7 @@ import org.robolectric.RuntimeEnvironment
 class HistoryProgressTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -109,7 +108,7 @@ class HistoryProgressTest {
         rule.scrollToText(title)
         rule.onNodeWithText(title).scrollClearOfChrome().performClick()
         rule.waitForIdle()
-        // Unrated: YOUR LOG offers "Rate this run"; no rating grid lives open on the sheet.
+        // Unrated: Your log offers "Rate this run"; no rating grid lives open on the sheet.
         rule.onAllNodesWithTag("effort-scale").assertCountEquals(0)
         rule.onNodeWithTag("run-log-effort").performScrollTo().assert(hasText(str(R.string.run_rate_title), substring = true))
         rule.onNodeWithTag("run-log-effort").performClick()

@@ -611,6 +611,8 @@
     <string name="main_caption_rest_alert">Sound and vibration when your rest is over. Off: a silent reminder only.</string>
     <string name="main_label_keep_screen_on">Keep screen on while tracking</string>
     <string name="main_caption_keep_screen_on">Keeps the run screen awake while recording. Uses more battery.</string>
+    <string name="main_label_distance_cues">Distance cues</string>
+    <string name="main_caption_distance_cues">A buzz and a beep at each kilometer or mile and at the planned distance.</string>
 
     <!-- Profile: the one light/dark control (System | Light | Dark) -->
     <string name="main_dark_mode_pinned">Theme mode</string>

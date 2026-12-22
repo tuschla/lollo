@@ -58,6 +58,8 @@ internal object Motion {
     const val Medium = 200
     /** The session's line bending into the lollo mark. */
     const val Bend = 450
+    /** A finished run's route drawn along its length. */
+    const val Route = 900
     /** A figure counting up to its new value. */
     const val CountUp = 500
 
@@ -69,6 +71,3 @@ internal object Motion {
     fun <T> spec(millis: Int): FiniteAnimationSpec<T> =
         if (LocalReducedMotion.current) snap() else tween(millis, easing = EaseOut)
 }
-
-/** [Radius.Sheet] under its earlier name, for the run tracker's sheet. */
-internal val SheetCornerRadius = Radius.Sheet

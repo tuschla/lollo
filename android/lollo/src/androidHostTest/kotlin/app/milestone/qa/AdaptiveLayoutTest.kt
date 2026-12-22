@@ -22,7 +22,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,7 +74,7 @@ import org.robolectric.shadows.ShadowDialog
 class AdaptiveLayoutTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -717,8 +716,8 @@ class AdaptiveLayoutTest {
 
     /** Bug (e37 emulator, landscape): the Finish review stretched its effort and
      *  run-type chips and the Save row across the whole 914dp landscape screen.
-     *  The route stands beside a column of at most the content width; the pair
-     *  centres, and Save stays on screen. */
+     *  The route fills the window's start beside a column of at most the content
+     *  width, and Save stays on screen. */
     @Test
     fun landscapeFinishReview_readableWidthAndSaveOnScreen() {
         openFinishReview(LANDSCAPE)
@@ -732,9 +731,8 @@ class AdaptiveLayoutTest {
         val right = parts.maxOf { it.right }
         assertTrue("review column ${dp(right - left)}dp wide in a ${dp(review.width)}dp window", dp(right - left) <= ContentMaxWidth.value + 1f)
         assertTrue("route $route not beside the review column at ${dp(left)}dp", route.right <= left + 1f)
-        val leftGap = route.left - review.left
-        val rightGap = review.right - right
-        assertTrue("route + review not centred: ${dp(leftGap)}dp | ${dp(rightGap)}dp", kotlin.math.abs(dp(leftGap) - dp(rightGap)) < 2f)
+        assertEquals("the route starts at the window's edge", review.left, route.left, 1f)
+        assertTrue("${dp(review.right - right)}dp of the window left empty beside the review", dp(review.right - right) <= 24f)
         assertWhollyOnScreen("Save run", node(hasText(str(R.string.track_btn_save_run)) and hasClickAction()))
     }
 
@@ -809,7 +807,7 @@ class AdaptiveLayoutTest {
         RunSession.add(GpsPoint(last.lat + 30.0 / M_PER_DEG, last.lon, last.observedAt + 10L, 5.0), 1_300L * 1_000_000_000L)
         rule.waitForIdle()
         rule.onNode(hasText(str(R.string.track_btn_stop)) and hasClickAction()).performClick()
-        rule.waitForNode(hasText(str(R.string.track_finish_title)), 15_000)
+        rule.waitForNode(finishScreen, 15_000)
         rule.onNode(hasText(str(R.string.track_btn_save_run)) and hasClickAction()).performClick()
         // The service's stop confirmation (no service runs under Robolectric).
         RunSession.markStopped()
