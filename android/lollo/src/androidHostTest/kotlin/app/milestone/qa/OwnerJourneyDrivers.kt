@@ -27,7 +27,6 @@ import app.milestone.AppFileNames
 import app.milestone.EventDispatcher
 import app.milestone.R
 import java.io.File
-import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -92,9 +91,9 @@ internal fun expandedRow(label: String): SemanticsMatcher =
 /** Today's plan-state card shows a planned session (today's, the next one, or a
  *  rest day's preview of it). */
 internal fun sessionShown(): SemanticsMatcher =
-    hasText(str(R.string.main_todays_session).uppercase(Locale.US)) or
-        hasText(str(R.string.main_next_session_overline).uppercase(Locale.US)) or
-        hasText(str(R.string.main_rest_day_next_overline).uppercase(Locale.US))
+    hasText(str(R.string.main_todays_session)) or
+        hasText(str(R.string.main_next_session_overline)) or
+        hasText(str(R.string.main_rest_day_next_overline))
 
 internal fun ComposeTestRule.tapText(text: String) {
     onNode(hasText(text) and hasClickAction()).scrollClearOfChrome().performClick()

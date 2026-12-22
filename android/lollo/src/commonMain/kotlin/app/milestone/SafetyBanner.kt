@@ -565,9 +565,8 @@ private const val PulseAlphaSpan = 0.4f
  *  more than its hold statement (its extra text scrolls inside it instead). */
 private const val BannerMaxScreenFraction = 0.5f
 
-internal val BannerTitleStyle = androidx.compose.ui.text.TextStyle(
-    fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, textDirection = AppTextDirection,
-)
+/** Above [Type.Title], so nothing on the screen outranks a hold. */
+internal val BannerTitleStyle = Type.Title.copy(fontSize = 23.sp)
 
 @Composable
 private fun BannerSolidAction(label: String, onFill: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {

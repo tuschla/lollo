@@ -2,6 +2,8 @@ package app.milestone
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +27,13 @@ class ThemeContrastTest {
         )
     }
 
+    private fun assertGraphic(variant: String, pair: String, fg: Color, bg: Color) {
+        val ratio = contrastRatio(fg, bg)
+        assertTrue("$variant: $pair is %.2f:1, needs ≥ %.1f:1".format(ratio, WCAG_GRAPHIC), ratio >= WCAG_GRAPHIC)
+    }
+
+    private fun Palette.grounds() = listOf("bgTop" to bgTop, "bgElevated" to bgElevated, "bgSunken" to bgSunken)
+
     @Test
     fun onGroundTextTones_clearAaOnEveryGround() {
         for ((variant, p) in variants()) {
@@ -38,7 +47,7 @@ class ThemeContrastTest {
 
     @Test
     fun accentText_clearsAaOnEveryGround() {
-        // Accent is a text colour too (section overlines, active tab label, every
+        // Accent is a text colour too (the wordmark, active tab label, every
         // TextAction, and the one "?" glyph, drawn on the bare ground inside a ring).
         for ((variant, p) in variants()) {
             assertAa(variant, "accent on bgTop", p.accent, p.bgTop)
@@ -59,6 +68,54 @@ class ThemeContrastTest {
                 assertAa(v, "accent on bgTop", p.accent, p.bgTop)
                 assertAa(v, "accent on bgElevated", p.accent, p.bgElevated)
                 assertAa(v, "accent on bgSunken", p.accent, p.bgSunken)
+            }
+        }
+    }
+
+    @Test
+    fun lift_clearsAaOnEveryGround() {
+        // Lifting's marks, and their checks, which are the ground's color on them.
+        // Also a text color.
+        for ((variant, p) in variants()) {
+            for ((name, ground) in p.grounds()) assertAa(variant, "lift on $name", p.lift, ground)
+        }
+    }
+
+    @Test
+    fun openMarks_clearNonTextContrastOnEveryGround() {
+        // The outline of a set to do or a planned session, and the quieter accent of a
+        // lesser mark (a route's start, a slower split): graphical objects, 3:1.
+        val system = listOf(0xFF6750A4, 0xFF8B5000, 0xFF27459B, 0xFFAFC2FF).map { Color(it) }
+        for ((variant, base) in variants()) {
+            for ((name, ground) in base.grounds()) assertGraphic(variant, "nodeline on $name", base.nodeline, ground)
+            for (p in listOf(base) + system.map { base.withDynamicAccent(it) }) {
+                for ((name, ground) in p.grounds()) assertGraphic("$variant, accent ${p.accent}", "accentFaint on $name", p.accentFaint(), ground)
+            }
+        }
+    }
+
+    @Test
+    fun liftAndRun_differByShapeWhereNeitherHasAHue() {
+        for (t in AppTheme.entries) {
+            for (p in listOf(t.light, t.dark)) {
+                assertEquals("${t.name}: a square lift mark", t == AppTheme.Paper, p.liftByShape)
+                assertFalse("${t.name} with a hued system accent", p.withDynamicAccent(Color(0xFF6750A4)).liftByShape)
+            }
+        }
+    }
+
+    @Test
+    fun tags_clearAaInEveryTone() {
+        for (t in AppTheme.entries) {
+            for ((mode, p, status) in listOf(Triple("dark", t.dark, DarkStatusColors), Triple("light", t.light, StatusColors()))) {
+                for (tone in TagTone.entries) {
+                    val c = tone.colors(p, status)
+                    if (c.fill.alpha == 0f) {
+                        for ((name, ground) in p.grounds()) assertAa("${t.name} $mode", "$tone tag on $name", c.ink, ground)
+                    } else {
+                        assertAa("${t.name} $mode", "$tone tag", c.ink, c.fill)
+                    }
+                }
             }
         }
     }

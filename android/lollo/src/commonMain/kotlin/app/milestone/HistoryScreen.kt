@@ -521,7 +521,7 @@ private fun MonthHeader(month: String, jumpMonths: List<String>?, onJump: (Strin
             IconButton(
                 onClick = { expanded = !expanded },
                 modifier = Modifier
-                    .offset(x = (ActionMinHeight - IconSize) / 2)
+                    .offset(x = (ActionMinHeight - IconSize.Control) / 2)
                     .size(ActionMinHeight)
                     .testTag("history-jump-to-month")
                     .semantics { stateDescription = expandedState },
@@ -530,7 +530,7 @@ private fun MonthHeader(month: String, jumpMonths: List<String>?, onJump: (Strin
                     painterResource(Res.drawable.ic_ui_calendar),
                     contentDescription = stringResource(Res.string.main_jump_to_month),
                     tint = OnBgMuted,
-                    modifier = Modifier.size(IconSize),
+                    modifier = Modifier.size(IconSize.Control),
                 )
             }
         }
@@ -546,10 +546,6 @@ private fun MonthHeader(month: String, jumpMonths: List<String>?, onJump: (Strin
         }
     }
 }
-
-/** The jump-to-month glyph size (VDS icon size). */
-private val IconSize = 24.dp
-
 
 /** The saveable selection key of a tapped entry, "<kind><entry_id>|<observed_at>";
  *  [resolveHistoryEntry] turns it back into the live entry (null once deleted). */
@@ -573,10 +569,7 @@ private fun resolveHistoryEntry(key: String?, model: ViewModel): HistoryEntry? {
     }
 }
 
-internal val StatValueStyle = androidx.compose.ui.text.TextStyle(
-    fontSize = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-    fontFeatureSettings = "tnum", textDirection = AppTextDirection,
-)
+internal val StatValueStyle = Type.Title.merge(TabularFigures)
 
 /**
  * One compact stat cell for a horizontal summary strip (History week header),

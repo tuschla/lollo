@@ -439,7 +439,7 @@ class ReviewShellComponentTest {
         val texts = nodes.map { it.text() }
         for (s in stats) {
             assertTrue("value \"${s.value}\" has a text-layout node (have: $texts)", s.value in texts)
-            assertTrue("label \"${s.label.uppercase(Locale.US)}\" has a text-layout node (have: $texts)", s.label.uppercase(Locale.US) in texts)
+            assertTrue("label \"${s.label}\" has a text-layout node (have: $texts)", s.label in texts)
         }
         val problems = mutableListOf<String>()
         for (s in stats) {

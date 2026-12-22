@@ -270,7 +270,7 @@ class FloatingNavBarTest {
     fun logFromHistory_theSetShowsInHistory_andTodayReturnsToItsTop() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
-        val todayTop = hasText(str(R.string.main_todays_session).uppercase(java.util.Locale.US))
+        val todayTop = hasText(str(R.string.main_todays_session))
         rule.waitForNode(todayTop)
         // The hero's overline lies inside the list's viewport: Today is at its top.
         fun atTop(): Boolean {

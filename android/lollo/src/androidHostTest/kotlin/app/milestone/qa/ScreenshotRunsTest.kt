@@ -32,7 +32,6 @@ import app.milestone.RunStructureView
 import app.milestone.RunTargetView
 import app.milestone.AppSettings
 import app.milestone.WorkoutType
-import java.util.Locale
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -97,7 +96,7 @@ class ScreenshotRunsTest {
         rule.waitForIdle()
     }
 
-    private val records get() = str(R.string.history_records).uppercase(Locale.US)
+    private val records get() = str(R.string.history_records)
 
     private fun sessionHeader(exercises: Int, sets: Int) =
         plural(R.plurals.history_exercise_count, exercises, exercises) + " · " +
@@ -190,8 +189,8 @@ class ScreenshotRunsTest {
         // Records: the carded 2×2 grid, longest run + best efforts down to the half
         // marathon (the best-effort labels are the core's own copy).
         rule.scrollToText(records)
-        rule.scrollToText("Half marathon".uppercase(Locale.US))
-        rule.onAllNodes(hasText("Half marathon".uppercase(Locale.US), substring = true))[0].scrollClearOfChrome()
+        rule.scrollToText("Half marathon")
+        rule.onAllNodes(hasText("Half marathon", substring = true))[0].scrollClearOfChrome()
         rule.shot("runs-progress-records-$s")
         // The run list: the first month header (with its jump-to-month calendar
         // button), today's card (weekday title, Effort 7 of 10, the Fastest 10K

@@ -30,7 +30,6 @@ import app.milestone.ProfileDraft
 import app.milestone.R
 import app.milestone.draftFacts
 import app.milestone.train_blocked
-import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,7 +71,7 @@ class OwnerProfileJourneysTest {
         QaHarness.seedLog(ctx, listOf(profileWith(birthDay = adultBirthday, age = 35.0)))
         rule.launchApp()
         rule.selectTab(str(R.string.main_dest_profile))
-        fun header(res: Int) = str(res).uppercase(Locale.US)
+        fun header(res: Int) = str(res)
         val everyday = listOf(
             R.string.main_overline_calculators, R.string.main_overline_units, R.string.main_appearance,
             R.string.main_overline_during_training, R.string.main_overline_your_data, R.string.main_overline_evidence,
@@ -121,7 +120,7 @@ class OwnerProfileJourneysTest {
         QaHarness.seedLog(ctx, listOf(profileWith(birthDay = youthBirthday, age = 15.0)))
         rule.launchApp()
         // The calm Today card, never the red DO NOT TRAIN banner.
-        rule.assertCountEventually(hasText(str(R.string.main_hold_youth_title).uppercase(Locale.US)), 1)
+        rule.assertCountEventually(hasText(str(R.string.main_hold_youth_title)), 1)
         rule.assertCountEventually(hasText(doNotTrain), 0)
         assertEquals(HoldReason.Youth, EventDispatcher.model.value!!.hold_reason)
 

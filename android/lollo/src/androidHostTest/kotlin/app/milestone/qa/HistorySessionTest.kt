@@ -82,7 +82,7 @@ class HistorySessionTest {
         rule.onAllNodesWithText(folded(3, 8, "70")).assertCountEquals(1)
 
         // Tapping the card opens the session sheet: the day's volume in the subtitle,
-        // one card per exercise (named in sentence case, never as an overline) with a
+        // one card per exercise with a
         // set table of 48dp rows, each openable for edit/delete, and the ActionRows
         // footer's single "Delete session" row. The card's own click action, not a tap
         // at its center, which can land on the estimated-max "?".
@@ -90,8 +90,6 @@ class HistorySessionTest {
         rule.waitForIdle()
         val volume = str(R.string.history_session_volume, "3\u202F180", "kg")
         rule.onAllNodesWithText("$header · $volume").assertCountEquals(1)
-        rule.onAllNodesWithText("BACK SQUAT").assertCountEquals(0)
-        rule.onAllNodesWithText("BENCH PRESS").assertCountEquals(0)
         rule.onAllNodes(hasContentDescription(str(R.string.history_set_n, 3) + ",", substring = true)).assertCountEquals(2)
         val rows = rule.onAllNodesWithTag("lift-set-row").fetchSemanticsNodes().map { it.boundsInRoot }
         assertEquals(6, rows.size)

@@ -98,7 +98,7 @@ internal fun RunStatColumns(stats: List<RunStat>, compact: Boolean) {
             }
             return sizes.map { valueStyle.copy(fontSize = it.sp) }.firstOrNull { lineWidth(stat.value, it) + unitPx <= roomPx }
         }
-        val labelsFit = stats.all { s -> s.label.uppercase().split(' ').all { lineWidth(it, Type.Overline) <= columnPx } }
+        val labelsFit = stats.all { s -> s.label.split(' ').all { lineWidth(it, Type.CaptionBold) <= columnPx } }
         val columnStyles = if (labelsFit) stats.map { fittingStyle(it, columnPx) } else emptyList()
         if (labelsFit && columnStyles.all { it != null }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.Md.dp)) {

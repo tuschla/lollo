@@ -1,7 +1,5 @@
 package app.milestone
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.DatePicker
@@ -25,8 +21,6 @@ import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,8 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -50,15 +43,14 @@ import app.milestone.resources.main_clear
 import app.milestone.resources.main_training_age_row
 import org.jetbrains.compose.resources.stringResource
 
-/** The elevated content card (hairline outline, no shadow); with [onClick] the
- *  whole card is one tappable surface, a button to TalkBack. [contentPadding] and
- *  [spacing] default to the card recipe; edge-to-edge row lists ([ActionRows], a
- *  hairline grid) pass zero and draw their own row padding. [selected] (a list
- *  card whose entry is open in the detail pane beside the list) draws a
- *  [SelectedBarWidth] `Accent` bar along the start edge and is spoken as
- *  selected; the other cards carry no selection state, so TalkBack does not
- *  read "not selected" on each. The card's ground and text stay as they are, so
- *  every tone keeps its contrast. */
+/** The elevated content card ([CardStyles.plain]); with [onClick] the whole card is
+ *  one tappable surface, a button to TalkBack. [contentPadding] and [spacing] default
+ *  to the card recipe; edge-to-edge row lists ([ActionRows], a hairline grid) pass
+ *  zero and draw their own row padding. [selected] (a list card whose entry is open in
+ *  the detail pane beside the list) outlines the card in [Accent] and is spoken as
+ *  selected; the other cards carry no selection state, so TalkBack does not read "not
+ *  selected" on each. The card's ground and text stay as they are, so every tone keeps
+ *  its contrast. */
 @Composable
 internal fun PlainCard(
     onClick: (() -> Unit)? = null,
@@ -67,69 +59,18 @@ internal fun PlainCard(
     selected: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val border = BorderStroke(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Card))
-    val shape = RoundedCornerShape(Space.Card.dp)
-    val colors = CardDefaults.cardColors(containerColor = BgElevated)
-    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    val body: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.padding(contentPadding),
-                verticalArrangement = Arrangement.spacedBy(spacing),
-            ) { content() }
-            // The card's surface clips the bar to its rounded start corners.
-            if (selected) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .wrapContentWidth(Alignment.Start)
-                        .width(SelectedBarWidth)
-                        .background(Accent),
-                )
-            }
-        }
-    }
-    // Clickable variant uses the Material 3 `Card(onClick=…)` overload so the tap ripple
-    // is clipped by the card's own rounded surface at any height (no soft-edge
-    // leak on tall/expanded cards); the static variant is a plain Card.
-    if (onClick != null) {
-        Card(
-            onClick = onClick,
-            colors = colors,
-            elevation = elevation,
-            shape = shape,
-            border = border,
-            // Material's clickable Card sets no role.
-            modifier = Modifier.fillMaxWidth().semantics {
-                role = Role.Button
-                if (selected) this.selected = true
-            },
-        ) { body() }
-    } else {
-        Card(
-            colors = colors,
-            elevation = elevation,
-            shape = shape,
-            border = border,
-            modifier = Modifier.fillMaxWidth(),
-        ) { body() }
+    CardSurface(
+        if (selected) CardStyles.outlined(Accent, StatusRingWidth) else CardStyles.plain(),
+        Modifier.fillMaxWidth().then(if (selected) Modifier.semantics { this.selected = true } else Modifier),
+        onClick,
+    ) {
+        Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(spacing)) { content() }
     }
 }
 
-/** A small status chip: white [Type.Chip] text on the [bg] fill (SAFETY, SPIKE, PAUSED…). */
+/** A [Tag] on a fixed status fill ([bg]): SAFETY, SPIKE, PAUSED. */
 @Composable
-internal fun Chip(text: String, bg: Color) {
-    Text(
-        text,
-        color = OnStatusFill,
-        style = Type.Chip,
-        modifier = Modifier
-            .background(bg, SegmentShape)
-            .chipPadding(),
-    )
-}
-
-internal fun Modifier.chipPadding(): Modifier = padding(horizontal = Space.Md.dp, vertical = Space.Sm.dp - 1.dp)
+internal fun Chip(text: String, bg: Color) = Tag(text, TagColors(bg, OnStatusFill))
 
 /**
  * One compact Reference row (02-coach §6): the claim title + its citation
@@ -154,8 +95,8 @@ internal fun ReferenceRow(row: GuidanceView) {
 internal fun guidanceTitle(row: GuidanceView): String =
     if (row.training_age.isNotEmpty()) stringResource(Res.string.main_training_age_row, row.training_age) else row.summary
 
-/** The app's [AlertDialog]: the card shape, and a [traversalGroup] so an RTL
- *  locale hears the buttons start to end. Every dialog window goes through it,
+/** The app's [AlertDialog]: the card shape, its title a heading, and a
+ *  [traversalGroup] so an RTL locale hears the buttons start to end. Every dialog window goes through it,
  *  [AppDatePickerDialog] or [AppTimePickerDialog]. */
 @Composable
 internal fun AppDialog(
@@ -170,9 +111,9 @@ internal fun AppDialog(
         confirmButton = confirmButton,
         modifier = Modifier.traversalGroup(),
         dismissButton = dismissButton,
-        title = title,
+        title = title?.let { { Box(Modifier.semantics(mergeDescendants = true) { heading() }) { it() } } },
         text = text,
-        shape = RoundedCornerShape(Space.Card.dp),
+        shape = AppShapes.Card,
     )
 }
 
@@ -199,7 +140,7 @@ internal fun AppDatePickerDialog(
         confirmButton = confirm,
         modifier = Modifier.traversalGroup(),
         dismissButton = dismiss,
-        shape = RoundedCornerShape(Space.Card.dp),
+        shape = AppShapes.Card,
     ) {
         DatePicker(state)
     }
@@ -234,7 +175,7 @@ private fun ShortDatePickerDialog(
     ) {
         DialogResizesForKeyboard()
         Surface(
-            shape = RoundedCornerShape(Space.Card.dp),
+            shape = AppShapes.Card,
             color = DatePickerDefaults.colors().containerColor,
             tonalElevation = DatePickerDefaults.TonalElevation,
         ) {

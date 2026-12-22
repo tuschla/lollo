@@ -321,7 +321,7 @@ private fun recordWordsFit(cells: List<RecordCell>, room: Dp): Boolean {
     val roomPx = with(LocalDensity.current) { room.toPx() }
     fun fits(text: String, style: TextStyle) =
         text.split(' ').all { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= roomPx }
-    return cells.all { fits(it.label.uppercase(), Type.Overline) && fits(it.value, RecordValueStyle) && fits(it.date, RecordDateStyle) }
+    return cells.all { fits(it.label, Type.CaptionBold) && fits(it.value, RecordValueStyle) && fits(it.date, RecordDateStyle) }
 }
 
 @Composable

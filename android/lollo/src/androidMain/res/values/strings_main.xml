@@ -159,8 +159,8 @@
     <string name="main_section_reference">Reference</string>
 
     <!-- Next session card -->
-    <string name="main_todays_session">TODAY\'S SESSION</string>
-    <string name="main_next_session_overline">NEXT SESSION</string>
+    <string name="main_todays_session">Today\'s session</string>
+    <string name="main_next_session_overline">Next session</string>
     <string name="main_chip_on_hold">PAUSED</string>
     <string name="main_session_on_hold">Training is paused. The banner at the top says why.</string>
     <string name="main_rest_day">Rest day.</string>
@@ -600,7 +600,7 @@
     <string name="main_move_to_day">Move to %1$s</string>
     <string name="main_moved_from">Moved from %1$s</string>
     <!-- Session done (UXT-3) -->
-    <string name="main_session_done_overline">SESSION DONE</string>
+    <string name="main_session_done_overline">Session done</string>
     <string name="main_session_done_title">Today\'s session</string>
     <string name="main_session_done_met_cd">%1$s: %2$s, target reached</string>
     <!-- Planned vs done (FEEDBACK-11): neutral, no streaks. The "THIS WEEK" overline names the week. -->

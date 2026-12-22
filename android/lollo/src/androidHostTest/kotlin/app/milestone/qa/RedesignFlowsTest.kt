@@ -154,7 +154,7 @@ class RedesignFlowsTest {
         val rest = vm.week_plan.firstOrNull { it.epoch_day > today && it.items.isEmpty() }
         assertTrue("scenario: a rest day this week: ${vm.week_plan.map { it.epoch_day to it.items.size }}", rest != null)
         relaunchOn(rest!!.epoch_day)
-        rule.waitForNode(hasText(str(R.string.main_rest_day_next_overline).uppercase(Locale.US)))
+        rule.waitForNode(hasText(str(R.string.main_rest_day_next_overline)))
         assertLastRowClearOfBar("rest day")
         openChooserFromFab("rest day")
         assertEquals("no session today, no plan row", 0, rule.countOf(todaysPlanRow))
@@ -240,7 +240,7 @@ class RedesignFlowsTest {
     fun fab_underEighteen_opensChooserWithActivity_andNoPlanRow() {
         QaHarness.seedLog(ctx, listOf(QaHarness.youthProfile()))
         rule.launchApp()
-        rule.waitForNode(hasText(str(R.string.main_hold_youth_title).uppercase(Locale.US)))
+        rule.waitForNode(hasText(str(R.string.main_hold_youth_title)))
         assertEquals("no DO NOT TRAIN banner under 18", 0, rule.countOf(hasText(str(R.string.main_do_not_train))))
         assertLastRowClearOfBar("under 18")
         openChooserFromFab("under 18")

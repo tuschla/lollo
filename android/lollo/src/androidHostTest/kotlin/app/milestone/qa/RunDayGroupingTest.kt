@@ -148,20 +148,20 @@ class RunDayGroupingTest {
     }
 
     /** The History screen itself: the Oct 31 → Nov 1 run sits under the one
-     *  "October 2026" header with the Oct 18 run (an overline, set in capitals);
+     *  "October 2026" header with the Oct 18 run;
      *  no "November 2026" header exists. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun historyScreenHeadsBothRunsWithTheMonthTheyStarted() {
         rule.setContent { MilestoneTheme { HistoryDestination(model = ViewModel(runs = runs)) } }
         rule.waitForIdle()
-        assertEquals(1, rule.onAllNodesWithText("OCTOBER 2026").fetchSemanticsNodes().size)
-        assertEquals(0, rule.onAllNodesWithText("NOVEMBER 2026").fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodesWithText("October 2026").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText("November 2026").fetchSemanticsNodes().size)
         assertEquals(1, rule.onAllNodesWithText("Saturday run").fetchSemanticsNodes().size)
     }
 
     /** Without a run that has a distance the core sends no run progress, and the
-     *  daily chart would have nothing to draw: History shows no PROGRESS block. */
+     *  daily chart would have nothing to draw: History shows no Progress block. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun historyShowsNoProgressChartUntilARunHasADistance() {
@@ -174,7 +174,7 @@ class RunDayGroupingTest {
         rule.setContent { MilestoneTheme { HistoryDestination(model = ViewModel(runs = listOf(unmeasurable))) } }
         rule.waitForIdle()
         assertEquals(1, rule.onAllNodesWithText(unmeasurable.summary).fetchSemanticsNodes().size)
-        assertEquals(0, rule.onAllNodesWithText("PROGRESS").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText("Progress").fetchSemanticsNodes().size)
     }
 
     /** Overlapping runs (a long run with a short one logged inside it) end in the

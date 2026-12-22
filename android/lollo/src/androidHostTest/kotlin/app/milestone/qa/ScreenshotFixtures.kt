@@ -8,7 +8,6 @@ import app.milestone.Event
 import app.milestone.R
 import app.milestone.TestClock
 import java.time.Duration
-import java.util.Locale
 import org.robolectric.Shadows.shadowOf
 
 /** The squat as an athlete types it, sentence case (the core keeps user-entered
@@ -66,7 +65,7 @@ internal fun ComposeTestRule.openRunsHistory(ctx: Context, halfMarathon: Boolean
     QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()) + manual + QaHarness.gpsTenK(thisMorning, sessionRpe = 7))
     launchApp()
     selectTab(str(R.string.main_dest_history))
-    waitForText(str(R.string.main_overline_last_7_days).uppercase(Locale.US))
+    waitForText(str(R.string.main_overline_last_7_days))
 }
 
 /** Wait until a node matches [matcher], then until the UI is idle. */

@@ -599,10 +599,7 @@ private fun RunStepCard(res: PlatformResources, progress: StepProgress, onSkip: 
     }
 }
 
-internal val CountdownStyle = androidx.compose.ui.text.TextStyle(
-    fontSize = 28.sp, lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-    fontFeatureSettings = "tnum", textDirection = AppTextDirection,
-)
+internal val CountdownStyle = Type.Display
 
 /**
  * The stat sheet while precise location is missing: a caption matching what the

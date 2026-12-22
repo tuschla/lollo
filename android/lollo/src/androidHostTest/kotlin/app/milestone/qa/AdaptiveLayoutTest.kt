@@ -212,7 +212,7 @@ class AdaptiveLayoutTest {
         assertEquals(1, rule.countOf(hasTestTag("plan-item:$SQUAT") and hasAnyAncestor(hasTestTag("today-session-pane"))))
         assertEquals(
             1,
-            rule.countOf(hasText(str(R.string.main_overline_this_week).uppercase(java.util.Locale.US)) and hasAnyAncestor(hasTestTag("today-week-pane"))),
+            rule.countOf(hasText(str(R.string.main_overline_this_week)) and hasAnyAncestor(hasTestTag("today-week-pane"))),
         )
         assertWhollyOnScreen(
             "Log set 1 of 4",

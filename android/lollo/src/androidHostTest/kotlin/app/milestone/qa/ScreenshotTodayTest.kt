@@ -31,7 +31,6 @@ import app.milestone.TestClock
 import app.milestone.WorkoutType
 import app.milestone.overtrainingWeekEdgeLabels
 import java.io.File
-import java.util.Locale
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -254,7 +253,7 @@ class ScreenshotTodayTest {
             TestClock.offsetMillis += (pick.epoch_day - today) * 86_400_000L
             rule.launchApp()
         }
-        rule.waitForText(str(R.string.main_todays_session).uppercase(Locale.US))
+        rule.waitForText(str(R.string.main_todays_session))
         rule.waitForNode(hasTestTag("plan-item:run"))
         rule.shot("today-run-top-${mode.suffix}")
     }
@@ -267,9 +266,9 @@ class ScreenshotTodayTest {
         useDarkMode(mode)
         QaHarness.seedLog(ctx, listOf(hypertrophyProfile()))
         rule.launchApp()
-        rule.waitForText(str(R.string.main_todays_session).uppercase(Locale.US))
+        rule.waitForText(str(R.string.main_todays_session))
         rule.shot("today-hypertrophy-top-${mode.suffix}")
-        val section = hasText(str(R.string.main_muscle_volume_title).uppercase(Locale.US), substring = true) and hasClickAction()
+        val section = hasText(str(R.string.main_muscle_volume_title), substring = true) and hasClickAction()
         rule.scrollTodayTo(section)
         rule.onNode(section).scrollClearOfChrome().performClick()
         rule.waitForIdle()
@@ -308,7 +307,7 @@ class ScreenshotTodayTest {
         }
         rule.waitForNode(target)
         rule.onAllNodes(target)[0].performClick()
-        rule.waitForText(str(R.string.main_rest_day_next_overline).uppercase(Locale.US))
+        rule.waitForText(str(R.string.main_rest_day_next_overline))
         rule.shot("today-restday-${mode.suffix}")
     }
 

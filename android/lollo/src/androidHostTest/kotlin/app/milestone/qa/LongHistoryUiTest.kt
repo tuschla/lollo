@@ -250,11 +250,11 @@ class LongHistoryUiTest {
         val months = monthsNewestFirst(expectedRuns.map { it.observedAt })
         jumpTo(months.last(), months)
         assertTrue("the oldest month's header is on screen after the jump",
-            visibleItems().any { it.kind == Kind.Month && it.key == months.last().uppercase(Locale.US) })
+            visibleItems().any { it.kind == Kind.Month && it.key == months.last() })
         val middle = months[months.size / 2]
         jumpTo(middle, months)
         val vis = visibleItems()
-        val header = vis.firstOrNull { it.kind == Kind.Month && it.key == middle.uppercase(Locale.US) }
+        val header = vis.firstOrNull { it.kind == Kind.Month && it.key == middle }
         assertNotNull("jumped to $middle: ${vis.map { it.key }}", header)
         val listTop = historyList().fetchSemanticsNode().boundsInRoot.top
         assertTrue("the picked month's header sits at the top (${header!!.top} vs $listTop)", header.top - listTop < 120f * rule.density.density)
@@ -655,7 +655,7 @@ class LongHistoryUiTest {
                 }
                 return
             }
-            if (b.height > 0f && texts.size == 1 && MONTH_HEADER.matches(texts[0])) {
+            if (b.height > 0f && texts.size == 1 && SemanticsProperties.Heading in n.config && MONTH.matches(texts[0])) {
                 out += Item(Kind.Month, texts[0], texts, b.top, b.bottom)
             }
             n.children.forEach(::visit)
@@ -710,7 +710,7 @@ class LongHistoryUiTest {
     }
 
     private fun assertMonthHeaders(walk: Walk, stamps: List<Long>) {
-        val expected = monthsNewestFirst(stamps).map { it.uppercase(Locale.US) }
+        val expected = monthsNewestFirst(stamps).map { it }
         val headers = walk.items.filter { it.kind == Kind.Month }.map { it.key }
         assertEquals("month headers: unique, newest first, one per month with entries", expected, headers)
         // Each header precedes its month's entries (the stream's first month header
@@ -733,7 +733,7 @@ class LongHistoryUiTest {
         rule.onNodeWithTag("history-jump-to-month").scrollClearOfChrome().performClick()
         rule.waitForIdle()
         val options = rule.onAllNodes(hasClickAction() and SemanticsMatcher("a month option") { n ->
-            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { MONTH_OPTION.matches(it.text) }
+            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { MONTH.matches(it.text) }
         }).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }
         assertEquals("the picker lists every month, newest first", all, options)
         val option = hasClickAction() and hasText(month)
@@ -891,7 +891,6 @@ class LongHistoryUiTest {
 
         private val RUN_FACE = Regex("""^(\d+\.\d\d) (km|mi) · """)
         private val LIFT_COUNT = Regex("""^\d+ exercises? · \d+ sets?$""")
-        private val MONTH_HEADER = Regex("""^(JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER) \d{4}$""")
-        private val MONTH_OPTION = Regex("""^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$""")
+        private val MONTH = Regex("""^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$""")
     }
 }

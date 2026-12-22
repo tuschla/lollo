@@ -29,7 +29,6 @@ import app.milestone.R
 import app.milestone.RecentRace
 import app.milestone.draftFacts
 import app.milestone.todayEpochDay
-import java.util.Locale
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -225,7 +224,7 @@ class ScreenshotSetupTest {
         rule.launchApp()
         rule.selectTab(str(R.string.main_dest_profile))
         rule.openPlanAnswers()
-        scrollToTop(hasText(str(R.string.main_overline_plan_answers).uppercase(Locale.US)))
+        scrollToTop(hasText(str(R.string.main_overline_plan_answers)))
     }
 
     private fun row(labelId: Int) = hasText(str(labelId)) and hasClickAction()
@@ -252,14 +251,14 @@ class ScreenshotSetupTest {
         openRowShot(R.string.setup_row_weekdays, "profile-hybrid-days-open-$s")
         // The LIFTING card (goal, modality, priority muscle, sets per muscle) and the
         // start of RUNNING (goal distance, race date, recent race, weekly distance).
-        // Each group label renders as an uppercase accent overline.
-        scrollToTop(hasText(str(R.string.setup_section_lifting).uppercase(Locale.US)))
+        // Each group has a section title.
+        scrollToTop(hasText(str(R.string.setup_section_lifting)))
         rule.shot("profile-hybrid-mid-$s")
         // Longest run, YOU, HEALTH & SAFETY (health questions "1 applies").
         scrollToTop(row(R.string.setup_row_longest_run))
         rule.shot("profile-hybrid-lower-$s")
         // TRAINING CONTEXT (environment, back from a break "Since …", high-load).
-        scrollToTop(hasText(str(R.string.setup_section_context).uppercase(Locale.US)))
+        scrollToTop(hasText(str(R.string.setup_section_context)))
         rule.shot("profile-hybrid-context-$s")
         openRowShot(R.string.setup_row_priority_muscle, "profile-hybrid-priority-muscle-open-$s")
         openRowShot(R.string.setup_row_recent_race, "profile-hybrid-recent-race-open-$s")
@@ -303,10 +302,10 @@ class ScreenshotSetupTest {
 
     /** The CALCULATORS card (hybrid: all four tools), the first Profile section.
      *  [openProfile] leaves the list at the plan answers, so bring the section back
-     *  into composition first, then pin its overline under the top edge. */
+     *  into composition first, then pin its title under the top edge. */
     private fun profileCalculators(mode: DarkMode) {
         openProfile(mode, hybridProfile())
-        val overline = hasText(str(R.string.main_overline_calculators).uppercase(Locale.US))
+        val overline = hasText(str(R.string.main_overline_calculators))
         rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(overline)
         rule.waitForIdle()
         scrollToTop(overline)

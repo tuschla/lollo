@@ -150,7 +150,6 @@ class RtlTextDirectionTest {
         val styles: Map<String, TextStyle> = typeStyles() + mapOf(
             "BannerTitle" to app.milestone.BannerTitleStyle,
             "Countdown" to app.milestone.CountdownStyle,
-            "KeypadKey" to app.milestone.KeypadKeyStyle,
             "StatValue" to app.milestone.StatValueStyle,
             "TabularFigures" to TabularFigures,
         )

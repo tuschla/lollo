@@ -1,18 +1,15 @@
 package app.milestone
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -23,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
@@ -81,7 +77,7 @@ private val StatusGlyphSize = 22.dp
 /**
  * The card for "this is not normal": the card surface, the tone only in the
  * ring and the mark tile. Header: the mark ([glyph], else the tone's), the
- * [overline], the SAFETY chip when [safety], [trailing] at the end; then
+ * [overline] in the tone's color, the SAFETY chip when [safety], [trailing] at the end; then
  * [content] and the [footer]. One semantics group.
  */
 @Composable
@@ -95,8 +91,6 @@ internal fun StatusCard(
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val status = LocalStatusColors.current
-    val shape = RoundedCornerShape(Space.Card.dp)
     val colors = tone.toneColors()
     val icon = glyph ?: painterResource(
         when {
@@ -115,9 +109,7 @@ internal fun StatusCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(BgElevated)
-            .border(StatusRingWidth, colors.ring, shape)
+            .card(CardStyles.outlined(colors.ring, StatusRingWidth))
             .padding(Space.Card.dp)
             .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
@@ -132,7 +124,7 @@ internal fun StatusCard(
             Box(
                 Modifier
                     .size(StatusMarkSize)
-                    .clip(ChoiceCellShape)
+                    .clip(AppShapes.Cell)
                     .background(colors.tileFill)
                     .then(if (safety) Modifier else Modifier.semantics { contentDescription = mark }),
                 contentAlignment = Alignment.Center,
@@ -140,12 +132,12 @@ internal fun StatusCard(
                 Icon(icon, contentDescription = null, tint = colors.glyph, modifier = Modifier.size(StatusGlyphSize))
             }
             Text(
-                overline.uppercase(),
+                overline,
                 color = colors.text,
-                style = Type.Overline,
+                style = Type.CaptionBold,
                 modifier = Modifier.weight(1f),
             )
-            if (safety) Chip(stringResource(Res.string.main_chip_safety), status.danger)
+            if (safety) Tag(stringResource(Res.string.main_chip_safety), TagTone.Danger)
             trailing?.let {
                 // The "?" keeps its 48dp target; its visual disc ends flush with the content edge.
                 Box(Modifier.offset(x = DisclosureEdgeInset)) { it() }
@@ -228,24 +220,5 @@ private fun FooterLayout(secondary: @Composable () -> Unit, primary: @Composable
  * the [StatusCard] above; this only points at it.
  */
 @Composable
-internal fun AdjustedChip() {
-    val desc = stringResource(Res.string.main_adjusted_chip_cd)
-    Box(
-        modifier = Modifier
-            .heightIn(min = AdjustedChipHeight)
-            .clip(ChoiceCellShape)
-            .background(LocalStatusColors.current.warn)
-            .clearAndSetSemantics { contentDescription = desc }
-            .padding(horizontal = Space.Md.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            stringResource(Res.string.main_adjusted_chip),
-            color = OnStatusFill,
-            style = Type.Chip,
-            maxLines = 1,
-        )
-    }
-}
-
-private val AdjustedChipHeight = 24.dp
+internal fun AdjustedChip() =
+    Tag(stringResource(Res.string.main_adjusted_chip), TagTone.Warn, description = stringResource(Res.string.main_adjusted_chip_cd))

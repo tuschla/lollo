@@ -47,7 +47,7 @@ import kotlin.math.min
  *
  *  - every action has a label and a role; switches, checkboxes, radios and tabs
  *    expose their checked / selected state;
- *  - titles (`Type.Title`) and section overlines (`Type.Section`) are headings;
+ *  - section, sheet and card titles (`Type.Title`) are headings;
  *  - an image node has a description; no focusable node announces the same words
  *    twice;
  *  - custom controls expose a value and the action to change it (rating scale,
@@ -266,15 +266,15 @@ class AccessibilityAuditTest : UiProbeTest() {
     }
 
     @Test
-    fun sectionOverlinesAndSheetTitles_areHeadings() {
+    fun sectionAndSheetTitles_areHeadings() {
         config = Config(1f, dark = false, rtl = false)
         launch(Start.Hybrid, config)
         goHome(str(R.string.main_dest_profile))
-        val overlines = listOf(R.string.main_overline_calculators, R.string.main_overline_units).map { str(it).uppercase(java.util.Locale.US) }
+        val sections = listOf(R.string.main_overline_calculators, R.string.main_overline_units).map { str(it) }
         val missing = ArrayList<String>()
-        for (o in overlines) {
+        for (o in sections) {
             val n = unmergedNodes().firstOrNull { texts(it).contains(o) } ?: run { missing += "$o (not on screen)"; null } ?: continue
-            if (generateSequence(n) { it.parent }.none { it.config.contains(SemanticsProperties.Heading) }) missing += "overline \"$o\""
+            if (generateSequence(n) { it.parent }.none { it.config.contains(SemanticsProperties.Heading) }) missing += "section \"$o\""
         }
         tapLabelContaining(str(R.string.main_tool_race_title))
         settle()
@@ -735,8 +735,7 @@ class AccessibilityAuditTest : UiProbeTest() {
             if (layout.layoutInput.text.text == BRAND || layout.layoutInput.style.fontFeatureSettings?.contains("tnum") == true) continue
             val style = textStyleOf(layout)
             val kind = when {
-                style.first.isSp && abs(style.first.value - 20f) < 0.1f && style.second >= FontWeight.Bold && !style.third -> "title"
-                style.first.isSp && abs(style.first.value - 13f) < 0.1f && style.second >= FontWeight.Bold && style.third -> "section overline"
+                style.first.isSp && abs(style.first.value - 20f) < 0.1f && style.second >= FontWeight.Bold -> "title"
                 else -> null
             } ?: continue
             val chain = generateSequence(n) { it.parent }.toList()
@@ -747,11 +746,10 @@ class AccessibilityAuditTest : UiProbeTest() {
         }
     }
 
-    /** fontSize, weight, letter-spaced of a laid-out text. */
-    private fun textStyleOf(layout: TextLayoutResult): Triple<TextUnit, FontWeight, Boolean> {
+    /** fontSize and weight of a laid-out text. */
+    private fun textStyleOf(layout: TextLayoutResult): Pair<TextUnit, FontWeight> {
         val s = layout.layoutInput.style
-        val spaced = s.letterSpacing.isSp && s.letterSpacing.value >= 1f
-        return Triple(s.fontSize, s.fontWeight ?: FontWeight.Normal, spaced)
+        return s.fontSize to (s.fontWeight ?: FontWeight.Normal)
     }
 
     private fun layoutOf(n: SemanticsNode): TextLayoutResult? {
