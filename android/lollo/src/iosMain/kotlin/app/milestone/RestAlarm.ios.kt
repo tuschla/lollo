@@ -17,18 +17,25 @@ import platform.UserNotifications.UNTimeIntervalNotificationTrigger
  * ([installNotificationDelegate]) does not show it then. The countdown is the
  * rest's Live Activity ([IosSurfaces.showRest]: lock screen and Dynamic Island,
  * counting down to the end; the system hides it while the app is in front). iOS
- * has no exact-alarm permission and [arm] asks for notifications: no notice shows.
+ * has no exact-alarm permission. [arm] asks for notifications; once the user has said no,
+ * the loop's notice says that no alert comes.
  */
 internal actual object RestAlarmPlatform {
+    // The notice about notifications is done with: not shown again.
+    private const val KEY_NOTIFICATIONS_NOTICE_DONE = "notifications_notice_done"
+
     actual val countdown = RestCountdown.WholeRest
 
-    actual val notifications: NotificationGrant? = null
+    actual val notifications: NotificationGrant = AlertGrant
 
     actual val exactAlarms: ExactAlarms? = null
 
     actual fun arm(ctx: PlatformContext, run: RestRun, delayMs: Long): Boolean {
         // The system prompts only while the answer is undetermined.
-        requestNotificationAuthorization()
+        requestNotificationAuthorization { granted ->
+            AlertGrant.denied = !granted
+            RestAlarm.onNotificationsAnswered(ctx)
+        }
         postDone(run.exercise, delayMs)
         return false
     }
@@ -51,6 +58,36 @@ internal actual object RestAlarmPlatform {
     actual fun showCountdown(ctx: PlatformContext, run: RestRun, next: RestNextSet?) = IosSurfaces.showRest(run, next)
 
     actual fun hideCountdown(ctx: PlatformContext) = IosSurfaces.endRest()
+
+    /** The alert authorization as last read: the system only answers later. Not denied
+     *  until it has said so, so no notice shows while its prompt is up. */
+    private object AlertGrant : NotificationGrant {
+        private class State(var denied: Boolean = false)
+
+        private val state by ProcessLocal { State() }
+
+        var denied: Boolean
+            get() = state.denied
+            set(value) {
+                state.denied = value
+            }
+
+        override fun allowed(ctx: PlatformContext): Boolean = !denied
+
+        // The system shows its prompt once.
+        override fun promptBlocked(ctx: PlatformContext): Boolean = denied
+
+        override fun refresh(ctx: PlatformContext, onRead: () -> Unit) = checkNotificationsDenied {
+            denied = it
+            onRead()
+        }
+
+        override fun noticeDone(ctx: PlatformContext): Boolean = prefs(ctx).getBoolean(KEY_NOTIFICATIONS_NOTICE_DONE, false)
+
+        override fun setNoticeDone(ctx: PlatformContext) = prefs(ctx).edit { putBoolean(KEY_NOTIFICATIONS_NOTICE_DONE, true) }
+
+        private fun prefs(ctx: PlatformContext): KeyValueStore = ctx.keyValueStore("rest_alarm")
+    }
 
     /** (Re)schedule the rest-done alert [leftMs] from now, naming [exercise] ("" none). */
     private fun postDone(exercise: String, leftMs: Long) {

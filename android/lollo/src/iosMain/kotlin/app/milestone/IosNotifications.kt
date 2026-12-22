@@ -4,7 +4,9 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNAuthorizationStatus
 import platform.UserNotifications.UNAuthorizationStatusAuthorized
+import platform.UserNotifications.UNAuthorizationStatusDenied
 import platform.UserNotifications.UNAuthorizationStatusProvisional
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationAction
@@ -64,13 +66,18 @@ internal fun requestNotificationAuthorization(onDone: (Boolean) -> Unit = {}) {
 
 /** Whether the app may alert (authorized or provisional); [onResult] runs on the
  *  main thread. */
-internal fun checkNotificationAuthorization(onResult: (Boolean) -> Unit) {
+internal fun checkNotificationAuthorization(onResult: (Boolean) -> Unit) =
+    readAuthorizationStatus { onResult(it == UNAuthorizationStatusAuthorized || it == UNAuthorizationStatusProvisional) }
+
+/** Whether the user refused notifications, not merely was never asked; [onResult] runs
+ *  on the main thread. */
+internal fun checkNotificationsDenied(onResult: (Boolean) -> Unit) = readAuthorizationStatus { onResult(it == UNAuthorizationStatusDenied) }
+
+private fun readAuthorizationStatus(onStatus: (UNAuthorizationStatus?) -> Unit) =
     notificationCenter.getNotificationSettingsWithCompletionHandler { settings ->
         val status = settings?.authorizationStatus
-        val allowed = status == UNAuthorizationStatusAuthorized || status == UNAuthorizationStatusProvisional
-        onMain { onResult(allowed) }
+        onMain { onStatus(status) }
     }
-}
 
 /**
  * The delegate: in front, the rest-done alert shows only while the set loop's

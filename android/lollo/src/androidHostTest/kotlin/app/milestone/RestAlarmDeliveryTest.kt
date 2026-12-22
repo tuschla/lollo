@@ -276,4 +276,24 @@ class RestAlarmDeliveryTest {
         RestAlarm.schedule(app, 90, "Back squat")
         assertNull(RestAlarm.notice.value)
     }
+
+    /** iOS asks for notifications as the rest starts and hears the answer later: the
+     *  notice follows the answer, and only while a rest runs. */
+    @Test
+    fun theNoticeFollowsAnAnswerThatComesDuringTheRest() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        RestAlarm.schedule(app, 90, "Back squat")
+        assertNull("nothing is known yet", RestAlarm.notice.value)
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        RestAlarm.onNotificationsAnswered(app)
+        assertEquals(RestNotice.NotificationsOff, RestAlarm.notice.value)
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        RestAlarm.onNotificationsAnswered(app)
+        assertNull("allowed after all", RestAlarm.notice.value)
+
+        RestAlarm.cancel(app)
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        RestAlarm.onNotificationsAnswered(app)
+        assertNull("no rest, nothing to miss", RestAlarm.notice.value)
+    }
 }

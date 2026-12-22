@@ -48,7 +48,7 @@ internal actual object RestAlarmPlatform {
 
     actual val countdown = RestCountdown.OffLoop
 
-    actual val notifications: NotificationGrant? = PostGrant
+    actual val notifications: NotificationGrant = PostGrant
 
     actual val exactAlarms: ExactAlarms? = ExactAlarmGrant
 
