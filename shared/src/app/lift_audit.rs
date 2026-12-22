@@ -6,9 +6,7 @@ use crate::app::format::{fmt_weight_num, round_tenths, weight_num, weight_suffix
 use crate::app::guidance::push_guidance;
 use crate::app::model::{LoggedSet, Model};
 use crate::app::view_ctx::ViewCtx;
-use crate::app::view_types::{
-    BestKind, E1rmRangeView, EvidenceTagView, GuidanceView, LiftResultView,
-};
+use crate::app::view_types::{E1rmRangeView, EvidenceTagView, GuidanceView, LiftResultView};
 use crate::day::{DAY_SEC, UpToToday};
 use crate::memo::{MemoId, memoized};
 use crate::profile::Profile;
@@ -318,7 +316,6 @@ fn lift_views_uncached(
                 .or_insert_with(|| crate::exercise::is_isolation_lift(&s.exercise));
             let mut view = to_lift_view(s, isolation, weight_lb);
             if let Some(best) = bests.get(i) {
-                view.e1rm_pr = best.kind == BestKind::EstimatedMax;
                 view.best = Some(best_view(s, best, weight_lb));
             }
             view
@@ -421,7 +418,6 @@ pub(super) fn to_lift_view(s: &LoggedSet, isolation: bool, weight_lb: bool) -> L
         entry_id: s.entry_id,
         hold_sec: s.hold_sec,
         // Set by `lift_views`, which sees the exercise's prior history.
-        e1rm_pr: false,
         best: None,
         tonnage_kg: if hold {
             0.0

@@ -3080,8 +3080,6 @@ data class LiftResultView(
      * shell renders/exports a hold row instead of reps×load.
      */
     val hold_sec: Int? = null,
-    /** `true` when `best` is an estimated max. */
-    val e1rm_pr: Boolean = false,
     /**
      * The new best this set was when it was logged: it beat every earlier set
      * of the exercise. `None` for every other set, for sets logged on a day
@@ -4261,23 +4259,15 @@ data class PrescriptionView(
     val reps_low: Int = 0,
     val reps_high: Int = 0,
     /**
-     * Working load in kg when anchored to a logged e1RM; `None` → the
-     * `intensity_label` carries the RIR/RPE/pace target instead (no invented
-     * load, HARD RULE 1).
+     * Working load in kg when anchored to a logged e1RM; `None` for an item
+     * with an effort or pace target instead (no invented load, HARD RULE 1).
      */
     val load_kg: Double? = null,
-    /** Intensity target, e.g. `"85% e1RM"` | `"RIR 3"` | `"90% HRmax"`. */
-    val intensity_label: String = "",
     /** Rest between sets, seconds (0 for runs). */
     val rest_sec: Int = 0,
     /**
-     * For an interval/repetition run, the per-rep volume label, e.g. `"4 min"`
-     * or `"800 m"`. Empty for a continuous run or a lift.
-     */
-    val rep_volume: String = "",
-    /**
      * True for a timed-hold calisthenics prescription (lever/plank/dead-hang):
-     * `rep_volume` carries "20–45 s hold" and `reps_low/high` stay 0.
+     * `hold_low_sec`/`hold_high_sec` carry the band and `reps_low/high` stay 0.
      */
     val timed_hold: Boolean = false,
     /**
@@ -4440,12 +4430,6 @@ data class PrescriptionView(
      * left"`): the `summary` after the name. Empty when `face_name` is.
      */
     val face_detail: String = "",
-    /**
-     * `face_detail` without its reps-left wording ("~2 reps left", "1–2 reps
-     * left", "to your last good rep", "pick a weight for ~3 reps left"), for
-     * a face whose newcomer guide states the effort itself.
-     */
-    val face_detail_without_effort: String = "",
     /**
      * A compact row's one line: the first ` · ` clause of `face_detail`, else
      * of `summary` (`"5×3 @ 85 kg"`, a run's `"8 km"`). On the wire a figure

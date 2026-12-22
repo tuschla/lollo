@@ -55,7 +55,7 @@ class SetLoggingLogicTest : PlatformTest() {
     @Test
     fun aFreeSetNeverMatchesTheDaysRunItem() {
         // A run item has no exercise name; a blank editor must not adopt it.
-        val run = PrescriptionView(exercise = "", intensity_label = "5:36–6:06 /km (easy)", run_target = RunTargetView())
+        val run = PrescriptionView(exercise = "", run_target = RunTargetView())
         val squat = PrescriptionView(exercise = "Back Squat")
         assertNull(planItemFor(listOf(run, squat), ""))
         assertNull(planItemFor(listOf(run, squat), "   "))

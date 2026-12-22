@@ -21,7 +21,6 @@
       "observed_at": 1726509600,
       "entry_id": 1,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -38,7 +37,6 @@
       "observed_at": 1726509600,
       "entry_id": 2,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -55,7 +53,6 @@
       "observed_at": 1726509600,
       "entry_id": 3,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -72,7 +69,6 @@
       "observed_at": 1726509600,
       "entry_id": 4,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -89,7 +85,6 @@
       "observed_at": 1726509600,
       "entry_id": 5,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -106,7 +101,6 @@
       "observed_at": 1726509600,
       "entry_id": 6,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -123,7 +117,6 @@
       "observed_at": 1726682400,
       "entry_id": 7,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -140,7 +133,6 @@
       "observed_at": 1726682400,
       "entry_id": 8,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -157,7 +149,6 @@
       "observed_at": 1726682400,
       "entry_id": 9,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -174,7 +165,6 @@
       "observed_at": 1726855200,
       "entry_id": 10,
       "hold_sec": null,
-      "e1rm_pr": false,
       "best": {
         "kind": "reps",
         "entry_id": 10,
@@ -210,7 +200,6 @@
       "observed_at": 1726855200,
       "entry_id": 11,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -227,7 +216,6 @@
       "observed_at": 1726855200,
       "entry_id": 12,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -244,7 +232,6 @@
       "observed_at": 1727114400,
       "entry_id": 13,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -261,7 +248,6 @@
       "observed_at": 1727114400,
       "entry_id": 14,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -278,7 +264,6 @@
       "observed_at": 1727114400,
       "entry_id": 15,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -295,7 +280,6 @@
       "observed_at": 1727114400,
       "entry_id": 16,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -312,7 +296,6 @@
       "observed_at": 1727114400,
       "entry_id": 17,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -329,7 +312,6 @@
       "observed_at": 1727114400,
       "entry_id": 18,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -346,7 +328,6 @@
       "observed_at": 1727287200,
       "entry_id": 19,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -363,7 +344,6 @@
       "observed_at": 1727287200,
       "entry_id": 20,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -380,7 +360,6 @@
       "observed_at": 1727287200,
       "entry_id": 21,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -397,7 +376,6 @@
       "observed_at": 1727460000,
       "entry_id": 22,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -414,7 +392,6 @@
       "observed_at": 1727460000,
       "entry_id": 23,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -431,7 +408,6 @@
       "observed_at": 1727460000,
       "entry_id": 24,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -448,7 +424,6 @@
       "observed_at": 1727719200,
       "entry_id": 25,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -465,7 +440,6 @@
       "observed_at": 1727719200,
       "entry_id": 26,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -482,7 +456,6 @@
       "observed_at": 1727719200,
       "entry_id": 27,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -499,7 +472,6 @@
       "observed_at": 1727719200,
       "entry_id": 28,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -516,7 +488,6 @@
       "observed_at": 1727719200,
       "entry_id": 29,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -533,7 +504,6 @@
       "observed_at": 1727719200,
       "entry_id": 30,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -550,7 +520,6 @@
       "observed_at": 1727892000,
       "entry_id": 31,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -567,7 +536,6 @@
       "observed_at": 1727892000,
       "entry_id": 32,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -584,7 +552,6 @@
       "observed_at": 1727892000,
       "entry_id": 33,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -601,7 +568,6 @@
       "observed_at": 1728064800,
       "entry_id": 34,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -618,7 +584,6 @@
       "observed_at": 1728064800,
       "entry_id": 35,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -635,7 +600,6 @@
       "observed_at": 1728064800,
       "entry_id": 36,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     },
     {
@@ -652,7 +616,6 @@
       "observed_at": 1728176400,
       "entry_id": 37,
       "hold_sec": 30,
-      "e1rm_pr": false,
       "tonnage_kg": 0.0
     }
   ],
@@ -1844,9 +1807,7 @@
         "reps_low": 5,
         "reps_high": 8,
         "load_kg": null,
-        "intensity_label": "RIR 1–2",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 8.0,
         "last_set": null,
@@ -1906,7 +1867,6 @@
         "run_structure": null,
         "face_name": "Pseudo-planche push-up",
         "face_detail": "5×5–8 · 1–2 reps left",
-        "face_detail_without_effort": "5×5–8",
         "face_lead": "5×5–8",
         "run_head": "",
         "run_head_km": null
@@ -1919,9 +1879,7 @@
         "reps_low": 8,
         "reps_high": 12,
         "load_kg": null,
-        "intensity_label": "RIR 0–1",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 9.0,
         "last_set": null,
@@ -1978,7 +1936,6 @@
         "run_structure": null,
         "face_name": "Bench dip",
         "face_detail": "5×8–12 · 0–1 reps left",
-        "face_detail_without_effort": "5×8–12",
         "face_lead": "5×8–12",
         "run_head": "",
         "run_head_km": null
@@ -1991,9 +1948,7 @@
         "reps_low": 5,
         "reps_high": 8,
         "load_kg": null,
-        "intensity_label": "RIR 1–2",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 8.0,
         "last_set": null,
@@ -2055,7 +2010,6 @@
         "run_structure": null,
         "face_name": "Full pull-up",
         "face_detail": "5×5–8 · 1–2 reps left",
-        "face_detail_without_effort": "5×5–8",
         "face_lead": "5×5–8",
         "run_head": "",
         "run_head_km": null
@@ -2068,9 +2022,7 @@
         "reps_low": 8,
         "reps_high": 12,
         "load_kg": null,
-        "intensity_label": "RIR 0–1",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 9.0,
         "last_set": null,
@@ -2127,7 +2079,6 @@
         "run_structure": null,
         "face_name": "High-incline row",
         "face_detail": "5×8–12 · 0–1 reps left",
-        "face_detail_without_effort": "5×8–12",
         "face_lead": "5×8–12",
         "run_head": "",
         "run_head_km": null
@@ -2140,9 +2091,7 @@
         "reps_low": 8,
         "reps_high": 12,
         "load_kg": null,
-        "intensity_label": "RIR 0–1",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 9.0,
         "last_set": null,
@@ -2199,7 +2148,6 @@
         "run_structure": null,
         "face_name": "Assisted squat",
         "face_detail": "5×8–12 · 0–1 reps left",
-        "face_detail_without_effort": "5×8–12",
         "face_lead": "5×8–12",
         "run_head": "",
         "run_head_km": null
@@ -2212,9 +2160,7 @@
         "reps_low": 10,
         "reps_high": 15,
         "load_kg": null,
-        "intensity_label": "RIR 0–1",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 9.0,
         "last_set": null,
@@ -2271,7 +2217,6 @@
         "run_structure": null,
         "face_name": "Glute bridge",
         "face_detail": "5×10–15 · 0–1 reps left",
-        "face_detail_without_effort": "5×10–15",
         "face_lead": "5×10–15",
         "run_head": "",
         "run_head_km": null
@@ -2284,9 +2229,7 @@
         "reps_low": 0,
         "reps_high": 0,
         "load_kg": null,
-        "intensity_label": "hold until you almost can't",
         "rest_sec": 180,
-        "rep_volume": "20–45 s hold",
         "timed_hold": true,
         "target_rpe": null,
         "last_set": null,
@@ -2339,7 +2282,6 @@
         "run_structure": null,
         "face_name": "Front plank",
         "face_detail": "5×20–45 s hold",
-        "face_detail_without_effort": "5×20–45 s hold",
         "face_lead": "5×20–45 s hold",
         "run_head": "",
         "run_head_km": null
@@ -2367,9 +2309,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -2429,7 +2369,6 @@
           "run_structure": null,
           "face_name": "Pseudo-planche push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -2442,9 +2381,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -2501,7 +2438,6 @@
           "run_structure": null,
           "face_name": "Bench dip",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -2514,9 +2450,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -2578,7 +2512,6 @@
           "run_structure": null,
           "face_name": "Full pull-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -2591,9 +2524,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -2650,7 +2581,6 @@
           "run_structure": null,
           "face_name": "High-incline row",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -2663,9 +2593,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -2722,7 +2650,6 @@
           "run_structure": null,
           "face_name": "Assisted squat",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -2735,9 +2662,7 @@
           "reps_low": 10,
           "reps_high": 15,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -2794,7 +2719,6 @@
           "run_structure": null,
           "face_name": "Glute bridge",
           "face_detail": "5×10–15 · 0–1 reps left",
-          "face_detail_without_effort": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -2807,9 +2731,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "hold until you almost can't",
           "rest_sec": 180,
-          "rep_volume": "20–45 s hold",
           "timed_hold": true,
           "target_rpe": null,
           "last_set": null,
@@ -2862,7 +2784,6 @@
           "run_structure": null,
           "face_name": "Front plank",
           "face_detail": "5×20–45 s hold",
-          "face_detail_without_effort": "5×20–45 s hold",
           "face_lead": "5×20–45 s hold",
           "run_head": "",
           "run_head_km": null
@@ -2902,9 +2823,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -2964,7 +2883,6 @@
           "run_structure": null,
           "face_name": "Pseudo-planche push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -2977,9 +2895,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -3034,7 +2950,6 @@
           "run_structure": null,
           "face_name": "Pike push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -3047,9 +2962,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -3111,7 +3024,6 @@
           "run_structure": null,
           "face_name": "Full pull-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -3124,9 +3036,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -3183,7 +3093,6 @@
           "run_structure": null,
           "face_name": "High-incline row",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -3196,9 +3105,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -3255,7 +3162,6 @@
           "run_structure": null,
           "face_name": "Assisted squat",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -3268,9 +3174,7 @@
           "reps_low": 10,
           "reps_high": 15,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -3327,7 +3231,6 @@
           "run_structure": null,
           "face_name": "Glute bridge",
           "face_detail": "5×10–15 · 0–1 reps left",
-          "face_detail_without_effort": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -3367,9 +3270,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -3429,7 +3330,6 @@
           "run_structure": null,
           "face_name": "Pseudo-planche push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -3442,9 +3342,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -3501,7 +3399,6 @@
           "run_structure": null,
           "face_name": "Bench dip",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -3514,9 +3411,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -3578,7 +3473,6 @@
           "run_structure": null,
           "face_name": "Full pull-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -3591,9 +3485,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -3650,7 +3542,6 @@
           "run_structure": null,
           "face_name": "High-incline row",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -3663,9 +3554,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -3722,7 +3611,6 @@
           "run_structure": null,
           "face_name": "Assisted squat",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -3735,9 +3623,7 @@
           "reps_low": 10,
           "reps_high": 15,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -3794,7 +3680,6 @@
           "run_structure": null,
           "face_name": "Glute bridge",
           "face_detail": "5×10–15 · 0–1 reps left",
-          "face_detail_without_effort": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -3807,9 +3692,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "hold until you almost can't",
           "rest_sec": 180,
-          "rep_volume": "20–45 s hold",
           "timed_hold": true,
           "target_rpe": null,
           "last_set": null,
@@ -3862,7 +3745,6 @@
           "run_structure": null,
           "face_name": "Front plank",
           "face_detail": "5×20–45 s hold",
-          "face_detail_without_effort": "5×20–45 s hold",
           "face_lead": "5×20–45 s hold",
           "run_head": "",
           "run_head_km": null
@@ -3919,9 +3801,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -3981,7 +3861,6 @@
           "run_structure": null,
           "face_name": "Pseudo-planche push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -3994,9 +3873,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -4053,7 +3930,6 @@
           "run_structure": null,
           "face_name": "Bench dip",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -4066,9 +3942,7 @@
           "reps_low": 3,
           "reps_high": 5,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -4128,7 +4002,6 @@
           "run_structure": null,
           "face_name": "Negative pull-up",
           "face_detail": "5×3–5 · 1–2 reps left",
-          "face_detail_without_effort": "5×3–5",
           "face_lead": "5×3–5",
           "run_head": "",
           "run_head_km": null
@@ -4141,9 +4014,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -4200,7 +4071,6 @@
           "run_structure": null,
           "face_name": "High-incline row",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -4213,9 +4083,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -4272,7 +4140,6 @@
           "run_structure": null,
           "face_name": "Assisted squat",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -4285,9 +4152,7 @@
           "reps_low": 10,
           "reps_high": 15,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -4344,7 +4209,6 @@
           "run_structure": null,
           "face_name": "Glute bridge",
           "face_detail": "5×10–15 · 0–1 reps left",
-          "face_detail_without_effort": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -4357,9 +4221,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "hold until you almost can't",
           "rest_sec": 180,
-          "rep_volume": "20–45 s hold",
           "timed_hold": true,
           "target_rpe": null,
           "last_set": null,
@@ -4412,7 +4274,6 @@
           "run_structure": null,
           "face_name": "Front plank",
           "face_detail": "5×20–45 s hold",
-          "face_detail_without_effort": "5×20–45 s hold",
           "face_lead": "5×20–45 s hold",
           "run_head": "",
           "run_head_km": null
@@ -4452,9 +4313,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -4514,7 +4373,6 @@
           "run_structure": null,
           "face_name": "Pseudo-planche push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -4527,9 +4385,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -4584,7 +4440,6 @@
           "run_structure": null,
           "face_name": "Pike push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -4597,9 +4452,7 @@
           "reps_low": 3,
           "reps_high": 5,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -4659,7 +4512,6 @@
           "run_structure": null,
           "face_name": "Negative pull-up",
           "face_detail": "5×3–5 · 1–2 reps left",
-          "face_detail_without_effort": "5×3–5",
           "face_lead": "5×3–5",
           "run_head": "",
           "run_head_km": null
@@ -4672,9 +4524,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -4731,7 +4581,6 @@
           "run_structure": null,
           "face_name": "High-incline row",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -4744,9 +4593,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -4803,7 +4650,6 @@
           "run_structure": null,
           "face_name": "Assisted squat",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -4816,9 +4662,7 @@
           "reps_low": 10,
           "reps_high": 15,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -4875,7 +4719,6 @@
           "run_structure": null,
           "face_name": "Glute bridge",
           "face_detail": "5×10–15 · 0–1 reps left",
-          "face_detail_without_effort": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -4915,9 +4758,7 @@
           "reps_low": 5,
           "reps_high": 8,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -4977,7 +4818,6 @@
           "run_structure": null,
           "face_name": "Pseudo-planche push-up",
           "face_detail": "5×5–8 · 1–2 reps left",
-          "face_detail_without_effort": "5×5–8",
           "face_lead": "5×5–8",
           "run_head": "",
           "run_head_km": null
@@ -4990,9 +4830,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -5049,7 +4887,6 @@
           "run_structure": null,
           "face_name": "Bench dip",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -5062,9 +4899,7 @@
           "reps_low": 3,
           "reps_high": 5,
           "load_kg": null,
-          "intensity_label": "RIR 1–2",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": null,
@@ -5124,7 +4959,6 @@
           "run_structure": null,
           "face_name": "Negative pull-up",
           "face_detail": "5×3–5 · 1–2 reps left",
-          "face_detail_without_effort": "5×3–5",
           "face_lead": "5×3–5",
           "run_head": "",
           "run_head_km": null
@@ -5137,9 +4971,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -5196,7 +5028,6 @@
           "run_structure": null,
           "face_name": "High-incline row",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -5209,9 +5040,7 @@
           "reps_low": 8,
           "reps_high": 12,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -5268,7 +5097,6 @@
           "run_structure": null,
           "face_name": "Assisted squat",
           "face_detail": "5×8–12 · 0–1 reps left",
-          "face_detail_without_effort": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -5281,9 +5109,7 @@
           "reps_low": 10,
           "reps_high": 15,
           "load_kg": null,
-          "intensity_label": "RIR 0–1",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 9.0,
           "last_set": null,
@@ -5340,7 +5166,6 @@
           "run_structure": null,
           "face_name": "Glute bridge",
           "face_detail": "5×10–15 · 0–1 reps left",
-          "face_detail_without_effort": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -5353,9 +5178,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "hold until you almost can't",
           "rest_sec": 180,
-          "rep_volume": "20–45 s hold",
           "timed_hold": true,
           "target_rpe": null,
           "last_set": null,
@@ -5408,7 +5231,6 @@
           "run_structure": null,
           "face_name": "Front plank",
           "face_detail": "5×20–45 s hold",
-          "face_detail_without_effort": "5×20–45 s hold",
           "face_lead": "5×20–45 s hold",
           "run_head": "",
           "run_head_km": null

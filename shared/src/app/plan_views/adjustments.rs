@@ -13,8 +13,8 @@ use crate::app::plan_views::adjust_fold::{
 };
 use crate::app::plan_views::completion::refresh_item_statuses;
 use crate::app::plan_views::item_render::{
-    FaceClause, cap_run_item_easy, clear_run_reps, refresh_lift_summary, repoint_evidence,
-    resync_intensity, set_easy_run_face, set_named_summary, set_run_summary,
+    cap_run_item_easy, clear_run_reps, refresh_lift_summary, repoint_evidence, resync_intensity,
+    set_easy_run_face, set_named_summary, set_run_summary,
 };
 use crate::app::plan_views::plan_item::{PlanItem, PlanRow, RunAmount};
 use crate::app::readiness::readiness_picture;
@@ -806,7 +806,7 @@ fn stop_item_for_pain(it: &mut PlanItem, location: &str, r: &AdjustmentCall) {
         let line = format!("Run: skip ({location} pain)");
         set_run_summary(it, None, None, &line, &line);
     } else {
-        let lead = FaceClause::plain(format!("skip ({location} pain)"));
+        let lead = format!("skip ({location} pain)");
         set_named_summary(it, &[lead], &[]);
     }
     clear_run_reps(it);

@@ -156,7 +156,6 @@
       "observed_at": 1725904800,
       "entry_id": 1,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 550.0
     },
     {
@@ -182,7 +181,6 @@
       "observed_at": 1725904800,
       "entry_id": 2,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 550.0
     },
     {
@@ -208,7 +206,6 @@
       "observed_at": 1725904800,
       "entry_id": 3,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 550.0
     },
     {
@@ -234,7 +231,6 @@
       "observed_at": 1726077600,
       "entry_id": 4,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 400.0
     },
     {
@@ -260,7 +256,6 @@
       "observed_at": 1726077600,
       "entry_id": 5,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 400.0
     },
     {
@@ -286,7 +281,6 @@
       "observed_at": 1726077600,
       "entry_id": 6,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 400.0
     },
     {
@@ -312,7 +306,6 @@
       "observed_at": 1726077600,
       "entry_id": 10,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -338,7 +331,6 @@
       "observed_at": 1726077600,
       "entry_id": 11,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -364,7 +356,6 @@
       "observed_at": 1726077600,
       "entry_id": 12,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -390,7 +381,6 @@
       "observed_at": 1726250400,
       "entry_id": 7,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 420.0
     },
     {
@@ -416,7 +406,6 @@
       "observed_at": 1726250400,
       "entry_id": 8,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 420.0
     },
     {
@@ -442,7 +431,6 @@
       "observed_at": 1726250400,
       "entry_id": 9,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 420.0
     },
     {
@@ -468,7 +456,6 @@
       "observed_at": 1726509600,
       "entry_id": 16,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 16,
@@ -513,7 +500,6 @@
       "observed_at": 1726509600,
       "entry_id": 17,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 562.5
     },
     {
@@ -539,7 +525,6 @@
       "observed_at": 1726509600,
       "entry_id": 18,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 562.5
     },
     {
@@ -565,7 +550,6 @@
       "observed_at": 1726682400,
       "entry_id": 19,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 19,
@@ -610,7 +594,6 @@
       "observed_at": 1726682400,
       "entry_id": 20,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 412.5
     },
     {
@@ -636,7 +619,6 @@
       "observed_at": 1726682400,
       "entry_id": 21,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 412.5
     },
     {
@@ -662,7 +644,6 @@
       "observed_at": 1726682400,
       "entry_id": 25,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -688,7 +669,6 @@
       "observed_at": 1726682400,
       "entry_id": 26,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -714,7 +694,6 @@
       "observed_at": 1726682400,
       "entry_id": 27,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -740,7 +719,6 @@
       "observed_at": 1726855200,
       "entry_id": 22,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 22,
@@ -785,7 +763,6 @@
       "observed_at": 1726855200,
       "entry_id": 23,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 427.5
     },
     {
@@ -811,7 +788,6 @@
       "observed_at": 1726855200,
       "entry_id": 24,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 427.5
     },
     {
@@ -837,7 +813,6 @@
       "observed_at": 1727114400,
       "entry_id": 31,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 31,
@@ -882,7 +857,6 @@
       "observed_at": 1727114400,
       "entry_id": 32,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 575.0
     },
     {
@@ -908,7 +882,6 @@
       "observed_at": 1727114400,
       "entry_id": 33,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 575.0
     },
     {
@@ -934,7 +907,6 @@
       "observed_at": 1727287200,
       "entry_id": 34,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 34,
@@ -979,7 +951,6 @@
       "observed_at": 1727287200,
       "entry_id": 35,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 425.0
     },
     {
@@ -1005,7 +976,6 @@
       "observed_at": 1727287200,
       "entry_id": 36,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 425.0
     },
     {
@@ -1031,7 +1001,6 @@
       "observed_at": 1727287200,
       "entry_id": 40,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -1057,7 +1026,6 @@
       "observed_at": 1727287200,
       "entry_id": 41,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -1083,7 +1051,6 @@
       "observed_at": 1727287200,
       "entry_id": 42,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -1109,7 +1076,6 @@
       "observed_at": 1727460000,
       "entry_id": 37,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 37,
@@ -1154,7 +1120,6 @@
       "observed_at": 1727460000,
       "entry_id": 38,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 435.0
     },
     {
@@ -1180,7 +1145,6 @@
       "observed_at": 1727460000,
       "entry_id": 39,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 435.0
     },
     {
@@ -1206,7 +1170,6 @@
       "observed_at": 1727719200,
       "entry_id": 46,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 46,
@@ -1251,7 +1214,6 @@
       "observed_at": 1727719200,
       "entry_id": 47,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 587.5
     },
     {
@@ -1277,7 +1239,6 @@
       "observed_at": 1727719200,
       "entry_id": 48,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 587.5
     },
     {
@@ -1303,7 +1264,6 @@
       "observed_at": 1727892000,
       "entry_id": 49,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 49,
@@ -1348,7 +1308,6 @@
       "observed_at": 1727892000,
       "entry_id": 50,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 437.5
     },
     {
@@ -1374,7 +1333,6 @@
       "observed_at": 1727892000,
       "entry_id": 51,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 437.5
     },
     {
@@ -1400,7 +1358,6 @@
       "observed_at": 1727892000,
       "entry_id": 55,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -1426,7 +1383,6 @@
       "observed_at": 1727892000,
       "entry_id": 56,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -1452,7 +1408,6 @@
       "observed_at": 1727892000,
       "entry_id": 57,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 300.0
     },
     {
@@ -1478,7 +1433,6 @@
       "observed_at": 1728064800,
       "entry_id": 52,
       "hold_sec": null,
-      "e1rm_pr": true,
       "best": {
         "kind": "estimated_max",
         "entry_id": 52,
@@ -1523,7 +1477,6 @@
       "observed_at": 1728064800,
       "entry_id": 53,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 442.5
     },
     {
@@ -1549,7 +1502,6 @@
       "observed_at": 1728064800,
       "entry_id": 54,
       "hold_sec": null,
-      "e1rm_pr": false,
       "tonnage_kg": 442.5
     }
   ],
@@ -4466,9 +4418,7 @@
         "reps_low": 3,
         "reps_high": 3,
         "load_kg": 110.0,
-        "intensity_label": "77% e1RM (reduced from 85%)",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 7.0,
         "last_set": {
@@ -4525,7 +4475,6 @@
         "run_structure": null,
         "face_name": "Back Squat",
         "face_detail": "1×3 @ 110 kg · ~3 reps left",
-        "face_detail_without_effort": "1×3 @ 110 kg",
         "face_lead": "1×3 @ 110 kg",
         "run_head": "",
         "run_head_km": null
@@ -4538,9 +4487,7 @@
         "reps_low": 3,
         "reps_high": 3,
         "load_kg": 130.0,
-        "intensity_label": "77% e1RM (reduced from 85%)",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 6.0,
         "last_set": {
@@ -4597,7 +4544,6 @@
         "run_structure": null,
         "face_name": "Deadlift",
         "face_detail": "1×3 @ 130 kg · ~4 reps left",
-        "face_detail_without_effort": "1×3 @ 130 kg",
         "face_lead": "1×3 @ 130 kg",
         "run_head": "",
         "run_head_km": null
@@ -4610,9 +4556,7 @@
         "reps_low": 3,
         "reps_high": 3,
         "load_kg": 80.0,
-        "intensity_label": "77% e1RM (reduced from 85%)",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 6.0,
         "last_set": {
@@ -4668,7 +4612,6 @@
         "run_structure": null,
         "face_name": "Bench Press",
         "face_detail": "1×3 @ 80 kg · ~4 reps left",
-        "face_detail_without_effort": "1×3 @ 80 kg",
         "face_lead": "1×3 @ 80 kg",
         "run_head": "",
         "run_head_km": null
@@ -4681,9 +4624,7 @@
         "reps_low": 5,
         "reps_high": 5,
         "load_kg": null,
-        "intensity_label": "RIR 4",
         "rest_sec": 180,
-        "rep_volume": "",
         "timed_hold": false,
         "target_rpe": 6.0,
         "last_set": null,
@@ -4722,7 +4663,6 @@
         "run_structure": null,
         "face_name": "Cable row",
         "face_detail": "1×5 · ~4 reps left",
-        "face_detail_without_effort": "1×5",
         "face_lead": "1×5",
         "run_head": "",
         "run_head_km": null
@@ -4770,9 +4710,7 @@
           "reps_low": 3,
           "reps_high": 3,
           "load_kg": 110.0,
-          "intensity_label": "77% e1RM (reduced from 85%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -4829,7 +4767,6 @@
           "run_structure": null,
           "face_name": "Back Squat",
           "face_detail": "1×3 @ 110 kg · ~3 reps left",
-          "face_detail_without_effort": "1×3 @ 110 kg",
           "face_lead": "1×3 @ 110 kg",
           "run_head": "",
           "run_head_km": null
@@ -4842,9 +4779,7 @@
           "reps_low": 3,
           "reps_high": 3,
           "load_kg": 130.0,
-          "intensity_label": "77% e1RM (reduced from 85%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 6.0,
           "last_set": {
@@ -4901,7 +4836,6 @@
           "run_structure": null,
           "face_name": "Deadlift",
           "face_detail": "1×3 @ 130 kg · ~4 reps left",
-          "face_detail_without_effort": "1×3 @ 130 kg",
           "face_lead": "1×3 @ 130 kg",
           "run_head": "",
           "run_head_km": null
@@ -4914,9 +4848,7 @@
           "reps_low": 3,
           "reps_high": 3,
           "load_kg": 80.0,
-          "intensity_label": "77% e1RM (reduced from 85%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 6.0,
           "last_set": {
@@ -4972,7 +4904,6 @@
           "run_structure": null,
           "face_name": "Bench Press",
           "face_detail": "1×3 @ 80 kg · ~4 reps left",
-          "face_detail_without_effort": "1×3 @ 80 kg",
           "face_lead": "1×3 @ 80 kg",
           "run_head": "",
           "run_head_km": null
@@ -4985,9 +4916,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": null,
-          "intensity_label": "RIR 4",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 6.0,
           "last_set": null,
@@ -5026,7 +4955,6 @@
           "run_structure": null,
           "face_name": "Cable row",
           "face_detail": "1×5 · ~4 reps left",
-          "face_detail_without_effort": "1×5",
           "face_lead": "1×5",
           "run_head": "",
           "run_head_km": null
@@ -5080,9 +5008,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "65–79% HRmax (120–146 bpm) · effort 3–4 of 10, easy enough to talk in full sentences",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -5146,7 +5072,6 @@
           },
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "9.5 km",
           "run_head": "9.5 km",
           "run_head_km": 9.5
@@ -5176,9 +5101,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": 115.0,
-          "intensity_label": "80% e1RM",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -5234,7 +5157,6 @@
           "run_structure": null,
           "face_name": "Back Squat",
           "face_detail": "2×5 @ 115 kg · ~3 reps left",
-          "face_detail_without_effort": "2×5 @ 115 kg",
           "face_lead": "2×5 @ 115 kg",
           "run_head": "",
           "run_head_km": null
@@ -5247,9 +5169,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": 137.5,
-          "intensity_label": "80% e1RM",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -5306,7 +5226,6 @@
           "run_structure": null,
           "face_name": "Deadlift",
           "face_detail": "2×5 @ 137.5 kg · ~3 reps left",
-          "face_detail_without_effort": "2×5 @ 137.5 kg",
           "face_lead": "2×5 @ 137.5 kg",
           "run_head": "",
           "run_head_km": null
@@ -5319,9 +5238,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": 85.0,
-          "intensity_label": "80% e1RM",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -5376,7 +5293,6 @@
           "run_structure": null,
           "face_name": "Bench Press",
           "face_detail": "2×5 @ 85 kg · ~3 reps left",
-          "face_detail_without_effort": "2×5 @ 85 kg",
           "face_lead": "2×5 @ 85 kg",
           "run_head": "",
           "run_head_km": null
@@ -5389,9 +5305,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": null,
-          "intensity_label": "RIR 3",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": null,
@@ -5430,7 +5344,6 @@
           "run_structure": null,
           "face_name": "Cable row",
           "face_detail": "2×5 · ~3 reps left",
-          "face_detail_without_effort": "2×5",
           "face_lead": "2×5",
           "run_head": "",
           "run_head_km": null
@@ -5464,9 +5377,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "65–79% HRmax (120–146 bpm) · effort 3–4 of 10, easy enough to talk in full sentences",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -5530,7 +5441,6 @@
           },
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "9.5 km",
           "run_head": "9.5 km",
           "run_head_km": 9.5
@@ -5567,9 +5477,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "88–92% HRmax (162–169 bpm) · effort 6–7 of 10",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -5634,7 +5542,6 @@
           },
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "4.4 km",
           "run_head": "4.4 km",
           "run_head_km": 4.4
@@ -5682,9 +5589,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "65–80% HRmax (120–147 bpm) · effort 3–5 of 10, easy enough to talk in full sentences",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -5736,7 +5641,6 @@
           "run_structure": null,
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "17 km",
           "run_head": "17 km",
           "run_head_km": 17.0
@@ -5766,9 +5670,7 @@
           "reps_low": 3,
           "reps_high": 3,
           "load_kg": 110.0,
-          "intensity_label": "77% e1RM (reduced from 85%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -5823,7 +5725,6 @@
           "run_structure": null,
           "face_name": "Back Squat",
           "face_detail": "1×3 @ 110 kg · ~3 reps left",
-          "face_detail_without_effort": "1×3 @ 110 kg",
           "face_lead": "1×3 @ 110 kg",
           "run_head": "",
           "run_head_km": null
@@ -5836,9 +5737,7 @@
           "reps_low": 3,
           "reps_high": 3,
           "load_kg": 130.0,
-          "intensity_label": "77% e1RM (reduced from 85%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -5893,7 +5792,6 @@
           "run_structure": null,
           "face_name": "Deadlift",
           "face_detail": "1×3 @ 130 kg · ~3 reps left",
-          "face_detail_without_effort": "1×3 @ 130 kg",
           "face_lead": "1×3 @ 130 kg",
           "run_head": "",
           "run_head_km": null
@@ -5906,9 +5804,7 @@
           "reps_low": 3,
           "reps_high": 3,
           "load_kg": 82.5,
-          "intensity_label": "77% e1RM (reduced from 85%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 8.0,
           "last_set": {
@@ -5963,7 +5859,6 @@
           "run_structure": null,
           "face_name": "Bench Press",
           "face_detail": "2×3 @ 82.5 kg · ~2 reps left",
-          "face_detail_without_effort": "2×3 @ 82.5 kg",
           "face_lead": "2×3 @ 82.5 kg",
           "run_head": "",
           "run_head_km": null
@@ -5976,9 +5871,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": null,
-          "intensity_label": "RIR 3",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": null,
@@ -6017,7 +5910,6 @@
           "run_structure": null,
           "face_name": "Cable row",
           "face_detail": "2×5 · ~3 reps left",
-          "face_detail_without_effort": "2×5",
           "face_lead": "2×5",
           "run_head": "",
           "run_head_km": null
@@ -6051,9 +5943,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "65–79% HRmax (120–146 bpm) · effort 3–4 of 10, easy enough to talk in full sentences",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -6117,7 +6007,6 @@
           },
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "7.5 km",
           "run_head": "7.5 km",
           "run_head_km": 7.5
@@ -6147,9 +6036,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": 95.0,
-          "intensity_label": "66% e1RM (reduced from 80%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -6204,7 +6091,6 @@
           "run_structure": null,
           "face_name": "Back Squat",
           "face_detail": "2×5 @ 95 kg · ~3 reps left",
-          "face_detail_without_effort": "2×5 @ 95 kg",
           "face_lead": "2×5 @ 95 kg",
           "run_head": "",
           "run_head_km": null
@@ -6217,9 +6103,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": 122.5,
-          "intensity_label": "72% e1RM (reduced from 80%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -6275,7 +6159,6 @@
           "run_structure": null,
           "face_name": "Deadlift",
           "face_detail": "2×5 @ 122.5 kg · ~3 reps left",
-          "face_detail_without_effort": "2×5 @ 122.5 kg",
           "face_lead": "2×5 @ 122.5 kg",
           "run_head": "",
           "run_head_km": null
@@ -6288,9 +6171,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": 77.5,
-          "intensity_label": "72% e1RM (reduced from 80%)",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": {
@@ -6346,7 +6227,6 @@
           "run_structure": null,
           "face_name": "Bench Press",
           "face_detail": "2×5 @ 77.5 kg · ~3 reps left",
-          "face_detail_without_effort": "2×5 @ 77.5 kg",
           "face_lead": "2×5 @ 77.5 kg",
           "run_head": "",
           "run_head_km": null
@@ -6359,9 +6239,7 @@
           "reps_low": 5,
           "reps_high": 5,
           "load_kg": null,
-          "intensity_label": "RIR 3",
           "rest_sec": 180,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": 7.0,
           "last_set": null,
@@ -6400,7 +6278,6 @@
           "run_structure": null,
           "face_name": "Cable row",
           "face_detail": "2×5 · ~3 reps left",
-          "face_detail_without_effort": "2×5",
           "face_lead": "2×5",
           "run_head": "",
           "run_head_km": null
@@ -6434,9 +6311,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "65–79% HRmax (120–146 bpm) · effort 3–4 of 10, easy enough to talk in full sentences",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -6500,7 +6375,6 @@
           },
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "7.5 km",
           "run_head": "7.5 km",
           "run_head_km": 7.5
@@ -6537,9 +6411,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "88–92% HRmax (162–169 bpm) · effort 6–7 of 10",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -6604,7 +6476,6 @@
           },
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "3.9 km",
           "run_head": "3.9 km",
           "run_head_km": 3.9
@@ -6652,9 +6523,7 @@
           "reps_low": 0,
           "reps_high": 0,
           "load_kg": null,
-          "intensity_label": "65–80% HRmax (120–147 bpm) · effort 3–5 of 10, easy enough to talk in full sentences",
           "rest_sec": 0,
-          "rep_volume": "",
           "timed_hold": false,
           "target_rpe": null,
           "last_set": null,
@@ -6706,7 +6575,6 @@
           "run_structure": null,
           "face_name": "",
           "face_detail": "",
-          "face_detail_without_effort": "",
           "face_lead": "17 km",
           "run_head": "17 km",
           "run_head_km": 17.0
