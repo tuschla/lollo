@@ -9,6 +9,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::RunSplitView;
 use crate::wire::Wire;
 
 /// Why an op answered an [`ErrorEnvelope`]; serialised as the envelope's
@@ -69,11 +70,15 @@ pub struct RelogQuery {
     pub amended_at: Option<i64>,
 }
 
-/// The distance and moving time a `LogRunTrack` will be saved with.
-#[derive(Debug, Serialize, Wire)]
+/// The figures a `LogRunTrack` will be saved with.
+#[derive(Debug, Default, PartialEq, Serialize, Wire)]
 pub struct TrackFigures {
     pub distance_km: f64,
     pub duration_min: f64,
+    /// The splits per kilometer and per mile, as the saved run's
+    /// [`RunResultView::splits`](crate::app::RunResultView::splits).
+    pub splits_km: Vec<RunSplitView>,
+    pub splits_mi: Vec<RunSplitView>,
 }
 
 /// A logged run's route fixes, one list per recording segment: the QC'd route

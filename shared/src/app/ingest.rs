@@ -18,7 +18,10 @@ use crate::event::{EntryKind, Event, RunMeta, SessionReview};
 use crate::hypertrophy;
 use crate::profile::{LIFT_DAYS_MAX, LIFT_DAYS_MIN, Profile, RECENT_RACE_MIN_SEC_PER_KM};
 #[cfg(any(ffi_surface, test))]
-use crate::{gps::GpsPoint, sanitize::Sanitize};
+use crate::{
+    app::run_views::run_split_views, envelope::TrackFigures, gps::GpsPoint, running,
+    sanitize::Sanitize,
+};
 
 /// `update`: fold one event into the model. The event is normalized first
 /// ([`Event::normalized`]: legacy shapes upgraded, every value sanitized), and
@@ -591,18 +594,30 @@ fn refresh_spike_baselines(runs: &mut [LoggedRun], changed: &[i64]) {
     }
 }
 
-/// The distance (km) and moving time (min) a GPS track will be SAVED with,
-/// before it is logged: the tracker's Finish review shows these, so the
-/// figures the runner confirms are the ones History then lists. Same ingest
-/// sanitizing and `run_metrics::qc_figures` as a logged `LogRunTrack`, and the same
-/// "fewer than two usable fixes measures nothing" rule as its card.
+/// The distance, moving time and splits a GPS track will be SAVED with, before
+/// it is logged: the tracker's Finish review shows these, so the figures the
+/// runner confirms are the ones History then lists. Same ingest sanitizing,
+/// `run_metrics::qc_figures` and `run_split_views` as a logged `LogRunTrack`,
+/// and the same "fewer than two usable fixes measures nothing" rule as its card.
 #[cfg(any(ffi_surface, test))]
-pub(crate) fn preview_track_figures(points: Vec<GpsPoint>, segment_starts: &[u32]) -> (f64, f64) {
+pub(crate) fn preview_track(points: Vec<GpsPoint>, segment_starts: &[u32]) -> TrackFigures {
     let q = crate::app::run_metrics::qc_figures(&points.sanitized(), segment_starts);
     if q.track.len() < 2 {
-        return (0.0, 0.0);
+        return TrackFigures::default();
     }
-    (q.distance_km, q.moving_min)
+    TrackFigures {
+        distance_km: q.distance_km,
+        duration_min: q.moving_min,
+        splits_km: run_split_views(&q.track, running::KM_M, &q.seg_starts),
+        splits_mi: run_split_views(&q.track, running::MILE_M, &q.seg_starts),
+    }
+}
+
+/// [`preview_track`]'s distance (km) and moving time (min).
+#[cfg(test)]
+pub(crate) fn preview_track_figures(points: Vec<GpsPoint>, segment_starts: &[u32]) -> (f64, f64) {
+    let f = preview_track(points, segment_starts);
+    (f.distance_km, f.duration_min)
 }
 
 /// The event that puts the stored row `(entry_id, observed_at)` back as it is

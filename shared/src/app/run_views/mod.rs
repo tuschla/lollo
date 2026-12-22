@@ -3,6 +3,8 @@ mod card;
 mod gpx;
 mod progress;
 
+#[cfg(any(ffi_surface, test))]
+pub(super) use card::run_split_views;
 #[cfg(test)]
 pub(super) use card::split_verdict_view;
 pub(super) use card::{run_card, run_views};

@@ -89,8 +89,10 @@ pub use view_types::{
 // The bridge (`crate::ffi`) answers its GPX export, track-figures, relog and
 // draft-facts ops with these; like the bridge, they are compiled only where it
 // exists (Android, or the `ffi` feature).
+#[cfg(test)]
+pub(crate) use ingest::preview_track_figures;
 #[cfg(any(ffi_surface, test))]
-pub(crate) use ingest::{preview_track_figures, relog_event};
+pub(crate) use ingest::{preview_track, relog_event};
 #[cfg(any(ffi_surface, test))]
 pub(crate) use profile_age::draft_facts;
 #[cfg(any(ffi_surface, test))]
