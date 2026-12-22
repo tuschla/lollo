@@ -64,7 +64,8 @@ private fun NotificationsOffNotice(ctx: PlatformContext) {
 
 @Composable
 private fun NoticeRow(tag: String, caption: String, action: String, onDismiss: () -> Unit, onAction: () -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag(tag)) {
+    // The actions reach up into the caption with their touch height, not their labels.
+    Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(-Space.Md.dp)) {
         InlineNotice(caption)
         Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
             TextAction(stringResource(Res.string.log_exact_alarm_dismiss), onClick = onDismiss)

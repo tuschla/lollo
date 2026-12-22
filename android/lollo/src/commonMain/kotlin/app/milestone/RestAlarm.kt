@@ -1,7 +1,6 @@
 package app.milestone
 
 import app.milestone.resources.Res
-import app.milestone.resources.log_band_reps
 import app.milestone.resources.log_rest_notif_extra_set
 import app.milestone.resources.log_rest_notif_join
 import app.milestone.resources.log_rest_notif_next
@@ -338,7 +337,7 @@ internal fun restNextLoad(
 ): String? = when {
     holdSec != null -> liftSetLine(res, holdSec, weightKg ?: 0.0, 1, 0.0, false, weightUnit)
     reps == null -> null
-    bodyweight -> res.getQuantityString(Res.plurals.log_band_reps, reps, reps)
+    bodyweight -> liftSetLine(res, null, 0.0, reps, 0.0, false, weightUnit)
     weightKg == null -> null
     else -> liftSetLine(res, null, weightKg, reps, 0.0, false, weightUnit)
 }

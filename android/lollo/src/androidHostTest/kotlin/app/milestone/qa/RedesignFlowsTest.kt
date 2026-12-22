@@ -1023,7 +1023,7 @@ class RedesignFlowsTest {
         rule.typeWeight("135")
         // Reps may still be unset for a free set: answer them so Save turns on.
         if (rule.countOf(hasTestTag("editor-primary") and androidx.compose.ui.test.isEnabled()) == 0) {
-            rule.onNode(hasText("5") and hasClickAction() and hasAnyAncestor(hasTestTag("reps-scale"))).scrollClearOfChrome().performClick()
+            rule.typeReps(5)
         }
         val before = EventDispatcher.model.value!!.lifts.size
         rule.tapEditorPrimary()

@@ -327,7 +327,7 @@ class SmallScreenLargeFontTest {
     /** Also field labels wrapped letter by letter beside their hint ("W/ar/m/-u/p"). */
     @Test fun setLoop_font130() = setLoop(1.3f)
 
-    /** The "Logged … · Undo" row keeps the whole set (its reps), at most 2 lines. */
+    /** The line of the set just logged keeps the whole set (its reps), at most 2 lines. */
     @Test
     fun setLoopUndoRow_font200_showsTheWholeSet() {
         useFont(2.0f)
@@ -340,11 +340,7 @@ class SmallScreenLargeFontTest {
         ).scrollClearOfChrome().performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("editor-primary")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasTestTag("editor-primary")).performClick()
-        // "Logged <set>" (not the bare "Logged" date chip label).
-        val prefix = strPrefix(R.string.log_undo_logged) + " "
-        val logged = SemanticsMatcher("undo row text") { n ->
-            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.startsWith(prefix) }
-        }
+        val logged = hasTestTag("logged-set")
         rule.waitUntil(10_000) { rule.onAllNodes(logged, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         val node = rule.onAllNodes(logged, useUnmergedTree = true).fetchSemanticsNodes().first()

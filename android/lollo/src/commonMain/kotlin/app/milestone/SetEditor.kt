@@ -1,31 +1,26 @@
 package app.milestone
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,25 +29,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -61,15 +43,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.milestone.resources.Res
 import app.milestone.resources.log_add_exercise
-import app.milestone.resources.log_change_exercise
-import app.milestone.resources.log_change_exercise_cd
 import app.milestone.resources.log_cue_use_load
 import app.milestone.resources.log_discard_confirm
-import app.milestone.resources.log_effort_cd
-import app.milestone.resources.log_effort_cd_1
-import app.milestone.resources.log_effort_cd_4plus
+import app.milestone.resources.log_effort_after_set
 import app.milestone.resources.log_exercise_search_hint
 import app.milestone.resources.log_field_added_load
+import app.milestone.resources.log_field_bodyweight
 import app.milestone.resources.log_field_exercise
 import app.milestone.resources.log_field_hold
 import app.milestone.resources.log_field_reps
@@ -80,8 +59,11 @@ import app.milestone.resources.log_finish_unsaved_body
 import app.milestone.resources.log_finish_unsaved_title
 import app.milestone.resources.log_hint_enter_weight
 import app.milestone.resources.log_hint_first_weight
+import app.milestone.resources.log_hold_start
+import app.milestone.resources.log_hold_stop
 import app.milestone.resources.log_keep_editing
 import app.milestone.resources.log_last_time
+import app.milestone.resources.log_logged_set
 import app.milestone.resources.log_optional
 import app.milestone.resources.log_plates_per_side
 import app.milestone.resources.log_primary_extra_set
@@ -89,87 +71,38 @@ import app.milestone.resources.log_primary_finish_session
 import app.milestone.resources.log_primary_next
 import app.milestone.resources.log_primary_set_n
 import app.milestone.resources.log_primary_set_n_of_n
+import app.milestone.resources.log_rest_notif_extra_set
 import app.milestone.resources.log_rpe_target_hint
+import app.milestone.resources.log_set_done
+import app.milestone.resources.log_set_header_n
+import app.milestone.resources.log_set_header_n_of_n
+import app.milestone.resources.log_set_line_effort
 import app.milestone.resources.log_set_title_edit
 import app.milestone.resources.log_set_title_new
-import app.milestone.resources.log_undo
-import app.milestone.resources.log_undo_cd
-import app.milestone.resources.log_undo_logged
-import app.milestone.resources.log_warmup_bar
-import app.milestone.resources.log_warmup_cd
-import app.milestone.resources.log_warmup_done_state
+import app.milestone.resources.log_unit_reps
+import app.milestone.resources.log_unit_seconds
 import app.milestone.resources.log_warmup_hint
 import app.milestone.resources.log_warmup_label
 import app.milestone.resources.log_warmup_logged
-import kotlinx.coroutines.delay
-import kotlin.math.abs
+import app.milestone.resources.plan_set_not_counted
+import app.milestone.resources.ui_keypad_range_hint
+import app.milestone.resources.ui_label_value
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-/** How long the loop's "Logged … · Undo" row stays after a set. */
-internal const val UndoWindowMs = 8_000L
-
-/** Snackbar-style "Logged … · Undo" row above the loop's primary action. The
- *  line is announced politely once, so a screen-reader user hears what was saved.
- *  The line is never cut: Undo sits beside it while the line fits in two lines
- *  there, else (a large font, a narrow screen) Undo moves under the whole-width
- *  line, so the logged set always shows whole, reps included. */
-@Composable
-private fun UndoRow(text: String, undoDescription: String, onUndo: () -> Unit) {
-    val measurer = rememberTextMeasurer()
-    val style = Type.Caption
-    val line: @Composable () -> Unit = {
-        Text(
-            text,
-            color = BgTop,
-            style = style,
-            modifier = Modifier
-                .padding(vertical = Space.Sm.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
-    val undo: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .heightIn(min = ActionMinHeight)
-                .clip(RoundedCornerShape(Space.Card.dp))
-                .clickable(role = Role.Button, onClick = onUndo)
-                .semantics { contentDescription = undoDescription }
-                .padding(horizontal = Space.Card.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                stringResource(Res.string.log_undo),
-                color = BgTop,
-                style = Type.Body.copy(fontWeight = FontWeight.ExtraBold),
-            )
-        }
-    }
-    val density = LocalDensity.current
-    BesideOrStacked(
-        line,
-        undo,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Space.Card.dp))
-            .background(OnBgBody)
-            .padding(start = Space.Card.dp),
-        stackedEndInset = Space.Card.dp,
-    ) { _, undoWidth, width ->
-        measurer.measure(text, style, constraints = Constraints(maxWidth = (width - undoWidth).coerceAtLeast(0)), density = density)
-            .lineCount <= UndoRowMaxLinesBeside
-    }
-}
-
-private const val UndoRowMaxLinesBeside = 2
+import kotlin.math.abs
 
 /**
- * Manual lift-set entry: emits [Event.LogSet] (or [Event.AmendSet] in EDIT mode)
- * with the user's own exercise, weight, reps and effort; the core derives e1RM
- * and RIR. The weight is the [NumericKeypad] buffer as typed, so an invalid
- * buffer blocks Save. Quick-pick chips: today's open items, recent lifts, the
- * week's plan, filtered by what is typed.
+ * The set logger. In today's session it is a loop that fills its sheet: the exercise and
+ * the session's line on top, the running rest (before the first set, the prescription)
+ * as the largest thing on the screen, the set just logged with its Undo, and at the
+ * bottom, in thumb reach, the next set's figures, its effort and the action that logs
+ * it. A past day's set and an edited one are a form with the same figures.
+ *
+ * It emits [Event.LogSet], or [Event.AmendSet] in EDIT mode, with the user's own
+ * exercise, weight, reps and effort; the core derives e1RM and RIR. A set that surely
+ * counts is marked on the tap ([withPending]) and taken back if the core refuses it.
+ * The weight is the keypad's buffer as typed, so an invalid buffer blocks Save.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LogSetEditor(
     // The model's exercise lists every host builds the same way: quick picks,
@@ -220,11 +153,9 @@ fun LogSetEditor(
     val rx = if (initial == null) prescription?.let { prescriptionPrefill(it, weightUnit, cueFor(it)) } else null
     // Field seeds: an edited row prefills from itself, a coach prescription seeds a
     // NEW entry, and a blank open seeds NOTHING (empty exercise/weight, no
-    // highlighted reps/RPE) so the editor fabricates no entry (HARD RULE 1).
+    // reps or effort) so the editor fabricates no entry (HARD RULE 1).
     val seed = remember(initial, rx, weightUnit) { freshSetSeed(initial, rx, weightUnit) }
-    // The entry fields. Reps keep a logged count past the tap range (a 60-rep
-    // air-squat set): it is saved as is; the row doesn't highlight it. Effort
-    // is a per-set self-report: a NEW set starts unrated (the coach's target is
+    // Effort is a per-set self-report: a NEW set starts unrated (the coach's target is
     // only a hint on the scale), an untouched Save logs it unrated (0.0, which the
     // core reads as "not recorded"), and it is never carried into the next set.
     var fields by rememberSaveable(stateSaver = SetEditorState.Saver) { mutableStateOf(SetEditorState.from(seed)) }
@@ -268,13 +199,10 @@ fun LogSetEditor(
     // "Done for now" with an entered-but-unlogged set asks first: log it, discard it, or
     // keep editing. A clean editor (an untouched re-seed) closes without asking.
     var confirmDone by rememberSaveable { mutableStateOf(false) }
-    // Undo for the newest loop save: its entry id and summary line, whether it was
-    // a one-tap warm-up, and whether it started the running rest (only then does
-    // undoing it cancel the rest).
-    var undoEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var undoLine by rememberSaveable { mutableStateOf("") }
-    var undoIsWarmUp by rememberSaveable { mutableStateOf(false) }
-    var undoRestScheduled by rememberSaveable { mutableStateOf(false) }
+    var logged by rememberSaveable(stateSaver = LoggedSet.Saver) { mutableStateOf(null) }
+    // Sets sent to the core and not in its view yet, and the set whose Undo is on its way.
+    var pending by remember { mutableStateOf(emptyList<PendingSet>()) }
+    var undoneId by remember { mutableStateOf<Long?>(null) }
     // A just-logged set whose warm-up verdict (`qualifies`) is pending from the core.
     var pendingQualifyId by rememberSaveable { mutableStateOf<Long?>(null) }
     // A set of today's opened for editing from the loop, by entry id,
@@ -290,30 +218,33 @@ fun LogSetEditor(
     var lastSetAt by remember { mutableStateOf<Long?>(null) }
     // The new exercise name the user confirmed with "+ Add …".
     var addedName by rememberSaveable { mutableStateOf<String?>(null) }
-    // The exercise picker (the planned loop's and an edited set's), collapsed to
-    // the name + "Change".
-    var pickerOpen by rememberSaveable { mutableStateOf(false) }
-    // The weight keypad shows only while the weight is being typed: opened by a
-    // tap on the well, folded by its Done key, picking reps or effort, a chip
-    // switch, or a save.
-    var keypadOpen by rememberSaveable { mutableStateOf(false) }
-    // The next key starts a fresh number: set by a tap on the well. Not
+    // The exercise picker: open until there is an exercise, then behind "Change".
+    var pickerOpen by rememberSaveable { mutableStateOf(fields.exercise.isBlank()) }
+    // The harder or easier variant just picked: the fields move to it once the plan has it.
+    var pickedRung by rememberSaveable { mutableStateOf<String?>(null) }
+    // The figure the keypad types into: opened by a tap on it, folded by the Done key,
+    // picking an effort, a chip switch, or a save.
+    var keypad by rememberSaveable { mutableStateOf<SetField?>(null) }
+    // The next key starts a fresh number: set by a tap on the figure. Not
     // `fields.weightFresh`, which says the seeded kg is still the one to save.
     var keypadFresh by rememberSaveable { mutableStateOf(true) }
-    // While the exercise search or the weight keypad has focus the pinned effort
-    // row steps aside, so the keypad's bottom row and the "+ Add" row are never
-    // under it (and a key tap can never land on an effort cell).
+    // A hold being timed: when it started ([AppClock] millis).
+    var holdStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    // While the exercise search has focus the pinned effort row steps aside, so the
+    // "+ Add" row is never under it.
     var searchFocused by remember { mutableStateOf(false) }
 
+    val items = remember(planSession, pending) { planSession?.items.orEmpty().map { it.withPending(pending) } }
     // The open plan item this exercise belongs to (by name), if any. Never a run
     // item, so a free set on a run day shows no run prescription.
-    val liveItem = planSession?.items?.let { planItemFor(it, fields.exercise) }
+    val liveItem = planItemFor(items, fields.exercise)
     // The plan item behind the current exercise: today's live item, else the NEW
-    // entry's prescription while its exercise is still the one typed. Feeds the
-    // "Last time" line, the plates per side and the calisthenics cues.
+    // entry's prescription while its exercise is still the one typed.
     val currentItem = liveItem ?: prescription?.takeIf {
         initial == null && it.exercise.isNotBlank() && sameExercise(it.exercise, fields.exercise)
     }
+    // The weight of a hold or a calisthenics rung is added to body weight.
+    val addedLoad = holdMode || currentItem?.calis != null
     // The coach's effort target for the current exercise: a hint on the scale only,
     // and none for a ballistic power item (max intent, never rated toward a target).
     val targetRpe = if (currentItem?.calis?.ballistic == true) {
@@ -323,12 +254,13 @@ fun LogSetEditor(
             ?: rx?.takeIf { sameExercise(it.exercise, fields.exercise) }?.targetRpe
     }
     val dayStartSec = localDayStartSec(AppClock.nowSec())
-    val todaySets = remember(recentLifts, liveItem, fields.exercise, dayStartSec) {
-        todaySetsFor(fields.exercise, liveItem, recentLifts, dayStartSec)
+    val todaySets = remember(recentLifts, liveItem, fields.exercise, dayStartSec, undoneId) {
+        todaySetsFor(fields.exercise, liveItem, recentLifts, dayStartSec).filter { it.entry_id != undoneId }
     }
     val lastSet = todaySets.lastOrNull()
+    val setsToday = todaySets.size + pending.count { p -> p.exercise == fields.exercise && todaySets.none { it.entry_id == p.entryId } }
     // Any set logged today, of any exercise: the loop's "Done for now" shows from then on.
-    val loggedToday = remember(recentLifts, dayStartSec) { recentLifts.any { it.observed_at >= dayStartSec } }
+    val loggedToday = loggedHere > 0 || remember(recentLifts, dayStartSec) { recentLifts.any { it.observed_at >= dayStartSec } }
     val todayOpen = remember(planSession) {
         planSession?.items.orEmpty().filter { !it.done }.map { it.exercise }
     }
@@ -353,8 +285,9 @@ fun LogSetEditor(
         )
     }
     // Today's planned loop (opened from a plan item): X returns to Today. It, and
-    // any loop once a set is logged in it, closes via X or "Done for now" only.
-    val plannedLoop = loop && prescription != null
+    // any loop once a set is logged in it, closes via X or "Done for now" only. Decided
+    // at open: a variant picked in the loop takes the opened item out of the plan.
+    val plannedLoop = loop && rememberSaveable { prescription != null }
     val sheetLocked = plannedLoop || (loop && loggedHere > 0)
 
     // Keep the screen on while the loop is open: a rest is longer than a typical
@@ -363,11 +296,19 @@ fun LogSetEditor(
         KeepScreenOn()
         RestAlarmInAppScope()
     }
-    LaunchedEffect(undoEntryId) {
-        if (undoEntryId != null) {
-            delay(UndoWindowMs)
-            undoEntryId = null
-        }
+
+    fun openKeypad(field: SetField) {
+        focusManager.clearFocus()
+        keypadFresh = true
+        keypad = field
+    }
+
+    // An answer given outside the keypad folds it.
+    fun edit(to: SetEditorState) {
+        fields = to
+        keypad = null
+        focusManager.clearFocus()
+        dirty = true
     }
 
     // Re-seed every editable field for [name] ([reseededTo]). The loop's "Next"
@@ -375,9 +316,10 @@ fun LogSetEditor(
     // after it needs no prompt); a chip switch is the user's own edit and marks
     // it dirty.
     fun reseedTo(name: String, markDirty: Boolean = true) {
-        fields = fields.reseededTo(name, planSession?.items.orEmpty(), recentLifts, weightUnit, cueFor)
+        fields = fields.reseededTo(name, items, recentLifts, weightUnit, cueFor)
         pickerOpen = false
-        keypadOpen = false
+        keypad = null
+        holdStart = null
         focusManager.clearFocus()
         dirty = markDirty
     }
@@ -388,6 +330,13 @@ fun LogSetEditor(
     LaunchedEffect(Unit) {
         val name = initialExercise
         if (name != null && initial == null && rx == null && fields.exercise.isBlank()) {
+            reseedTo(name, markDirty = false)
+        }
+    }
+    LaunchedEffect(pickedRung, planSession) {
+        val name = pickedRung ?: return@LaunchedEffect
+        if (planItemFor(items, name) != null) {
+            pickedRung = null
             reseedTo(name, markDirty = false)
         }
     }
@@ -403,11 +352,37 @@ fun LogSetEditor(
             pendingQualifyId = null
             return@LaunchedEffect
         }
-        val logged = item.logged_sets.firstOrNull { it.entry_id == id } ?: return@LaunchedEffect
+        val set = item.logged_sets.firstOrNull { it.entry_id == id } ?: return@LaunchedEffect
         pendingQualifyId = null
-        if (!logged.qualifies && fields.weightFresh) {
+        if (!set.qualifies && fields.weightFresh) {
             fields = fields.withWorkingLoad(item, holdMode, weightUnit, cueFor)
         }
+    }
+
+    // Behind every set sent so far in the core's queue: a set still missing from its view
+    // was refused (the sheet's snackbar says so). Its mark, its line and its rest go, and
+    // the fields come back unless the user has moved on.
+    LaunchedEffect(logged?.entryId) {
+        val last = logged?.takeIf { loop } ?: return@LaunchedEffect
+        // Only these: another set may be sent while this waits.
+        val sent = pending
+        EventDispatcher.exclusive { null }
+        val saved = EventDispatcher.model.value?.lifts.orEmpty().mapTo(HashSet()) { it.entry_id }
+        val refused = sent.filter { it.entryId !in saved }
+        refused.lastOrNull { !it.warmUp && it.after == fields }?.let {
+            fields = it.before
+            dirty = true
+        }
+        if (last.entryId !in saved && logged?.entryId == last.entryId) {
+            if (last.startedRest) RestAlarm.cancel(ctx)
+            logged = null
+            lastSetAt = null
+        }
+        pending = pending - refused.toSet()
+    }
+    LaunchedEffect(recentLifts) {
+        val shown = recentLifts.mapTo(HashSet()) { it.entry_id }
+        pending = pending.filter { it.entryId !in shown }
     }
 
     val weightParsed = fields.weightText.toDoubleOrNull()
@@ -420,7 +395,8 @@ fun LogSetEditor(
     // An empty buffer is "not entered yet", not an error (unlike an out-of-range
     // value): no red, and Save stays gated on a parsed weight.
     val weightEmpty = fields.weightText.isBlank()
-    val saveEnabled = fields.exercise.isNotBlank() && (bodyweightMode || weightValid) && (holdMode || fields.reps != null)
+    val saveEnabled = fields.exercise.isNotBlank() && (bodyweightMode || weightValid) &&
+        (if (holdMode) fields.holdSec > 0 else fields.reps != null)
 
     // Log the current set. In the loop the editor then re-seeds for the next set
     // from the values just SAVED (an untouched Save repeats the load actually
@@ -435,6 +411,7 @@ fun LogSetEditor(
             val now = AppClock.nowMillis()
             if (!loopSaveAccepted(lastSetAt, now)) return false
             lastSetAt = now
+            haptic.play(Haptic.SetLogged)
         }
         val stamp = time.sec
         val name = resolveExerciseName(fields.exercise, knownNames)
@@ -443,18 +420,26 @@ fun LogSetEditor(
         val effort = fields.rpe
         val ev = setEditEvent(initial, name, kg, setReps, effort ?: 0.0, stamp, holdSec = setHold)
         onSave(ev)
-        if (loop) {
-            val id = (ev as? Event.LogSet)?.entryId
-            fields = fields.afterLoggedSet(name, kg, liveItem, holdMode, weightUnit)
-            undoEntryId = id
-            undoIsWarmUp = false
-            undoLine = "$name ${liftSetLine(res, setHold, kg, setReps, effort ?: 0.0, effort != null, weightUnit)}"
-            pendingQualifyId = id
+        if (ev is Event.LogSet && loop) {
             val rest = liveItem?.rest_sec ?: 0
-            undoRestScheduled = rest > 0
-            if (rest > 0) RestAlarm.schedule(ctx, rest, name)
+            val before = fields
+            fields = fields.afterLoggedSet(name, kg, liveItem, holdMode, weightUnit)
+            logged = LoggedSet(
+                ev.entryId,
+                liveItem?.exercise ?: name,
+                liftSetLine(res, setHold, kg, setReps, effort ?: 0.0, effort != null, weightUnit, added = addedLoad),
+                number = if (liveItem == null) setsToday + 1 else nextSetNumber(liveItem).takeUnless { liveItem.done },
+                startedRest = rest > 0,
+            )
+            pending = pending + PendingSet(
+                ev.entryId, liveItem?.exercise ?: name, kg,
+                counts = liveItem != null && surelyCounts(liveItem, kg), warmUp = false, before = before, after = fields,
+            )
+            pendingQualifyId = ev.entryId
+            if (rest > 0) RestAlarm.schedule(ctx, rest, liveItem?.exercise ?: name)
             time.picked = null
-            keypadOpen = false
+            keypad = null
+            pickerOpen = false
             loggedHere += 1
             dirty = false
         } else {
@@ -471,27 +456,44 @@ fun LogSetEditor(
         if (!loopSaveAccepted(lastWarmUpAt, now)) return
         lastWarmUpAt = now
         val ev = Event.LogSet(item.exercise, step.kg, step.reps, 0.0, AppClock.nowSec())
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptic.play(Haptic.SetLogged)
         onSave(ev)
-        undoEntryId = ev.entryId
-        undoIsWarmUp = true
-        undoRestScheduled = false
-        undoLine = "${item.exercise} ${liftSetLine(res, null, step.kg, step.reps, 0.0, false, weightUnit)}"
+        logged = LoggedSet(ev.entryId, item.exercise, liftSetLine(res, null, step.kg, step.reps, 0.0, false, weightUnit), number = null, warmUp = true)
+        pending = pending + PendingSet(ev.entryId, item.exercise, step.kg, counts = false, warmUp = true, before = fields, after = fields)
         loggedHere += 1
     }
 
-    val nextItem = if (loop && liveItem?.done == true) nextOpenItem(planSession.items, fields.exercise) else null
+    fun undo(set: LoggedSet) {
+        onSave(Event.DeleteEntry(EntryKind.Set, set.entryId))
+        if (set.startedRest) RestAlarm.cancel(ctx)
+        undoneId = set.entryId
+        pending = pending.filter { it.entryId != set.entryId }
+        pendingQualifyId = null
+        logged = null
+    }
+
+    fun pickRung(ladder: LadderId, rung: CalisRungView) {
+        pickedRung = rung.name
+        onSave(Event.SetCalisthenicsRung(ladder, rung.rung, AppClock.nowSec()))
+    }
+
+    val nextItem = if (loop && liveItem?.done == true) nextOpenItem(items, fields.exercise) else null
     val primary = loopPrimaryAction(loop, liveItem, nextItem, fields.exercise.isNotBlank(), dirty)
-    val primaryLabel = when (primary) {
-        LoopPrimary.Save -> null
-        LoopPrimary.LogPlannedSet -> liveItem?.let {
-            stringResource(Res.string.log_primary_set_n_of_n, nextSetNumber(it), plannedSetCount(it))
+    val timing = holdMode && holdStart != null
+    val primaryLabel = if (timing) {
+        stringResource(Res.string.log_hold_stop)
+    } else {
+        when (primary) {
+            LoopPrimary.Save -> null
+            LoopPrimary.LogPlannedSet -> liveItem?.let {
+                stringResource(Res.string.log_primary_set_n_of_n, nextSetNumber(it), plannedSetCount(it))
+            }
+            LoopPrimary.LogExtraSet -> stringResource(Res.string.log_primary_extra_set)
+            LoopPrimary.Next -> stringResource(Res.string.log_primary_next, nextItem?.exercise.orEmpty())
+            LoopPrimary.FinishSession -> stringResource(Res.string.log_primary_finish_session)
+            LoopPrimary.LogOffPlanSet -> stringResource(Res.string.log_primary_set_n, setsToday + 1)
+            LoopPrimary.LogBlank -> stringResource(Res.string.log_set_title_new)
         }
-        LoopPrimary.LogExtraSet -> stringResource(Res.string.log_primary_extra_set)
-        LoopPrimary.Next -> stringResource(Res.string.log_primary_next, nextItem?.exercise.orEmpty())
-        LoopPrimary.FinishSession -> stringResource(Res.string.log_primary_finish_session)
-        LoopPrimary.LogOffPlanSet -> stringResource(Res.string.log_primary_set_n, todaySets.size + 1)
-        LoopPrimary.LogBlank -> stringResource(Res.string.log_set_title_new)
     }
     val movesOn = primary == LoopPrimary.Next || primary == LoopPrimary.FinishSession
     // Leaving the loop ("Done for now", "Finish session") ends a running rest and
@@ -500,12 +502,11 @@ fun LogSetEditor(
         if (loop) RestAlarm.cancel(ctx)
         onFinish()
     }
-    val requestFinish: () -> Unit = { if (dirty) confirmDone = true else finishLoop() }
     // The rest countdown notification names the set this loop logs next.
     if (loop) {
         val kg = resolveSaveWeightKg(bodyweightMode, fields.weightFresh, fields.weightVerbatim, fields.weightText, weightUnit)
         val load = restNextLoad(res, if (holdMode) fields.holdSec else null, kg, fields.reps, bodyweightMode, weightUnit)
-        val next = restNextSet(res, primary, fields.exercise.trim(), liveItem, nextItem, todaySets.size + 1, load)
+        val next = restNextSet(res, primary, fields.exercise.trim(), liveItem, nextItem, setsToday + 1, load)
         val run = RestAlarm.running.collectAsState().value
         LaunchedEffect(run, next) { RestAlarm.setNextSet(ctx, next) }
     }
@@ -513,7 +514,7 @@ fun LogSetEditor(
     // The coach's in-session cue for the exercise being lifted (from its first
     // logged set on), with its load change and "End exercise" as one-tap actions.
     val cue = if (loop && liveItem != null && !liveItem.done && liveItem.logged_sets.isNotEmpty()) {
-        inSessionCue(liveItem.exercise, adjustments, reviewAdjustments)
+        inSessionCue(liveItem.exercise, adjustments, reviewAdjustments)?.takeIf { it.summary.isNotBlank() }
     } else {
         null
     }
@@ -524,7 +525,7 @@ fun LogSetEditor(
     val cueLoad: Pair<String, () -> Unit>? = cueLoadKg?.let { kg ->
         stringResource(Res.string.log_cue_use_load, "${loadFigure(kg, weightUnit)}\u00A0${weightSuffix(weightUnit)}") to {
             fields = fields.copy(weightText = loadFigure(kg, weightUnit), weightVerbatim = kg, weightFresh = true)
-            keypadOpen = false
+            keypad = null
             liveItem?.let { AppliedCueLoads.record(it, kg) }
         }
     }
@@ -538,299 +539,289 @@ fun LogSetEditor(
         if (warmUpExercise != null && workKg != null) warmUpSteps(workKg, weightUnit, warmUpExercise) else emptyList()
     }
     // Warm-up loads already logged today (the core marks them not qualifying).
-    val warmUpsDoneKg = liveItem?.logged_sets.orEmpty().filter { !it.qualifies }.map { it.weight_kg }
+    val warmUpsDoneKg = liveItem?.logged_sets.orEmpty().filter { !it.qualifies }.map { it.weight_kg } +
+        pending.filter { it.warmUp }.map { it.weightKg }
+
+    // The set the loop shows as logged: the one logged here, else the exercise's newest
+    // of today, which can only be edited.
+    val shownSet = logged ?: lastSet?.takeIf { loop }?.let { s ->
+        val counted = liveItem?.logged_sets?.filter { it.qualifies }?.indexOfFirst { it.entry_id == s.entry_id }
+        LoggedSet(
+            s.entry_id,
+            liveItem?.exercise ?: fields.exercise,
+            liftSetLine(res, s.hold_sec, s.weight_kg, s.reps, s.rpe, s.rpe_recorded, weightUnit, added = addedLoad),
+            number = (counted?.plus(1) ?: todaySets.size).takeIf { liveItem == null || it in 1..plannedSetCount(liveItem) },
+        )
+    }
+
+    val stand = when {
+        liveItem == null -> LoopStand(
+            fields.exercise, stringResource(Res.string.log_set_header_n, setsToday + 1), nextSet = setsToday + 1, setsDone = setsToday,
+        )
+        liveItem.done -> LoopStand(
+            liveItem.exercise, header = "", nextSet = nextItem?.let(::nextSetNumber) ?: 1, setsDone = liveItem.sets_done,
+            complete = true, next = nextItem?.exercise,
+        )
+        else -> LoopStand(
+            liveItem.exercise,
+            stringResource(Res.string.log_set_header_n_of_n, nextSetNumber(liveItem), plannedSetCount(liveItem)),
+            nextSet = nextSetNumber(liveItem),
+            setsDone = liveItem.sets_done,
+        )
+    }
+    val beside = LocalWindowLayout.current.sideControls
+
+    val loggedAt: @Composable () -> Unit = {
+        ObservedAtRow(time.sec, withTime = true) {
+            time.picked = it
+            dirty = true
+        }
+    }
+    val heading: @Composable () -> Unit = {
+        if (pickerOpen || !chosen) {
+            ExercisePicker(
+                text = fields.exercise,
+                // Typing a new name in NEW mode drops the exact prescription kg, so
+                // Save emits the weight as displayed and another exercise's verbatim
+                // load never rides along. An EDIT keeps its lossless verbatim:
+                // renaming a set must not drift its stored weight.
+                onText = {
+                    fields = fields.copy(exercise = it, weightVerbatim = if (initial == null) null else fields.weightVerbatim)
+                    pickerOpen = true
+                    keypad = null
+                    dirty = true
+                },
+                onFocus = { searchFocused = it },
+                quickPicks = quickPicks,
+                selectedKey = exerciseKey,
+                onPick = { reseedTo(it) },
+                newName = newExerciseToAdd(fields.exercise, knownNames)?.takeIf { it != addedName },
+                onAdd = { name ->
+                    fields = fields.copy(exercise = name)
+                    addedName = name
+                    pickerOpen = false
+                    focusManager.clearFocus()
+                    dirty = true
+                },
+            )
+            if (loop) {
+                liveItem?.calis?.let { c -> RungChips(c) { pickRung(c.ladder, it) } }
+                loggedAt()
+            }
+        } else {
+            // The line's end ring rises beside the title.
+            Column(verticalArrangement = Arrangement.spacedBy(-Space.Md.dp)) {
+                LoopTitle(liveItem?.exercise ?: fields.exercise) { pickerOpen = true }
+                // On its side a phone has the height for the figures or for the line; the
+                // rest beside them is drawn as one anyway.
+                if (loop && liveItem != null && !(beside && loopIsCompact())) SessionLine(items, nextItem ?: liveItem)
+            }
+        }
+    }
+    val standing: @Composable () -> Unit = {
+        val start = holdStart
+        when {
+            pickerOpen || !chosen -> Unit
+            timing && start != null -> {
+                HoldClock(((rememberTicker(HoldTickMs) - start) / 1000L).toInt().coerceAtLeast(0), fields.holdSec)
+                SetWords(stand.header, liveItem)
+            }
+            else -> LoopLead(stand, lastSet?.observed_at, liveItem?.rest_sec ?: 0, ground = BgSunken) {
+                when {
+                    stand.complete -> DoneLead(items, liveItem, stand.next)
+                    liveItem != null -> TargetLead(
+                        stand.header,
+                        liveItem,
+                        lastTime = currentItem?.last_set?.summary?.takeIf { it.isNotBlank() && lastSet == null && logged == null }
+                            ?.let { stringResource(Res.string.log_last_time, it) },
+                    )
+                }
+            }
+        }
+        // Before the first set there is no rest to show: the ways to start take its place.
+        if (loop && chosen && !pickerOpen && !timing && liveItem?.sets_done == 0) {
+            if (warmUps.isNotEmpty()) {
+                FieldLabel(stringResource(Res.string.log_warmup_label), stringResource(Res.string.log_warmup_hint))
+                WarmUpRow(warmUps, warmUpsDoneKg, weightUnit) { logWarmUp(it) }
+            }
+            liveItem.calis?.let { c -> RungChips(c) { pickRung(c.ladder, it) } }
+        }
+    }
+    val notes: @Composable () -> Unit = {
+        if (shownSet != null && !timing) {
+            LoggedSetRow(
+                loggedSetText(shownSet, items, fields.exercise),
+                record = null,
+                onEdit = if (recentLifts.any { it.entry_id == shownSet.entryId }) ({ editingId = shownSet.entryId }) else null,
+                onUndo = logged?.let { set -> { undo(set) } },
+            )
+        }
+        if (cue != null) {
+            LoopCue(
+                cue.summary,
+                cueLoad,
+                onEndExercise = if (cue.suggests_end_exercise && liveItem != null && planSession != null) {
+                    { endExerciseWithUndo(res, liveItem, planSession.epoch_day, onSave) }
+                } else {
+                    null
+                },
+            )
+        } else {
+            // One notice at a time: what the coach says about this set comes first.
+            RestAlarmNotice()
+        }
+        if (primary == LoopPrimary.LogExtraSet && nextItem != null) {
+            TextAction(
+                stringResource(Res.string.log_primary_next, nextItem.exercise),
+                { reseedTo(nextItem.exercise, markDirty = false) },
+                modifier = Modifier.offset(x = -TextActionInset),
+            )
+        }
+    }
 
     EditorScaffold(
-        title = if (initial == null) stringResource(Res.string.log_set_title_new) else stringResource(Res.string.log_set_title_edit),
+        title = when {
+            initial != null -> stringResource(Res.string.log_set_title_edit)
+            loop && chosen && !pickerOpen -> null
+            else -> stringResource(Res.string.log_set_title_new)
+        },
         dirty = dirty,
-        saveEnabled = movesOn || saveEnabled,
+        saveEnabled = timing || movesOn || saveEnabled,
         onClose = if (plannedLoop) onDone else onClose,
         keepOpenAfterSave = loop,
         actionLabel = primaryLabel,
         controlsBeside = true,
         locksSheet = sheetLocked,
+        fillsSheet = loop,
+        // Before a set is logged today the close button is the way out.
+        titleAction = if (loop && loggedToday && primary != LoopPrimary.FinishSession) {
+            { TextAction(stringResource(Res.string.log_set_done), { if (dirty) confirmDone = true else finishLoop() }, Modifier.offset(x = TextActionInset)) }
+        } else {
+            null
+        },
+        lead = if (loop) {
+            {
+                if (!beside) heading()
+                standing()
+                if (!beside) notes()
+            }
+        } else {
+            null
+        },
         onSave = {
-            when (primary) {
-                LoopPrimary.Next -> nextItem?.let { reseedTo(it.exercise, markDirty = false) }
-                LoopPrimary.FinishSession -> finishLoop()
+            val start = holdStart
+            when {
+                timing && start != null -> {
+                    fields = fields.copy(holdSec = ((AppClock.nowMillis() - start) / 1000L).toInt().coerceIn(1, SetCountMax))
+                    holdStart = null
+                }
+                primary == LoopPrimary.Next -> nextItem?.let { reseedTo(it.exercise, markDirty = false) }
+                primary == LoopPrimary.FinishSession -> finishLoop()
                 else -> commitSet()
             }
         },
         bottomExtra = {
-            val id = undoEntryId
-            if (loop && id != null && !searchFocused) {
-                UndoRow(
-                    stringResource(if (undoIsWarmUp) Res.string.log_warmup_logged else Res.string.log_undo_logged, undoLine),
-                    stringResource(Res.string.log_undo_cd, undoLine),
-                ) {
-                    onSave(Event.DeleteEntry(EntryKind.Set, id))
-                    if (undoRestScheduled) RestAlarm.cancel(ctx)
-                    undoEntryId = null
-                    pendingQualifyId = null
-                }
-            }
             // Effort sits right above the primary action, in thumb reach and never
-            // below the fold. Effort is in reps left (the RIR the core derives the
-            // RPE from); the coach's target is stated in the label, never pre-picked
-            // or drawn on a cell; tapping the picked cell clears it to unrated. Not
-            // offered before an exercise is picked, while the action moves on from a
-            // completed exercise, or while the weight keypad or the exercise search
-            // is in use.
-            if (chosen && !movesOn && !keypadOpen && !searchFocused) {
-                val picked = fields.rpe
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        FieldLabel(
-                            stringResource(Res.string.log_field_rpe),
-                            when {
-                                // An older half-point effort matches no cell: say it.
-                                picked != null && picked !in RepsLeftValues -> repsLeftText(res, picked)
-                                targetRpe != null -> stringResource(Res.string.log_rpe_target_hint, repsLeftText(res, targetRpe))
-                                picked != null -> null
-                                else -> stringResource(Res.string.log_optional)
-                            },
-                        )
-                    }
-                    GlossaryInfo("rpe")
-                }
-                EffortScaleRow(picked) { fields = fields.copy(rpe = it); keypadOpen = false; focusManager.clearFocus(); dirty = true }
+            // below the fold. The coach's target is stated in the label, never
+            // pre-picked or drawn on a cell. Not offered before an exercise is picked,
+            // while the action moves on from a completed exercise or a hold runs, or
+            // while the keypad or the exercise search is in use.
+            if (chosen && !movesOn && !timing && keypad == null && !searchFocused) {
+                EffortField(
+                    fields.rpe,
+                    targetRpe,
+                    afterSet = when (primary) {
+                        LoopPrimary.LogPlannedSet -> stand.nextSet
+                        LoopPrimary.LogOffPlanSet -> setsToday + 1
+                        else -> null
+                    },
+                ) { edit(fields.copy(rpe = it)) }
+            }
+            if (movesOn && saveEnabled && keypad == null) {
+                SecondaryButton(stringResource(Res.string.log_primary_extra_set), { commitSet() }, Modifier.fillMaxWidth())
             }
         },
     ) {
-        if (loop) {
-            // An off-plan exercise gets the header once a set of it is logged today
-            // (a one-off set needs no session chrome). "Done for now" appears once a
-            // set is logged today; before that the close button is the way out.
-            if (liveItem != null || (fields.exercise.isNotBlank() && todaySets.isNotEmpty())) {
-                SetLoopHeader(
-                    item = liveItem,
-                    offPlanSetNumber = todaySets.size + 1,
-                    lastSetSec = lastSet?.observed_at,
-                    // While the "Logged … · Undo" row shows, it already names the
-                    // set just logged; the header's "Last: … · Edit" line returns
-                    // once the undo window closes.
-                    lastSetLine = lastSet?.takeIf { undoEntryId == null }?.let {
-                        liftSetLine(res, it.hold_sec, it.weight_kg, it.reps, it.rpe, it.rpe_recorded, weightUnit)
-                    },
-                    cueText = cue?.summary?.takeIf { it.isNotBlank() },
-                    cueLoad = cueLoad,
-                    onEndExercise = if (cue?.suggests_end_exercise == true && liveItem != null) {
-                        { endExerciseWithUndo(res, liveItem, planSession.epoch_day, onSave) }
-                    } else {
-                        null
-                    },
-                    nextItem = nextItem.takeIf { primary == LoopPrimary.LogExtraSet },
-                    onDone = requestFinish,
-                    onNext = { reseedTo(it.exercise, markDirty = false) },
-                    onEditLast = lastSet?.takeIf { undoEntryId == null }?.let { s ->
-                        {
-                            editingId = s.entry_id
-                        }
-                    },
-                    onLogExtra = if (movesOn && saveEnabled) {
-                        {
-                            if (commitSet()) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                    } else {
-                        null
-                    },
-                    showDone = loggedToday && primary != LoopPrimary.FinishSession,
-                )
-            }
-            RestAlarmNotice()
-            if (confirmDone) {
-                AppDialog(
-                    onDismiss = { confirmDone = false },
-                    title = { Text(stringResource(Res.string.log_finish_unsaved_title)) },
-                    text = { Text(stringResource(Res.string.log_finish_unsaved_body)) },
-                    confirmButton = {
-                        if (saveEnabled) {
-                            TextButton(onClick = {
-                                confirmDone = false
-                                if (commitSet()) finishLoop()
-                            }) { Text(stringResource(Res.string.log_finish_log_it)) }
-                        }
-                    },
-                    dismissButton = {
-                        Row {
-                            TextButton(onClick = { confirmDone = false }) {
-                                Text(stringResource(Res.string.log_keep_editing))
-                            }
-                            TextButton(onClick = { confirmDone = false; finishLoop() }) {
-                                Text(
-                                    stringResource(Res.string.log_discard_confirm),
-                                    color = DangerText,
-                                )
-                            }
-                        }
-                    },
-                )
-            }
-        }
-        FormCard {
-            FieldLabel(stringResource(Res.string.log_field_exercise))
-            val pickedName = liveItem?.exercise?.takeIf { loop } ?: fields.exercise.takeIf { initial != null && it.isNotBlank() }
-            if (pickedName != null && !pickerOpen) {
-                // In today's planned loop the plan sets the exercise, and an edited
-                // set already has one: its name plus one "Change" action instead of a
-                // search field and chip row.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-                ) {
-                    Text(
-                        pickedName,
-                        color = OnBgBody,
-                        style = Type.BodyBold,
-                        modifier = Modifier.weight(1f).testTag("loop-exercise"),
-                    )
-                    TextAction(
-                        stringResource(Res.string.log_change_exercise),
-                        { pickerOpen = true },
-                        description = stringResource(Res.string.log_change_exercise_cd, pickedName),
-                    )
-                }
-            } else {
-                // Typing a new name in NEW mode drops the exact prescription kg, so
-                // Save emits the weight as displayed and another exercise's verbatim
-                // load never rides along. An EDIT keeps its lossless verbatim:
-                // renaming a set must not drift its stored weight.
-                // No dropdown: typing filters the quick-pick chips below. Done folds
-                // the keyboard, so it never stays up over the in-form keypad.
-                SearchWell(
-                    value = fields.exercise,
-                    onChange = {
-                        fields = fields.copy(exercise = it, weightVerbatim = if (initial == null) null else fields.weightVerbatim)
-                        keypadOpen = false
-                        dirty = true
-                    },
-                    hint = stringResource(Res.string.log_exercise_search_hint),
-                    testTag = "exercise-search",
-                    imeAction = ImeAction.Done,
-                    verticalPadding = Space.Card.dp,
-                    bold = true,
-                    capitalization = KeyboardCapitalization.Sentences,
-                    onFocusChange = { searchFocused = it },
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(ChoiceChipGap),
-                    verticalArrangement = Arrangement.spacedBy(ChoiceChipGap),
-                ) {
-                    val pickKeys = remember(quickPicks) { nameKeys(quickPicks) }
-                    quickPicks.forEachIndexed { i, name ->
-                        ChoiceChip(name, selected = pickKeys[i] == exerciseKey, onClick = { reseedTo(name) })
-                    }
-                }
-                // A name the app doesn't know yet is offered as a new exercise, in
-                // the form it will be saved in.
-                newExerciseToAdd(fields.exercise, knownNames)?.takeIf { it != addedName }?.let { name ->
-                    TextAction(
-                        stringResource(Res.string.log_add_exercise, name),
-                        {
-                            fields = fields.copy(exercise = name)
-                            addedName = name
-                            pickerOpen = false
-                            focusManager.clearFocus()
-                            dirty = true
-                        },
-                        modifier = Modifier.offset(x = -TextActionInset),
-                    )
-                }
-            }
-            // Weight, reps (and the effort row) wait for an exercise: composed all
-            // along at 0dp, so the sheet grows once, when the exercise is picked.
-            Column(
-                modifier = Modifier.fillMaxWidth().shownOnly(chosen),
-                verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
-            ) {
-                if (warmUps.isNotEmpty()) {
-                    FieldLabel(stringResource(Res.string.log_warmup_label), stringResource(Res.string.log_warmup_hint))
-                    WarmUpRow(warmUps, warmUpsDoneKg, weightUnit) { logWarmUp(it) }
-                }
-                // The weight value sits right under the exercise with its one-tap ±
-                // chips; reps and effort (what changes every set) follow, so the effort
-                // row is on screen without scrolling in the gym-floor loop.
-                if (!bodyweightMode) {
-                    // The weight notes ride in the field's own reserved caption slot,
-                    // right under the well (no empty slot plus a second block below);
-                    // an out-of-range buffer swaps them for the range hint.
-                    val notes = weightNoteLines(
-                        enterHint = weightEmpty,
+        if (!loop || beside) heading()
+        // Nothing to enter while a hold is timed: the clock fills it in.
+        if (chosen && !timing) {
+            SetFigures(
+                fields = fields,
+                label = stringResource(if (addedLoad) Res.string.log_field_added_load else Res.string.log_field_weight),
+                weightUnit = weightUnit,
+                weightMax = weightMax,
+                hold = holdMode,
+                hasWeight = !bodyweightMode,
+                addedLoad = addedLoad,
+                weightInvalid = !weightEmpty && !weightValid,
+                weightNote = when {
+                    weightEmpty -> {
                         // A first session with no load to start from: how to pick one.
-                        firstWeightTimes = currentItem?.takeIf { initial == null && it.calis == null }?.firstWeightReps(),
-                        // "Last session" only while today's "Last: …" line and the undo
-                        // row (both naming today's newest set) are absent.
-                        lastTime = currentItem?.last_set?.summary?.takeIf {
-                            initial == null && it.isNotBlank() && lastSet == null && undoEntryId == null
-                        },
-                        // The core's plate breakdown is for the load it prescribed or
-                        // suggested; shown only while the field still holds that load.
-                        plates = currentItem?.let { item ->
-                            val basis = item.load_kg ?: item.suggested_load_kg
-                            val v = fields.weightVerbatim
-                            item.plates_per_side.takeIf {
-                                it.isNotEmpty() && basis != null && fields.weightFresh && v != null &&
-                                    abs(v - basis) < 1e-6
-                            }
-                        },
-                        weightUnit = weightUnit,
-                    )
-                    // The extra bottom step separates the notes from the next field's
-                    // label; with no notes the empty caption slot is gap enough.
-                    Box(Modifier.padding(bottom = if (notes.isEmpty()) 0.dp else Space.Md.dp)) {
-                        KeypadValueField(
-                            if (holdMode || currentItem?.calis != null) {
-                                stringResource(Res.string.log_field_added_load)
-                            } else {
-                                stringResource(Res.string.log_field_weight)
-                            },
-                            weightSuffix(weightUnit), fields.weightText,
-                            active = keypadOpen,
-                            invalid = !weightEmpty && !weightValid,
-                            // kg keeps a two-decimal load (101.25) through a chip; lb is a half-pound grid.
-                            min = 0.0, max = weightMax, decimals = if (weightUnit == WeightUnit.Lb) 1 else 2,
-                            adjustments = plateSteps(weightUnit),
-                            onActivate = { focusManager.clearFocus(); keypadFresh = true; keypadOpen = true },
-                            // Only the ± chips report a whole new value (keys go through the
-                            // keypad below); a plate change needs no keypad, so it folds.
-                            onText = { fields = fields.copy(weightText = trimWeightText(it), weightFresh = false); keypadOpen = false; dirty = true },
-                            hint = notes.joinToString("\n").ifEmpty { null },
+                        val times = currentItem?.takeIf { initial == null && it.calis == null }?.firstWeightReps()
+                        if (times != null) {
+                            stringResource(Res.string.log_hint_first_weight, times)
+                        } else {
+                            stringResource(Res.string.log_hint_enter_weight)
+                        }
+                    }
+                    // The core's plate breakdown is for the load it prescribed or
+                    // suggested; shown only while the field still holds that load.
+                    else -> currentItem?.takeIf { it.plates_per_side.isNotEmpty() && fields.weightFresh }?.let { item ->
+                        val basis = item.load_kg ?: item.suggested_load_kg
+                        val held = fields.weightVerbatim
+                        if (basis == null || held == null || abs(held - basis) >= 1e-6) return@let null
+                        stringResource(
+                            Res.string.log_plates_per_side,
+                            item.plates_per_side.joinToString(" · ") { plateFigure(it) },
+                            weightSuffix(weightUnit),
                         )
                     }
-                    KeypadPanel(keypadOpen, onFold = { keypadOpen = false }) {
-                        NumericKeypad(
-                            fields.weightText,
-                            keypadFresh,
-                            { fields = fields.copy(weightText = it, weightFresh = false); keypadFresh = false; dirty = true },
-                            onDone = { keypadOpen = false },
-                        )
-                    }
-                }
-                if (holdMode) {
-                    val holdLabel = stringResource(Res.string.log_field_hold)
-                    FieldLabel(holdLabel)
-                    ScrollableScaleRow(HoldScale, fields.holdSec, { "$it" }, label = holdLabel) {
-                        fields = fields.copy(holdSec = it); keypadOpen = false; focusManager.clearFocus(); dirty = true
+                },
+                // The band the count sits in, and whether it is per side.
+                countNote = currentItem?.takeIf { it.calis != null || it.reps_high > it.reps_low }?.face_lead,
+                keypad = keypad,
+                keypadFresh = keypadFresh,
+                onOpen = ::openKeypad,
+                onTyped = { field, text ->
+                    fields = fields.typed(field, text)
+                    keypadFresh = false
+                    dirty = true
+                },
+                onStep = ::edit,
+                onFold = { keypad = null },
+                // Timing is for a set being done now.
+                onTimeHold = if (holdMode && loop && !movesOn) {
+                    {
+                        // The rest is over once the lifter holds: its alert would only interrupt.
+                        RestAlarm.cancel(ctx)
+                        keypad = null
+                        holdStart = AppClock.nowMillis()
+                        dirty = true
                     }
                 } else {
-                    // The picked cell is the readout; only a logged count past the tap
-                    // scale (which no cell can show) is spelled out.
-                    val repsLabel = stringResource(Res.string.log_field_reps)
-                    FieldLabel(repsLabel, fields.reps?.takeIf { it > SetRepsScaleMax }?.let { "$it" })
-                    Box(Modifier.testTag("reps-scale")) {
-                        ScrollableScaleRow(RepsScale, fields.reps, { "$it" }, label = repsLabel, initialCenter = UnsetRepsCentre) {
-                            fields = fields.copy(reps = it); keypadOpen = false; focusManager.clearFocus(); dirty = true
-                        }
-                    }
-                }
-            }
-            ObservedAtRow(time.sec, withTime = true) {
-                time.picked = it
-                dirty = true
-            }
+                    null
+                },
+            )
         }
+        if (loop && beside) notes()
+        // Today's loop stamps a set when it is logged; another time is set beside the
+        // exercise, and stays in sight once it is.
+        if (!loop || (time.picked != null && !pickerOpen && chosen)) loggedAt()
+    }
+
+    if (confirmDone) {
+        UnloggedSetDialog(
+            onKeepEditing = { confirmDone = false },
+            onLog = if (saveEnabled) {
+                {
+                    confirmDone = false
+                    if (commitSet()) finishLoop()
+                }
+            } else {
+                null
+            },
+            onDiscard = { confirmDone = false; finishLoop() },
+        )
     }
 
     // Edit a set logged today without leaving the loop (the loop's own state stays
@@ -848,7 +839,7 @@ fun LogSetEditor(
         ) {
             Surface(
                 color = BgSunken,
-                shape = RoundedCornerShape(Space.Card.dp),
+                shape = AppShapes.Card,
                 modifier = Modifier.fillMaxWidth().padding(Space.Md.dp).traversalGroup(),
             ) {
                 Column(Modifier.sheetPadding()) {
@@ -863,7 +854,11 @@ fun LogSetEditor(
                             weightUnit = weightUnit,
                             onClose = closeEdit,
                             onDone = closeEdit,
-                            onSave = onSave,
+                            onSave = {
+                                // Corrected, the set is read back from the core and needs no Undo.
+                                if (logged?.entryId == set.entry_id) logged = null
+                                onSave(it)
+                            },
                         )
                     }
                 }
@@ -872,157 +867,213 @@ fun LogSetEditor(
     }
 }
 
-/** The effort scale, in reps left: 4+ / 3 / 2 / 1 / 0, stored as the RIR-based
- *  RPE the core reads ([rpeOfRepsLeft]; the open-ended cell as its lowest reserve). */
-private val RepsLeftValues = (CoreConstants.OPEN_ENDED_RIR.toInt() downTo 0).map { rpeOfRepsLeft(it.toDouble()) }
+/** How often a timed hold's clock looks at the time. */
+private const val HoldTickMs = 250L
 
-/** Keeps a field group composed (its state and scroll position survive) while it
- *  takes no room, draws nothing and is hidden from TalkBack until [shown]. */
-private fun Modifier.shownOnly(shown: Boolean): Modifier =
-    if (shown) {
-        this
-    } else {
-        clearAndSetSemantics {}.layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            layout(placeable.width, 0) {}
-        }
+/** The logged set as its row reads: "Set 2: 120 kg × 3 · 2 reps left". A set the core did
+ *  not count says so, and one of another exercise than [onScreen] names it. */
+@Composable
+private fun loggedSetText(set: LoggedSet, items: List<PrescriptionView>, onScreen: String): String {
+    val judged = items.firstOrNull { it.exercise == set.exercise }?.logged_sets?.firstOrNull { it.entry_id == set.entryId }
+    return when {
+        set.warmUp -> stringResource(Res.string.log_warmup_logged, set.line)
+        judged?.qualifies == false -> stringResource(Res.string.log_set_line_effort, set.line, stringResource(Res.string.plan_set_not_counted))
+        !sameExercise(set.exercise, onScreen) -> stringResource(Res.string.ui_label_value, set.exercise, set.line)
+        set.number != null -> stringResource(Res.string.log_logged_set, set.number, set.line)
+        else -> stringResource(Res.string.ui_label_value, stringResource(Res.string.log_rest_notif_extra_set), set.line)
     }
-
-private fun repsLeftFigure(rpe: Double): String {
-    val rir = repsLeft(rpe)
-    return if (isOpenEnded(rir)) "${CoreConstants.OPEN_ENDED_RIR.toInt()}+" else "${rir.toInt()}"
 }
 
-/** The effort scale as one row of cells, reps left ("4+" … "0"), filled when
- *  picked; the coach's target is stated in the field label, never drawn on a
- *  cell. Tapping the picked cell clears it ([onPick] null). A stored half-point
- *  effort (from an older entry) matches no cell and is shown in the label
- *  instead. TalkBack reads "2 reps left". */
+/** The session as its line of sets, [current] the exercise the next set belongs to. */
 @Composable
-private fun EffortScaleRow(current: Double?, onPick: (Double?) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("effort-scale").selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-    ) {
-        RepsLeftValues.forEach { v ->
-            val selected = current == v
-            val rir = repsLeft(v)
-            val cd = when {
-                isOpenEnded(rir) -> stringResource(Res.string.log_effort_cd_4plus)
-                rir == 1.0 -> stringResource(Res.string.log_effort_cd_1)
-                else -> stringResource(Res.string.log_effort_cd, repsLeftFigure(v))
+private fun SessionLine(items: List<PrescriptionView>, current: PrescriptionView) {
+    val lifts = remember(items) { items.filter { it.kind == ItemKind.Lift } }
+    val exercises = remember(lifts) { lifts.map { TraceExercise(it.exercise, plannedSetCount(it), it.sets_done) } }
+    SessionTrace(exercises, current = lifts.indexOf(current), labels = false, ground = BgSunken)
+}
+
+/** The exercise search, its quick picks and "+ Add" for a name the app doesn't know. No
+ *  dropdown: typing filters the chips. The keyboard's Done folds it, so it never stays up
+ *  over the in-form keypad. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExercisePicker(
+    text: String,
+    onText: (String) -> Unit,
+    onFocus: (Boolean) -> Unit,
+    quickPicks: List<String>,
+    selectedKey: String,
+    onPick: (String) -> Unit,
+    newName: String?,
+    onAdd: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+        FieldLabel(stringResource(Res.string.log_field_exercise))
+        SearchWell(
+            value = text,
+            onChange = onText,
+            hint = stringResource(Res.string.log_exercise_search_hint),
+            testTag = "exercise-search",
+            imeAction = ImeAction.Done,
+            verticalPadding = Space.Card.dp,
+            bold = true,
+            capitalization = KeyboardCapitalization.Sentences,
+            onFocusChange = onFocus,
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(ChoiceChipGap),
+            verticalArrangement = Arrangement.spacedBy(ChoiceChipGap),
+        ) {
+            val pickKeys = remember(quickPicks) { nameKeys(quickPicks) }
+            quickPicks.forEachIndexed { i, name ->
+                ChoiceChip(name, selected = pickKeys[i] == selectedKey, onClick = { onPick(name) })
             }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .heightIn(min = ActionMinHeight)
-                    .choiceCell(selected)
-                    .selectable(selected = selected, role = Role.RadioButton) { onPick(if (selected) null else v) }
-                    .semantics { contentDescription = cd }
-                    .padding(vertical = Space.Md.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    repsLeftFigure(v),
-                    color = choiceCellContent(selected),
-                    style = Type.Body.merge(TabularFigures).copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
+        }
+        if (newName != null) {
+            TextAction(stringResource(Res.string.log_add_exercise, newName), { onAdd(newName) }, modifier = Modifier.offset(x = -TextActionInset))
+        }
+    }
+}
+
+/**
+ * The next set's figures in one card, each a tap away from the keypad. A barbell set leads
+ * with its weight; a calisthenics set or a hold with its count, the weight added to body
+ * weight under it. The keypad stands in for the other figure while it is open.
+ */
+@Composable
+private fun SetFigures(
+    fields: SetEditorState,
+    label: String,
+    weightUnit: WeightUnit,
+    weightMax: Double,
+    hold: Boolean,
+    hasWeight: Boolean,
+    addedLoad: Boolean,
+    weightInvalid: Boolean,
+    weightNote: String?,
+    countNote: String?,
+    keypad: SetField?,
+    keypadFresh: Boolean,
+    onOpen: (SetField) -> Unit,
+    onTyped: (SetField, String) -> Unit,
+    onStep: (SetEditorState) -> Unit,
+    onFold: () -> Unit,
+    onTimeHold: (() -> Unit)?,
+) {
+    val count = if (hold) SetField.Hold else SetField.Reps
+    val order = when {
+        !hasWeight -> listOf(count)
+        addedLoad -> listOf(count, SetField.Weight)
+        else -> listOf(SetField.Weight, count)
+    }
+    PlainCard(contentPadding = PaddingValues(Space.Screen.dp), spacing = if (loopIsCompact()) Space.Md.dp else Space.Card.dp) {
+        order.forEachIndexed { i, field ->
+            if (keypad != null && keypad != field) return@forEachIndexed
+            if (i > 0 && keypad == null) HorizontalDivider(color = Hairline)
+            val style = when {
+                order.size == 1 -> Type.FigureLg
+                i == 0 -> Type.FigureEntry
+                else -> Type.FigureMd
+            }
+            val value = fields.buffer(field)
+            if (field == SetField.Weight) {
+                val unit = weightSuffix(weightUnit)
+                val by = plateStep(weightUnit)
+                val kg = value.toDoubleOrNull()
+                // kg keeps a two-decimal load (101.25) through a step; lb is a half-pound grid.
+                val decimals = if (weightUnit == WeightUnit.Lb) 1 else 2
+                FigureField(
+                    label, value, unit, style,
+                    steps = listOf(-by, by).map { d ->
+                        FigureStep(d, unit, kg?.let {
+                            { onStep(fields.typed(field, trimWeightText(formatFixed((it + d).coerceIn(0.0, weightMax), decimals)))) }
+                        })
+                    },
+                    active = keypad == field,
+                    onOpen = { onOpen(field) },
+                    // Kept free while there is nothing to say, so that the card holds still.
+                    caption = if (weightInvalid) {
+                        stringResource(Res.string.ui_keypad_range_hint, formatFixed(0.0, decimals), formatFixed(weightMax, decimals), unit)
+                    } else {
+                        weightNote ?: if (addedLoad) null else ""
+                    },
+                    invalid = weightInvalid,
+                    zeroWord = if (addedLoad && kg == 0.0) stringResource(Res.string.log_field_bodyweight) else null,
+                )
+            } else {
+                val n = value.toIntOrNull()
+                val unit = if (hold) stringResource(Res.string.log_unit_seconds) else pluralStringResource(Res.plurals.log_unit_reps, n ?: 0)
+                val by = if (hold) HoldStepSec else 1
+                FigureField(
+                    stringResource(if (hold) Res.string.log_field_hold else Res.string.log_field_reps), value, unit, style,
+                    steps = listOf(-by, by).map { d ->
+                        FigureStep(d.toDouble(), unit, n?.let { { onStep(fields.typed(field, "${(it + d).coerceIn(1, SetCountMax)}")) } })
+                    },
+                    active = keypad == field,
+                    onOpen = { onOpen(field) },
+                    caption = countNote,
                 )
             }
+            if (keypad == field) {
+                KeypadPanel(true, onFold = onFold) {
+                    // Done beside the digits keeps the keypad to four rows. A large font
+                    // needs the wider keys.
+                    CompositionLocalProvider(LocalKeypadBeside provides (LocalKeypadBeside.current || LocalDensity.current.fontScale <= KeypadBesideFontScale)) {
+                        NumericKeypad(value, keypadFresh, { onTyped(field, it) }, allowDecimal = field == SetField.Weight, onDone = onFold)
+                    }
+                }
+            }
+        }
+        if (onTimeHold != null && keypad == null) {
+            SecondaryButton(stringResource(Res.string.log_hold_start), onTimeHold, Modifier.fillMaxWidth())
         }
     }
 }
 
-/** The captions under the set editor's weight value: the "enter a weight" nudge
- *  while it is empty (on a first session with no load to start from, how to pick
- *  one: a weight you could lift about [firstWeightTimes] times), the athlete's
- *  last top set of this movement from a prior session ("Last time: 60 kg × 8 @
- *  RPE 7"), and the plates to load on each side of the bar for the prescribed
- *  load. At most two at once (the nudge only shows for an empty field, the plates
- *  only for the prescribed load), which is what the field's two-line caption slot
- *  holds. */
+private const val KeypadBesideFontScale = 1.3f
+
+/** The effort of the set about to be logged, in reps left: the RIR the core derives the
+ *  RPE from. [afterSet] names that set; [target] is only a hint. */
 @Composable
-private fun weightNoteLines(
-    enterHint: Boolean,
-    firstWeightTimes: Int?,
-    lastTime: String?,
-    plates: List<Double>?,
-    weightUnit: WeightUnit,
-): List<String> =
-    listOfNotNull(
-        when {
-            !enterHint -> null
-            firstWeightTimes != null -> stringResource(Res.string.log_hint_first_weight, firstWeightTimes)
-            else -> stringResource(Res.string.log_hint_enter_weight)
+private fun ColumnScope.EffortField(picked: Double?, target: Double?, afterSet: Int?, onPick: (Double?) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            FieldLabel(
+                if (afterSet != null) stringResource(Res.string.log_effort_after_set, afterSet) else stringResource(Res.string.log_field_rpe),
+                when {
+                    // An older half-point effort matches no cell: say it.
+                    picked != null && picked !in RepsLeftValues -> repsLeftFigure(picked)
+                    target != null -> stringResource(Res.string.log_rpe_target_hint, repsLeftFigure(target))
+                    picked != null -> null
+                    else -> stringResource(Res.string.log_optional)
+                },
+            )
+        }
+        GlossaryInfo("rpe")
+    }
+    EffortScaleRow(picked, onPick)
+}
+
+/** "Log this set before closing?" over a set that was changed and not logged. [onLog] is
+ *  null while the set can't be logged. */
+@Composable
+private fun UnloggedSetDialog(onKeepEditing: () -> Unit, onLog: (() -> Unit)?, onDiscard: () -> Unit) {
+    AppDialog(
+        onDismiss = onKeepEditing,
+        title = { Text(stringResource(Res.string.log_finish_unsaved_title)) },
+        text = { Text(stringResource(Res.string.log_finish_unsaved_body)) },
+        confirmButton = {
+            if (onLog != null) TextButton(onClick = onLog) { Text(stringResource(Res.string.log_finish_log_it)) }
         },
-        lastTime?.let { stringResource(Res.string.log_last_time, it) },
-        plates?.let { p ->
-            stringResource(Res.string.log_plates_per_side, p.joinToString(" · ") { plateFigure(it) }, weightSuffix(weightUnit))
+        dismissButton = {
+            Row {
+                TextButton(onClick = onKeepEditing) { Text(stringResource(Res.string.log_keep_editing)) }
+                TextButton(onClick = onDiscard) { Text(stringResource(Res.string.log_discard_confirm), color = DangerText) }
+            }
         },
     )
-
-/** The warm-up row on set 1 of a barbell lift: one cell per step ("Bar", then
- *  the figures) with its reps under it, each a single tap that logs that
- *  warm-up. A step whose load is already logged as a warm-up today ([doneKg])
- *  is filled and its reps line reads "✓ ×5"; it stays tappable for a repeat.
- *  The ✓ sits on the shorter reps line, not beside the load: at 200 % font a
- *  quarter-width cell holds "62.5" but not "✓ 62.5". */
-@Composable
-private fun WarmUpRow(steps: List<WarmUpStep>, doneKg: List<Double>, weightUnit: WeightUnit, onLog: (WarmUpStep) -> Unit) {
-    val barLabel = stringResource(Res.string.log_warmup_bar)
-    val doneState = stringResource(Res.string.log_warmup_done_state)
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("warmup-row"),
-        horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-    ) {
-        steps.forEach { step ->
-            val done = doneKg.any { abs(it - step.kg) < 1e-3 }
-            val load = "${loadFigure(step.kg, weightUnit)}\u00A0${weightSuffix(weightUnit)}"
-            val cd = stringResource(Res.string.log_warmup_cd, "$load × ${step.reps}")
-            val figure = if (step.bar) barLabel else loadFigure(step.kg, weightUnit)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .heightIn(min = ActionMinHeight)
-                    .choiceCell(done)
-                    .clickable(role = Role.Button) { onLog(step) }
-                    .semantics {
-                        contentDescription = cd
-                        if (done) stateDescription = doneState
-                    }
-                    .padding(vertical = Space.Sm.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    figure,
-                    color = choiceCellContent(done),
-                    style = Type.Body.merge(TabularFigures),
-                    maxLines = 1,
-                )
-                Text(
-                    if (done) "\u2713\u00A0\u00D7${step.reps}" else "\u00D7${step.reps}",
-                    color = choiceCellContent(done),
-                    style = Type.Caption.merge(TabularFigures),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
 }
-
-/** New-entry reps tap-scale ceiling. The core accepts far higher counts and the
- *  EDIT path preserves an out-of-range seed, but the tap scale needs a bound
- *  that covers high-rep calisthenics (air squats, push-ups) without a 10k-cell row. */
-private const val SetRepsScaleMax = 200
-
-private val RepsScale = (1..SetRepsScaleMax).toList()
-private val HoldScale = HoldSecRange.toList()
-
-/** Where an unset reps scale opens: the common 8–10 band in view. */
-private const val UnsetRepsCentre = 9
 
 /** Tells [RestAlarm] the set loop is on a resumed screen, so its own rest cue
  *  covers the rest end and no notification is posted. Lives for the whole loop

@@ -294,7 +294,7 @@ class FloatingNavBarTest {
         rule.typeWeight("60")
         rule.tapEditorPrimary()
         rule.waitForState { EventDispatcher.model.value!!.lifts.any { it.exercise == exercise } }
-        rule.onNode(hasText(str(R.string.log_set_done)) and hasClickAction()).scrollClearOfChrome().performClick()
+        rule.onNode(hasText(str(R.string.log_set_done)) and hasClickAction()).performClick()
         rule.waitForIdle()
         assertEquals("the sheet closed", 0, rule.countOf(hasTestTag("editor-primary")))
         rule.onNode(hasText(str(R.string.main_dest_history)) and isSelected()).assertExists()

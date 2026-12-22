@@ -173,6 +173,8 @@ object Type {
     val FigureSm = figure(30.sp)
     /** A figure that heads a card or a screen's summary. */
     val FigureMd = figure(44.sp)
+    /** The first of two figures set in one card: the weight over the reps. */
+    val FigureEntry = figure(58.sp)
     /** The one figure of a card: the weight to lift, a new best, a run's distance. */
     val FigureLg = figure(80.sp)
     /** The rest clock, read from across a rack. */

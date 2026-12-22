@@ -311,4 +311,48 @@ class RatingScaleTest {
             LocaleList.setDefault(deviceLocales)
         }
     }
+
+    /** Going from a set of 8 to an exercise of 12 to 20 shows its own count, not the last
+     *  one's (the reps row used to stay scrolled where the first exercise left it). */
+    @Test
+    fun theRepsFollowTheExercise() {
+        Locale.setDefault(Locale.US)
+        val row = PrescriptionView(exercise = "Row", sets = 1, reps_low = 8, reps_high = 8, load_kg = 60.0, sets_done = 1, done = true)
+        val calf = PrescriptionView(exercise = "Calf raise", sets = 3, reps_low = 12, reps_high = 20, load_kg = 40.0)
+        setLoop(row, SessionPlanView(items = listOf(row, calf)))
+        rule.onNodeWithTag("editor-primary").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("${str(R.string.log_field_reps)}, 16 ${plural(R.plurals.log_unit_reps, 16)}").assertExists()
+        rule.onNodeWithTag("loop-exercise").assert(hasText("Calf raise"))
+    }
+
+    /** A set the core refuses is taken back: no mark, no Undo, no rest, and what was
+     *  entered is there to log again. */
+    @Test
+    fun aRefusedSetIsTakenBackWithItsFields() {
+        Locale.setDefault(Locale.US)
+        EventDispatcher.model.value = ViewModel()
+        val squat = PrescriptionView(exercise = "Back squat", sets = 4, reps_low = 3, reps_high = 3, load_kg = 120.0, rest_sec = 180)
+        val sent = mutableListOf<app.milestone.Event>()
+        setLoop(squat, SessionPlanView(items = listOf(squat)), sent::add)
+        val twoLeft = hasContentDescription(str(R.string.log_effort_cd, "2")) and isSelectable()
+        rule.onNode(twoLeft).performClick()
+        rule.onNodeWithTag("editor-primary").performClick()
+        assertEquals(1, sent.size)
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText(str(R.string.log_undo))).fetchSemanticsNodes().isEmpty() }
+        rule.waitForIdle()
+        rule.onNodeWithText(setHeader(1, 4)).assertExists()
+        rule.onNode(twoLeft and androidx.compose.ui.test.isSelected()).assertExists()
+        assertNull(app.milestone.RestAlarm.running.value)
+    }
+
+    private fun setLoop(item: PrescriptionView, session: SessionPlanView, onSave: (app.milestone.Event) -> Unit = {}) = rule.setContent {
+        MilestoneTheme {
+            Column(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalEditorPinnedActions provides true) {
+                    LogSetEditor(prescription = item, planSession = session, weightUnit = WeightUnit.Kg, onSave = onSave)
+                }
+            }
+        }
+    }
 }
