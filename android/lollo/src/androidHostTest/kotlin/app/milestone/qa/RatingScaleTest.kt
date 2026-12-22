@@ -49,6 +49,7 @@ import app.milestone.WeightUnit
 import app.milestone.WorkoutType
 import app.milestone.localizedDayFormatter
 import app.milestone.planDayObservedAt
+import app.milestone.todayEpochDay
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -268,7 +269,7 @@ class RatingScaleTest {
             summary = "Pause Squat 3×5", exercise = "Pause Squat", sets = 3, reps_low = 5, reps_high = 5, load_kg = 100.0,
         )
         AppliedCueLoads.record(item, 140.0)
-        val pastNoon = planDayObservedAt(java.time.LocalDate.now().minusDays(2).toEpochDay())
+        val pastNoon = planDayObservedAt(todayEpochDay() - 2)
         rule.setContent {
             MilestoneTheme {
                 Column(Modifier.fillMaxSize()) {

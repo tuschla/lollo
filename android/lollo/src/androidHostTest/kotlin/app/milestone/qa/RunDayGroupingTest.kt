@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
+import app.milestone.AppClock
 import app.milestone.DistanceUnit
 import app.milestone.RunResultView
 import app.milestone.HistoryDestination
@@ -165,7 +166,7 @@ class RunDayGroupingTest {
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun historyShowsNoProgressChartUntilARunHasADistance() {
-        val nowSec = System.currentTimeMillis() / 1000
+        val nowSec = AppClock.nowSec()
         val unmeasurable = RunResultView(
             distance_km = 0.0, duration_min = 30.0, entry_id = 1,
             started_at = nowSec - 5400, observed_at = nowSec - 3600,
