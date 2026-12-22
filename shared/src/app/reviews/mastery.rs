@@ -141,10 +141,15 @@ fn max_gain(
                     gain,
                     MasteryKind::MaxGain {
                         exercise: s.exercise.clone(),
-                        all_time: cx
-                            .bests
-                            .get(i)
-                            .is_some_and(|b| b.kind == BestKind::EstimatedMax),
+                        // An earlier set of the day may hold the best, with this
+                        // one too little above it to be another.
+                        all_time: day_sets.iter().any(|&j| {
+                            cx.bests.same_exercise(i, j)
+                                && cx
+                                    .bests
+                                    .get(j)
+                                    .is_some_and(|b| b.kind == BestKind::EstimatedMax)
+                        }),
                         e1rm: e1,
                         prior,
                         weight: s.weight_kg,
