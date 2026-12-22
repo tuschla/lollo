@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.widget.IOS_WIDGET_PAYLOAD_VERSION
@@ -115,17 +116,18 @@ class GeneratedSourcesTest {
         "callout" to 16, "subheadline" to 15, "footnote" to 13, "caption" to 12, "caption2" to 11,
     ).minWith(compareBy<Pair<String, Int>> { kotlin.math.abs(it.second - sp) }.thenByDescending { it.second }).first
 
+    /** The PostScript name of each `res/font` file by its weight ([AppFontFamily]). */
+    private val faces = mapOf(
+        FontWeight.Normal to "SchibstedGrotesk-Regular",
+        FontWeight.Medium to "SchibstedGrotesk-Medium",
+        FontWeight.Bold to "SchibstedGrotesk-Bold",
+        FontWeight.ExtraBold to "SchibstedGrotesk-ExtraBold",
+    )
+
     private fun font(style: TextStyle): String = buildString {
-        append("Font.system(.").append(textStyle(style.fontSize.value)).append(')')
-        when (style.fontWeight ?: FontWeight.Normal) {
-            FontWeight.Normal -> Unit
-            FontWeight.Medium -> append(".weight(.medium)")
-            FontWeight.SemiBold -> append(".weight(.semibold)")
-            FontWeight.Bold -> append(".weight(.bold)")
-            FontWeight.ExtraBold -> append(".weight(.heavy)")
-            FontWeight.Black -> append(".weight(.black)")
-            else -> error("no iOS weight for ${style.fontWeight}")
-        }
+        val sp = style.fontSize.value
+        val face = faces[style.fontWeight] ?: error("no font file for ${style.fontWeight}")
+        append("Font.custom(\"").append(face).append("\", size: ").append(sp).append(", relativeTo: .").append(textStyle(sp)).append(')')
         if (style.fontFeatureSettings?.contains("tnum") == true) append(".monospacedDigit()")
     }
 
@@ -133,19 +135,25 @@ class GeneratedSourcesTest {
     fun swiftWidgetTheme() {
         val fonts = linkedMapOf(
             "display" to Type.Display,
+            // A small card's hero figure: a size down, so the title, the figure, its
+            // pace and the button fit a small widget's height.
+            "displaySmall" to Type.Display.copy(fontSize = 26.sp),
             "title" to Type.Title,
             "body" to Type.Body,
             "bodyBold" to Type.BodyBold,
             "caption" to Type.Caption,
+            "button" to Type.CaptionBold,
             "overline" to Type.Overline,
             "overlineRegular" to Type.Overline.copy(fontWeight = FontWeight.Normal),
             "chip" to Type.Chip,
         )
         val source = buildString {
             append("// ").append(header).append('\n')
-            append("// From Theme.kt's Type and Space: each type token in the iOS text style nearest its size.\n\n")
+            append("// From Theme.kt's Type and Space: each type token at its size, growing with the iOS text style nearest to it.\n\n")
             append("import SwiftUI\n\n")
             append("enum WidgetType {\n")
+            append("    /// The font files' PostScript names (res/font).\n")
+            append("    static let faces = [").append(faces.values.joinToString { "\"$it\"" }).append("]\n")
             for ((name, style) in fonts) append("    static let ").append(name).append(" = ").append(font(style)).append('\n')
             append("    static let overlineTracking: CGFloat = ").append(Type.Overline.letterSpacing.value).append('\n')
             append("}\n\n")
@@ -156,6 +164,29 @@ class GeneratedSourcesTest {
             append("}\n")
         }
         check(File(ios, "LolloWidgets/WidgetTheme.swift"), source)
+    }
+
+    /** The names above are the ones the font files carry, every file has its line in the
+     *  extension's `UIAppFonts`, and only the digits are tabular: a "." or ":" as wide
+     *  as a digit sets "5.5 km" as "5 . 5 km". */
+    @Test
+    fun fontFiles() {
+        val files = File(REPO_ROOT, "android/lollo/src/androidMain/res/font").listFiles()!!.sortedBy { it.name }
+        val fonts = files.map { java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, it) }
+        assertEquals(faces.values.toSet(), fonts.map { it.psName }.toSet())
+        val plist = File(ios, "LolloWidgets/Info.plist").readText()
+        val listed = Regex("<key>UIAppFonts</key>\\s*<array>(.*?)</array>", RegexOption.DOT_MATCHES_ALL).find(plist)!!.groupValues[1]
+        assertEquals(files.map { it.name }, Regex("<string>(.*?)</string>").findAll(listed).map { it.groupValues[1] }.toList())
+
+        fun width(text: String, tabular: Boolean, id: Int) = android.graphics.Paint().apply {
+            typeface = res.getFont(id)
+            textSize = 100f
+            if (tabular) fontFeatureSettings = "tnum"
+        }.measureText(text)
+        for (id in listOf(R.font.schibsted_grotesk_regular, R.font.schibsted_grotesk_extrabold)) {
+            assertEquals("1 and 8 share a width in a clock", width("8", true, id), width("1", true, id), 0.01f)
+            for (mark in listOf(".", ":", ",")) assertEquals("\"$mark\" keeps its width", width(mark, false, id), width(mark, true, id), 0.01f)
+        }
     }
 
     /** The string resources the Swift side names by key (widget and control

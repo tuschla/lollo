@@ -85,6 +85,10 @@ targets:
     sources:
       - path: LolloWidgets
       - path: Shared
+      # Schibsted Grotesk, named in Info.plist's UIAppFonts. The app itself reads
+      # the copy in the Kotlin framework's Compose resources.
+      - path: ../android/lollo/src/androidMain/res/font
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: LolloWidgets
@@ -114,6 +118,8 @@ targets:
       - path: LolloWidgetsTests
         excludes:
           - Info.plist
+      - path: ../android/lollo/src/androidMain/res/font
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(LOLLO_BUNDLE_ID).widgets-tests"
