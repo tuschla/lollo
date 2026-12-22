@@ -207,4 +207,55 @@ class LiveRunNotificationTest {
         assertEquals("the start re-posts it", "0:00", posted().shortCriticalText)
         controller.destroy()
     }
+
+    /** An open main step tells the runner to tap "Skip step": the notification has
+     *  that action beside Pause and Stop, and it moves on to the strides. After the
+     *  last step it goes. */
+    @Test
+    fun aGuidedStepCanBeSkippedFromTheNotification() {
+        shadowOf(ctx as Application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val structure = RunStructureView(strides_reps = 1, strides_sec = 20)
+        RunSession.followPlan(PrescriptionView(run_head = "5 km", run_structure = structure, kind = ItemKind.Run))
+        fun intent(action: String) = Intent(ctx, RunTrackingService::class.java).setAction("app.milestone.action.$action")
+        val controller = Robolectric.buildService(RunTrackingService::class.java, intent("ARM")).create().startCommand(0, 1)
+        controller.withIntent(intent("START_NOW")).startCommand(0, 2)
+        val nm = shadowOf(ctx.getSystemService(NotificationManager::class.java))
+        fun posted(): Notification = nm.getNotification(AndroidIds.RUN_NOTIFICATION)
+        fun actions() = posted().actions.map { it.title.toString() }
+        val skip = ctx.getString(R.string.track_step_skip)
+        try {
+            assertEquals(listOf(ctx.getString(R.string.track_action_pause), skip, ctx.getString(R.string.track_btn_stop)), actions())
+            var startId = 3
+            while (RunSession.stepProgress.value?.finished == false) {
+                val before = RunSession.stepProgress.value!!.index
+                val tap = shadowOf(posted().actions.single { it.title.toString() == skip }.actionIntent).savedIntent
+                controller.withIntent(tap).startCommand(0, startId++)
+                assertEquals("one step on", before + 1, RunSession.stepProgress.value!!.index)
+            }
+            assertFalse("nothing left to skip", skip in actions())
+            assertTrue("the run still records", RunSession.tracking.value)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    /** The notification has a Skip step button, so its line names it; the iOS
+     *  activity has none, so its step line does not. A bounded step reads the same
+     *  in both. */
+    @Test
+    fun onlyTheNotificationsLineNamesSkipStep() {
+        fun text(step: RunStep, remainingM: Int?) = runSurfaceText(
+            RunSurfaceState(
+                RunSurfacePhase.Recording, movingSec = 1421, distanceKm = 4.12, paceMinPerKm = Double.NaN, miles = false,
+                step = StepProgress(step, index = 0, total = 2, remainingSec = null, remainingM = remainingM, next = null),
+            ),
+            ctx.resources,
+        )
+        val hint = ctx.getString(R.string.track_step_open)
+        val open = text(RunStep(RunStepKind.Main), remainingM = null)
+        assertTrue(open.line, open.line.contains(hint))
+        assertEquals(ctx.getString(R.string.track_step_main), open.step)
+        val rep = text(RunStep(RunStepKind.Rep, number = 2, count = 6, distanceM = 400), remainingM = 320)
+        assertTrue(rep.step, rep.line.startsWith(rep.step!!) && rep.step.contains("320 m"))
+    }
 }
