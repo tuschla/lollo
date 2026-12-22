@@ -1,4 +1,5 @@
 import java.time.Duration
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The whole app (UI, platform code, manifest components, resources) as a Kotlin
@@ -193,6 +194,9 @@ tasks.withType<Test>().configureEach {
     // set up shared memory; without this export every @Config(sdk = [36]) test fails
     // at setup with "Failed to interact with raw FileDescriptor internals".
     jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+    // Without this the console names a failure's class and line only, and CI keeps no
+    // test report to read its message in.
+    testLogging.exceptionFormat = TestExceptionFormat.FULL
     // A hang fails the task instead of holding CI until its job timeout: the full
     // suite runs in well under this.
     timeout.set(Duration.ofMinutes(30))

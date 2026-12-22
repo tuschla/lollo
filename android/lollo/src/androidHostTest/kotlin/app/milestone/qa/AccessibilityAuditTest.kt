@@ -965,7 +965,7 @@ class AccessibilityAuditTest : UiProbeTest() {
     }
 
     private fun assertNoFindings() {
-        if (findings.isNotEmpty()) throw AssertionError("${findings.size} accessibility findings:\n" + findings.values.take(40).joinToString("\n"))
+        if (findings.isNotEmpty()) throw AssertionError("${findings.size} accessibility findings:\n" + findings.values.joinToString("\n"))
     }
 
     companion object {
