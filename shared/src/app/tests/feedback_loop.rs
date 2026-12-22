@@ -1000,3 +1000,50 @@ fn a_day_of_short_sets_is_not_praised_as_hitting_the_target_reps() {
         "every set was short: {msg}"
     );
 }
+
+/// The note on a lift that felt too hard names the weight the plan sets next,
+/// not "the same weight" when the plan sets another one.
+#[test]
+fn a_hard_lift_note_names_the_weight_the_plan_sets_next() {
+    for (rpe, opener) in [
+        (9.0, "felt harder than planned"),
+        (10.0, "with no reps left"),
+    ] {
+        let baseline = log_set("Bench press", 100.0, 5, 8.0, (POS_MON - 3) * DAY_SEC);
+        let (app, mut model) = planned_on(strength_profile(), [baseline], POS_MON);
+        let bench = |app: &Engine, model: &Model, day: i64| {
+            day_row(app, model, day)
+                .items
+                .into_iter()
+                .find(|i| i.exercise == "Bench press")
+                .expect("a bench press day")
+        };
+        let today = bench(&app, &model, POS_MON);
+        let kg = today.load_kg.expect("an anchored weight");
+        for item in day_row(&app, &model, POS_MON).items {
+            let hard = item.exercise == "Bench press";
+            for k in 0..i64::from(item.sets) {
+                let ev = log_set(
+                    &item.exercise,
+                    item.load_kg.unwrap_or(60.0),
+                    u32::from(item.reps_high),
+                    if hard { rpe } else { 7.0 },
+                    POS_MON * DAY_SEC + 17 * HOUR + k * 180,
+                );
+                app.update(ev, &mut model).expect_only_render();
+            }
+        }
+        let next = bench(&app, &model, POS_MON + 2);
+        let next_kg = next.load_kg.expect("an anchored weight");
+        assert_ne!(next_kg, kg, "the next bench day has its own weight");
+        let note = app.view(&model).feedback.expect("a note").message;
+        assert!(note.contains(opener), "{note}");
+        assert!(!note.contains("same weight"), "{note}");
+        let set = format!(
+            "set at {} for {} reps",
+            fmt_weight(next_kg, false),
+            next.reps_high
+        );
+        assert!(note.contains(&set), "{note} vs {set}");
+    }
+}

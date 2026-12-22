@@ -173,7 +173,7 @@ impl App for Engine {
         } = feedback_section(
             &cx,
             &v,
-            &week_plan,
+            (&week_plan, &next_week_plan),
             derived_exec.as_ref(),
             derived_wellness_streak,
             weight_lb,
@@ -726,7 +726,7 @@ struct FeedbackSection {
 fn feedback_section(
     cx: &ViewCtx,
     v: &Verdicts,
-    week_plan: &[SessionPlanView],
+    (week_plan, next_week_plan): (&[SessionPlanView], &[SessionPlanView]),
     derived_exec: Option<&DerivedExec>,
     derived_wellness_streak: Option<u8>,
     weight_lb: bool,
@@ -750,6 +750,7 @@ fn feedback_section(
         today_session: model
             .today_epoch_day
             .and_then(|t| week_plan.iter().find(|s| s.epoch_day == t)),
+        plan: (week_plan, next_week_plan),
         mastery: mastery.as_ref(),
         track_split: feedback_track_split(model, &cx.runs),
         spike,

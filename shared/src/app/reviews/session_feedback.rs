@@ -96,6 +96,8 @@ pub(in crate::app) struct FeedbackCtx<'a> {
     /// Today's plan session: a past day's lift note expires once that lift's
     /// next session is today.
     pub(in crate::app) today_session: Option<&'a SessionPlanView>,
+    /// This and next week's plan rows: what the judged lift does next.
+    pub(in crate::app) plan: (&'a [SessionPlanView], &'a [SessionPlanView]),
     pub(in crate::app) mastery: Option<&'a Mastery>,
     /// GPS-derived second-half slowdown of the latest tracked even-effort run.
     pub(in crate::app) track_split: Option<TrackSplit>,
@@ -249,6 +251,7 @@ pub(in crate::app) fn build_feedback(c: FeedbackCtx) -> Option<Feedback> {
         signal_count: w.map_or(0, |w| w.safety.signal_count()),
         recovery_week_active: c.recovery_week_active,
         lighter_next,
+        next_set: next_set(&c, lift.as_ref()),
         double_progression,
         plain: verbosity.minimize_jargon,
         weight_lb: c.weight_lb,
@@ -309,6 +312,43 @@ fn lighter_next(cx: &ViewCtx, lift: Option<&LiftEval>) -> bool {
             .load_frac_for(&o.exercise)
             .is_some_and(|d| matches!(d.cause, crate::plan::DerateCause::E1rmDrop))
     })
+}
+
+/// The weight the plan sets for a lift's next session, and its reps as shown.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::app) struct NextSet {
+    kg: f64,
+    reps: String,
+}
+
+/// What the plan sets for the judged lift the next time it comes up (`None`
+/// when no planned row carries a weight for it).
+fn next_set(c: &FeedbackCtx, lift: Option<&LiftEval>) -> Option<NextSet> {
+    let o = lift?.detail.as_ref()?;
+    let judged = o.day?;
+    let (this_week, next_week) = c.plan;
+    this_week
+        .iter()
+        .chain(next_week)
+        .filter(|row| row.epoch_day > judged && !row.status.is_done())
+        .filter(|row| {
+            c.cx.model
+                .today_epoch_day
+                .is_none_or(|t| row.epoch_day >= t)
+        })
+        .flat_map(|row| &row.items)
+        .find(|it| it.is_lift() && crate::exercise::same_movement(&it.exercise, &o.exercise))
+        .and_then(|it| {
+            let reps = if it.reps_low < it.reps_high {
+                format!("{}–{} reps", it.reps_low, it.reps_high)
+            } else {
+                fmt_reps(it.reps_high.into())
+            };
+            Some(NextSet {
+                kg: it.load_kg?,
+                reps,
+            })
+        })
 }
 
 fn card_message(ctx: &MessageCtx, held: bool, female_user: bool) -> String {
@@ -498,6 +538,8 @@ pub(in crate::app) struct MessageCtx<'a> {
     pub(in crate::app) recovery_week_active: bool,
     /// The plan derated this lift's next session (AUTOREG-E1RM-GATE-001).
     pub(in crate::app) lighter_next: bool,
+    /// What the plan sets for this lift's next session.
+    pub(in crate::app) next_set: Option<NextSet>,
     pub(in crate::app) double_progression: bool,
     /// Beginner copy: plain words, no RIR/e1RM terms (feedback-023).
     pub(in crate::app) plain: bool,
@@ -531,6 +573,22 @@ impl<'a> MessageCtx<'a> {
             | (Some(Trigger::RunCompleted | Trigger::IntervalMastery), _) => None,
             _ => self.lift_name(),
         }
+    }
+
+    /// The plan's weight for `o`'s next session as a sentence, when it is not
+    /// the weight just lifted: "keep the same weight" would then contradict it.
+    fn other_weight_next(&self, o: &LiftOutcome) -> Option<String> {
+        let next = self.next_set.as_ref()?;
+        let kg = fmt_weight(next.kg, self.weight_lb);
+        if o.load_kg
+            .is_some_and(|l| fmt_weight(l, self.weight_lb) == kg)
+        {
+            return None;
+        }
+        Some(format!(
+            "Your next {} session is set at {kg} for {}.",
+            o.exercise, next.reps
+        ))
     }
 
     /// " at 70 kg": the lift's top-set load; empty when unknown.
@@ -724,8 +782,12 @@ fn neutral_message(m: &MessageCtx) -> String {
         (Some(Trigger::HarderThanPlanned), Some(l)) => {
             let (a, t) = (l.rir_actual.unwrap_or(0), l.rir_target.unwrap_or(0));
             let who = m.lift_name().unwrap_or("That");
+            let next = m
+                .detail()
+                .and_then(|o| m.other_weight_next(o))
+                .unwrap_or_else(|| "Keep the same weight next time.".to_string());
             format!(
-                "{who} felt harder than planned ({}, target {}). Keep the same weight next time.",
+                "{who} felt harder than planned ({}, target {}). {next}",
                 reserve(a),
                 reserve(t)
             )
@@ -743,8 +805,12 @@ fn corrective_message(m: &MessageCtx) -> String {
         Some(Trigger::RepsMetAtRir0) => {
             let t = m.lift.and_then(|l| l.rir_target).unwrap_or(2);
             let on = m.lift_name().map(|n| format!(" on {n}")).unwrap_or_default();
+            let next = match detail.and_then(|o| m.other_weight_next(o)) {
+                Some(set) => format!("{set} Go slightly lighter if it feels this hard again."),
+                None => "Keep the same weight next time, or go slightly lighter.".to_string(),
+            };
             format!(
-                "You hit the reps{on} with {} (target {}). Keep the same weight next time, or go slightly lighter.",
+                "You hit the reps{on} with {} (target {}). {next}",
                 reserve(0),
                 reserve(t)
             )
@@ -765,6 +831,8 @@ fn corrective_message(m: &MessageCtx) -> String {
                         o.exercise,
                         autoreg::E1RM_NOISE_FRAC * 100.0
                     )
+                } else if let Some(set) = m.other_weight_next(o) {
+                    format!(" {set} Aim to finish every set.")
                 } else {
                     " Keep the same weight next time and aim to finish every set.".to_string()
                 };
