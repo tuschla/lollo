@@ -1,29 +1,27 @@
 package app.milestone
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -42,13 +40,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.milestone.resources.Res
@@ -86,8 +85,8 @@ import app.milestone.resources.main_import_refused_run
 import app.milestone.resources.main_import_replace_body
 import app.milestone.resources.main_import_replace_confirm
 import app.milestone.resources.main_import_replace_title
-import app.milestone.resources.main_label_distance_units
 import app.milestone.resources.main_label_distance_cues
+import app.milestone.resources.main_label_distance_units
 import app.milestone.resources.main_label_keep_screen_on
 import app.milestone.resources.main_label_rest_alert
 import app.milestone.resources.main_label_show_route_maps
@@ -202,7 +201,7 @@ internal fun ProfileDestination(
                         if (shift != 0f) scope.launch { listState.scrollBy(shift) }
                     },
                 contentPadding = PaddingValues(start = gutter, end = gutter, top = Space.Screen.dp, bottom = Space.Screen.dp + chromeInset),
-                verticalArrangement = Arrangement.spacedBy(Space.Screen.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.Lg.dp),
             ) {
                 CalculatorsSection(model, onOpen = { activeTool = it })
                 UnitsSection(ctx, model, onEvent)
@@ -222,8 +221,8 @@ internal fun ProfileDestination(
 private const val ITEMS_AFTER_PLAN_ANSWERS = 1
 
 /**
- * "Your plan answers": one item holding a whole-row tile (like the other Profile
- * action tiles, its chevron turning as it opens) that unfolds the training-
+ * "Your plan answers": one item holding a whole-row action (like the other Profile
+ * rows, its chevron turning as it opens) that unfolds the training-
  * profile groups ([ProfileEditor], each group its own labelled card, with the
  * quiet "Re-run guided setup" row), then the collapsed "How the coach reads you"
  * evidence-cited guidance. Guided setup asks all of it at first start, so it
@@ -255,12 +254,14 @@ private fun LazyListScope.PlanAnswersSection(
     }
     item(key = "plan_answers") {
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_overline_plan_answers))
-            ProfileActionTile(
-                title = stringResource(Res.string.main_plan_answers_title),
-                subtitle = stringResource(Res.string.main_plan_answers_sub),
-                expanded = open,
-            ) { onOpenChange(!open) }
+            SectionTitle(stringResource(Res.string.main_overline_plan_answers))
+            RowsCard {
+                ProfileActionRow(
+                    title = stringResource(Res.string.main_plan_answers_title),
+                    subtitle = stringResource(Res.string.main_plan_answers_sub),
+                    expanded = open,
+                ) { onOpenChange(!open) }
+            }
             if (open) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.Screen.dp)) {
                     val initialProfile = model.profile?.let { Event.SetProfile.from(it) } ?: Event.SetProfile.SEED
@@ -275,20 +276,21 @@ private fun LazyListScope.PlanAnswersSection(
                         onEvent(draft.effectiveFrom(model.today()))
                     }
                     if (profileGuidance.isNotEmpty()) {
-                        // A standard action tile, no count pill on an overline: the
-                        // rules open in a sheet of their full EvidenceCards.
+                        // The rules open in a sheet of their full EvidenceCards.
                         var coachReadsOpen by rememberSaveable { mutableStateOf(false) }
-                        ProfileActionTile(
-                            title = stringResource(Res.string.main_section_how_coach_reads),
-                            subtitle = pluralStringResource(Res.plurals.main_coach_reads_sub, profileGuidance.size, profileGuidance.size),
-                        ) { coachReadsOpen = true }
+                        RowsCard {
+                            ProfileActionRow(
+                                title = stringResource(Res.string.main_section_how_coach_reads),
+                                subtitle = pluralStringResource(Res.plurals.main_coach_reads_sub, profileGuidance.size, profileGuidance.size),
+                            ) { coachReadsOpen = true }
+                        }
                         if (coachReadsOpen) {
                             AppSheet(onDismiss = { coachReadsOpen = false }) {
                                 Column(
                                     modifier = Modifier.sheetBody(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
                                 ) {
-                                    SectionOverline(stringResource(Res.string.main_section_how_coach_reads))
+                                    SheetTitle(stringResource(Res.string.main_section_how_coach_reads))
                                     profileGuidance.forEach {
                                         EvidenceCard(
                                             guidanceTitle(it), it.evidence, why = it.why, glossary = it.glossary, spokenSubject = it.subject,
@@ -311,7 +313,7 @@ private fun LazyListScope.AppearanceSection(ctx: PlatformContext) {
     item(key = "appearance") {
         val res = currentResources()
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_appearance))
+            SectionTitle(stringResource(Res.string.main_appearance))
             val currentTheme by AppSettings.theme.collectAsState()
             ThemeSwatchPicker(currentTheme) { AppSettings.setTheme(ctx, it) }
 
@@ -335,6 +337,7 @@ private fun LazyListScope.AppearanceSection(ctx: PlatformContext) {
                 // System accent: only where dynamic (wallpaper) colour exists
                 // (Android 12+); safety colours never follow it.
                 if (platformHasDynamicAccent) {
+                    RowHairline()
                     val dynamicAccent by AppSettings.dynamicAccent.collectAsState()
                     LabeledSwitchRow(
                         label = stringResource(Res.string.main_use_system_accent),
@@ -344,6 +347,7 @@ private fun LazyListScope.AppearanceSection(ctx: PlatformContext) {
                         onCheckedChange = { AppSettings.setDynamicAccent(ctx, it) },
                     )
                 }
+                RowHairline()
                 val showRouteMaps by AppSettings.showRouteMaps.collectAsState()
                 LabeledSwitchRow(
                     label = stringResource(Res.string.main_label_show_route_maps),
@@ -362,9 +366,9 @@ private fun LazyListScope.UnitsSection(ctx: PlatformContext, model: ViewModel, o
     item(key = "units") {
         val res = currentResources()
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_overline_units))
+            SectionTitle(stringResource(Res.string.main_overline_units))
             PlainCard {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.Card.dp)) {
                     // Weight and distance units live on the PROFILE: each toggle
                     // reads the profile and commits the full profile with the unit
                     // changed (ProfileEditor's SetProfile funnel), so a
@@ -441,7 +445,7 @@ private fun LazyListScope.TrainingAlertsSection(ctx: PlatformContext, model: Vie
     if (!showLifting && !showRunning) return
     item(key = "training_alerts") {
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_overline_during_training))
+            SectionTitle(stringResource(Res.string.main_overline_during_training))
             PlainCard {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
                     if (showLifting) {
@@ -453,6 +457,7 @@ private fun LazyListScope.TrainingAlertsSection(ctx: PlatformContext, model: Vie
                             checked = restAlert,
                             onCheckedChange = { AppSettings.setRestAlert(ctx, it) },
                         )
+                        RowHairline()
                     }
                     if (showRunning) {
                         val keepOn by AppSettings.keepScreenOn.collectAsState()
@@ -463,6 +468,7 @@ private fun LazyListScope.TrainingAlertsSection(ctx: PlatformContext, model: Vie
                             checked = keepOn,
                             onCheckedChange = { AppSettings.setKeepScreenOn(ctx, it) },
                         )
+                        RowHairline()
                         val distanceCues by AppSettings.distanceCues.collectAsState()
                         LabeledSwitchRow(
                             label = stringResource(Res.string.main_label_distance_cues),
@@ -471,6 +477,7 @@ private fun LazyListScope.TrainingAlertsSection(ctx: PlatformContext, model: Vie
                             checked = distanceCues,
                             onCheckedChange = { AppSettings.setDistanceCues(ctx, it) },
                         )
+                        RowHairline()
                     }
                     SessionReminderRows(ctx)
                     val liveUpdates = liveUpdatesSwitch
@@ -504,7 +511,7 @@ private fun LazyListScope.CalculatorsSection(model: ViewModel, onOpen: (CoachToo
     if (!model.hasCalculators()) return
     item(key = "calculators") {
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_overline_calculators))
+            SectionTitle(stringResource(Res.string.main_overline_calculators))
             CalculatorsCard(model, onOpen)
         }
     }
@@ -513,37 +520,36 @@ private fun LazyListScope.CalculatorsSection(model: ViewModel, onOpen: (CoachToo
 private fun LazyListScope.EvidenceReferencesSection(onShowReferences: () -> Unit) {
     item(key = "evidence") {
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_overline_evidence))
-            // No count badge: the number moves with the profile and nothing on the
-            // row could say why.
-            ProfileActionTile(
-                title = stringResource(Res.string.main_evidence_references_title),
-                subtitle = stringResource(Res.string.main_evidence_row_sub),
-                onClick = onShowReferences,
-            )
+            SectionTitle(stringResource(Res.string.main_overline_evidence))
+            RowsCard {
+                // No count badge: the number moves with the profile and nothing on the
+                // row could say why.
+                ProfileActionRow(
+                    title = stringResource(Res.string.main_evidence_references_title),
+                    subtitle = stringResource(Res.string.main_evidence_row_sub),
+                    onClick = onShowReferences,
+                )
+            }
         }
     }
 }
 
 /** Danger zone: the ONE destructive action, at the very bottom of Profile. The
- *  "Danger zone" overline and the confirm dialog keep it from being hit by accident. */
+ *  "Danger zone" title and the confirm dialog keep it from being hit by accident. */
 private fun LazyListScope.DangerZoneSection(onClearAll: () -> Unit) {
     item(key = "danger_zone") {
-        val status = LocalStatusColors.current
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_overline_danger_zone))
+            SectionTitle(stringResource(Res.string.main_overline_danger_zone))
             ChevronRow(
                 onClick = onClearAll,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(Space.Card.dp))
-                    .border(1.dp, status.danger.copy(alpha = 0.4f), RoundedCornerShape(Space.Card.dp)),
+                modifier = Modifier.card(CardStyles.outlined(DangerText, ground = Color.Transparent)),
                 chevron = false,
-                contentPadding = PaddingValues(Space.Card.dp),
+                contentPadding = ActionRowPadding,
             ) {
                 Text(
                     stringResource(Res.string.main_clear_all_data),
                     color = DangerText,
-                    style = Type.Body.copy(fontWeight = FontWeight.SemiBold),
+                    style = Type.BodyBold,
                 )
                 Text(
                     stringResource(Res.string.main_danger_zone_sub),
@@ -616,7 +622,7 @@ private fun LazyListScope.DataSection(ctx: PlatformContext, model: ViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.Card.dp),
                     ) {
-                        CircularProgressIndicator(Modifier.size(24.dp), color = Accent)
+                        CircularProgressIndicator(Modifier.size(IconSize.Control), color = Accent)
                         Text(stringResource(Res.string.main_restoring_data))
                     }
                 },
@@ -624,19 +630,21 @@ private fun LazyListScope.DataSection(ctx: PlatformContext, model: ViewModel) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            SectionOverline(stringResource(Res.string.main_overline_your_data))
-            ProfileActionTile(
-                title = stringResource(Res.string.profile_export_data),
-                subtitle = stringResource(Res.string.profile_export_data_sub),
-            ) { exportData() }
-            ProfileActionTile(
-                title = stringResource(Res.string.profile_import_data),
-                subtitle = stringResource(Res.string.profile_import_data_sub),
-            ) { pickBackup() }
-            ProfileActionTile(
-                title = stringResource(Res.string.coach_export_action),
-                subtitle = pluralStringResource(Res.plurals.coach_export_action_sub, CoachSummaryWeeks, CoachSummaryWeeks),
-            ) { shareCoachSummary(ctx, model) }
+            SectionTitle(stringResource(Res.string.main_overline_your_data))
+            RowsCard {
+                ProfileActionRow(
+                    title = stringResource(Res.string.profile_export_data),
+                    subtitle = stringResource(Res.string.profile_export_data_sub),
+                ) { exportData() }
+                ProfileActionRow(
+                    title = stringResource(Res.string.profile_import_data),
+                    subtitle = stringResource(Res.string.profile_import_data_sub),
+                ) { pickBackup() }
+                ProfileActionRow(
+                    title = stringResource(Res.string.coach_export_action),
+                    subtitle = pluralStringResource(Res.plurals.coach_export_action_sub, CoachSummaryWeeks, CoachSummaryWeeks),
+                ) { shareCoachSummary(ctx, model) }
+            }
         }
     }
 }
@@ -733,17 +741,12 @@ private fun ExportFirstDialog(
     )
 }
 
+private val ActionRowPadding = PaddingValues(horizontal = Space.Screen.dp, vertical = Space.Card.dp)
+
+/** One action of a [RowsCard]. */
 @Composable
-private fun ProfileActionTile(title: String, subtitle: String, expanded: Boolean? = null, onClick: () -> Unit) =
-    TitleSubtitleRow(
-        title, subtitle, onClick,
-        modifier = Modifier
-            .clip(RoundedCornerShape(Space.Card.dp))
-            .background(BgElevated)
-            .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Control), RoundedCornerShape(Space.Card.dp)),
-        expanded = expanded,
-        contentPadding = PaddingValues(Space.Card.dp),
-    )
+private fun ProfileActionRow(title: String, subtitle: String, expanded: Boolean? = null, onClick: () -> Unit) =
+    TitleSubtitleRow(title, subtitle, onClick, expanded = expanded, contentPadding = ActionRowPadding)
 
 private val ThemeSwatchGap = Space.Md.dp
 
@@ -757,6 +760,8 @@ private val AppTheme.labelRes: StringResource
     }
 
 private val ThemeSwatchInset = Space.Md.dp
+
+private val SwatchPlateHeight = 28.dp
 
 /**
  * The theme picker: one [ThemeSwatchCard] per [AppTheme], in enum order. Four
@@ -795,20 +800,18 @@ fun ThemeSwatchPicker(current: AppTheme, onSelect: (AppTheme) -> Unit) {
 }
 
 /**
- * A theme choice as a swatch card: a mini preview of the theme's LIGHT face (its
- * ground with an elevated-card bar and its accent dot) over its name, drawn as a
+ * A theme choice as a swatch card: a mini preview of the theme's LIGHT face (a line on
+ * its ground from its lifting mark to its running mark) over its name, drawn as a
  * [choiceCard] (selected = solid Accent, no outline, like every other selection).
  * The light face is each theme's most recognisable one (rose blush, mint, butter
  * cream, white paper) and it reads the theme's own [AppTheme.light] palette, so
  * every card previews itself regardless of the active theme or dark mode. The
  * preview plate keeps a hairline so a white ground (Paper) never melts into a
- * light card, and an OnAccent hairline on the selected accent fill.
+ * light card.
  */
 @Composable
 private fun RowScope.ThemeSwatchCard(theme: AppTheme, name: String, selected: Boolean, onClick: () -> Unit) {
     val pal = theme.light
-    val plateShape = RoundedCornerShape(Space.Md.dp)
-    val barShape = RoundedCornerShape(Space.Sm.dp)
     Column(
         modifier = Modifier
             .weight(1f)
@@ -818,25 +821,21 @@ private fun RowScope.ThemeSwatchCard(theme: AppTheme, name: String, selected: Bo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
-        Row(
-            modifier = Modifier
+        Canvas(
+            Modifier
                 .fillMaxWidth()
-                .clip(plateShape)
+                .height(SwatchPlateHeight)
+                .clip(AppShapes.Cell)
                 .background(pal.bgTop)
-                .border(1.dp, if (selected) OnAccent.copy(alpha = 0.4f) else ChoiceCellBorder, plateShape)
-                .padding(Space.Sm.dp),
-            horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .border(1.dp, HairlineStrong, AppShapes.Cell),
         ) {
-            Box(Modifier.size(16.dp).clip(CircleShape).background(pal.accent))
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(16.dp)
-                    .clip(barShape)
-                    .background(pal.bgElevated)
-                    .border(1.dp, pal.onBgFaint.copy(alpha = HairlineAlpha.Strong), barShape),
-            )
+            val r = 6.dp.toPx()
+            val y = size.height / 2
+            val from = Offset(r * 2, y)
+            val to = Offset(size.width - r * 2, y)
+            drawLine(pal.line, from, to, 3.dp.toPx())
+            drawDisc(from, r, 0f, pal.lift, pal.bgTop, square = pal.liftByShape)
+            drawDisc(to, r, 0f, pal.accent, pal.bgTop)
         }
         // Wraps rather than clipping if a name still outgrows its card.
         Text(

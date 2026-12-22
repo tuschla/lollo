@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -155,7 +155,7 @@ internal fun RunDetailContent(
         } else {
             Text(run.summary.ifBlank { stringResource(Res.string.main_run) }, color = OnBgBody, style = Type.Body)
         }
-        RunHrRow(run, detail = true)
+        RunHrRow(run)
         RunFindings(run, face = false, showSplit = !paceShown)
         if (paceShown) RunSplitsSection(run, splits, unit)
         RunLogSection(run, srpeLoad, editable = !run.has_gpx && run.distance_km > 0.0, onRate = { rating = true }, onEdit = onEdit)

@@ -3,7 +3,6 @@ package app.milestone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -139,6 +138,9 @@ fun ReadinessEditor(
 
     EditorScaffold(
         title = stringResource(Res.string.log_readiness_title),
+        // What a readiness signal is and what submitting one does; the coaching
+        // interpretation stays in the core.
+        intro = stringResource(Res.string.log_readiness_intro),
         dirty = dirty,
         saveEnabled = dirty,
         onClose = onClose,
@@ -153,14 +155,7 @@ fun ReadinessEditor(
             )
         },
     ) {
-        FormCard {
-            // What a readiness signal is and what submitting one does; the
-            // coaching interpretation stays in the core.
-            Text(
-                stringResource(Res.string.log_readiness_intro),
-                color = OnBgMuted,
-                style = Type.Caption,
-            )
+        PlainCard {
             // Picker order comes from the core's signal_groups metadata (its
             // summary order on the wire), so routine metrics, Soreness included,
             // render together above the medical red-flag fence.
@@ -181,6 +176,7 @@ fun ReadinessEditor(
             // what number triggers what (the value hints below cite thresholds,
             // see [ValueSpec]).
             Text(stringResource(signal.ui.explainer), color = OnBgMuted, style = Type.Caption)
+            RowHairline()
             val spec = signal.ui.spec
             when {
                 spec != null -> {
@@ -220,6 +216,7 @@ fun ReadinessEditor(
             // AerobicDecoupling is duration-gated (valid only >20 min, File 06): the
             // core discards a reading with no duration, so the run length is sent too.
             if (signal == ReadinessSignal.AerobicDecoupling) {
+                RowHairline()
                 FieldLabel(stringResource(Res.string.log_field_run_duration), stringResource(Res.string.log_value_min, effortMin.toInt()))
                 ScrollableScaleRow(
                     (0..DecouplingRunMaxMin step DecouplingRunStepMin).map { it.toDouble() },
@@ -236,8 +233,8 @@ fun ReadinessEditor(
                     style = Type.Caption,
                 )
             }
-            ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
         }
+        ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
     }
 }
 
@@ -357,6 +354,9 @@ fun MorningCheckinSheet(
 
     EditorScaffold(
         title = stringResource(Res.string.log_checkin_title),
+        // The core's order is kept (soreness, fatigue and stress run 5→1), so one line
+        // says which way every row reads.
+        intro = stringResource(Res.string.log_checkin_scale_note),
         dirty = dirty,
         // Any one answer is a check-in; nothing is ever filled in for the user.
         saveEnabled = rhrValid && hrvValid && (
@@ -389,35 +389,33 @@ fun MorningCheckinSheet(
             UiMessages.post(UiMessage(savedMessage))
         },
     ) {
-        FormCard {
-            if (illnessPrompt) {
-                IllnessQuestion(illness, prompted = true) { v -> answer { illness = v } }
+        if (illnessPrompt) {
+            IllnessQuestion(illness, prompted = true) { v -> answer { illness = v } }
+        }
+        CheckinItem.entries.forEach { item ->
+            val (value, past) = when (item) {
+                CheckinItem.Sleep -> sleep to pastEcho?.sleep_quality
+                CheckinItem.Soreness -> soreness to pastEcho?.soreness
+                CheckinItem.Mood -> mood to pastEcho?.mood
+                CheckinItem.Fatigue -> fatigue to pastEcho?.fatigue
+                CheckinItem.Stress -> stress to pastEcho?.stress
             }
-            // The core's order is kept (soreness, fatigue and stress run 5→1), so
-            // one note says which way every row reads.
-            Text(stringResource(Res.string.log_checkin_scale_note), color = OnBgMuted, style = Type.Caption)
-            CheckinItem.entries.forEach { item ->
-                val (value, past) = when (item) {
-                    CheckinItem.Sleep -> sleep to pastEcho?.sleep_quality
-                    CheckinItem.Soreness -> soreness to pastEcho?.soreness
-                    CheckinItem.Mood -> mood to pastEcho?.mood
-                    CheckinItem.Fatigue -> fatigue to pastEcho?.fatigue
-                    CheckinItem.Stress -> stress to pastEcho?.stress
-                }
-                CheckinScaleRow(item, value, lastTimeHint(past)) { v ->
-                    answer {
-                        when (item) {
-                            CheckinItem.Sleep -> sleep = v
-                            CheckinItem.Soreness -> soreness = v
-                            CheckinItem.Mood -> mood = v
-                            CheckinItem.Fatigue -> fatigue = v
-                            CheckinItem.Stress -> stress = v
-                        }
+            CheckinScaleRow(item, value, lastTimeHint(past)) { v ->
+                answer {
+                    when (item) {
+                        CheckinItem.Sleep -> sleep = v
+                        CheckinItem.Soreness -> soreness = v
+                        CheckinItem.Mood -> mood = v
+                        CheckinItem.Fatigue -> fatigue = v
+                        CheckinItem.Stress -> stress = v
                     }
                 }
             }
+        }
 
+        PlainCard {
             for (field in CheckinField.entries) {
+                if (field != CheckinField.entries.first()) RowHairline()
                 val rhr = field == CheckinField.RestingHr
                 WatchNumberRow(
                     switchLabel = stringResource(if (rhr) Res.string.log_switch_add_rhr else Res.string.log_switch_add_hrv),
@@ -444,11 +442,11 @@ fun MorningCheckinSheet(
                 // AUTOREG-6: the HRV baseline only means something from one source.
                 if (!rhr && hasHrv) Text(stringResource(Res.string.log_hrv_help), color = OnBgMuted, style = Type.Caption)
             }
-            if (!illnessPrompt) {
-                IllnessQuestion(illness, prompted = false) { v -> answer { illness = v } }
-            }
-            ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
         }
+        if (!illnessPrompt) {
+            IllnessQuestion(illness, prompted = false) { v -> answer { illness = v } }
+        }
+        ObservedAtRow(time.sec, withTime = false) { time.picked = it; dirty = true }
     }
 }
 
@@ -495,9 +493,6 @@ private fun CheckinScaleRow(item: CheckinItem, value: Int?, hint: String?, onVal
         startCaption = stringResource(item.left),
         endCaption = stringResource(item.right),
         selectedText = { shown.getValue(it) },
-        // FormCard spaces fields by Space.Md; the extra bottom padding makes the
-        // gap to the next field Space.Lg.
-        modifier = Modifier.padding(bottom = (Space.Lg - Space.Md).dp),
         clearable = false,
         testTag = "checkin-${item.name.lowercase()}",
         hint = hint,
@@ -554,18 +549,20 @@ private fun WatchNumberRow(
  */
 @Composable
 private fun IllnessQuestion(value: IllnessLevel?, prompted: Boolean, onValue: (IllnessLevel) -> Unit) {
-    FieldLabel(
-        stringResource(Res.string.log_illness_q),
-        trailing = if (prompted) null else stringResource(Res.string.log_optional),
-        heading = true,
-    )
-    Text(stringResource(Res.string.log_illness_help), color = OnBgMuted, style = Type.Caption)
-    Column(
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-    ) {
-        IllnessLevel.entries.forEach { level ->
-            ChoiceRow(stringResource(level.answerRes), null, selected = value == level) { onValue(level) }
+    Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+        FieldLabel(
+            stringResource(Res.string.log_illness_q),
+            trailing = if (prompted) null else stringResource(Res.string.log_optional),
+            heading = true,
+        )
+        Text(stringResource(Res.string.log_illness_help), color = OnBgMuted, style = Type.Caption)
+        Column(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
+        ) {
+            IllnessLevel.entries.forEach { level ->
+                ChoiceRow(stringResource(level.answerRes), null, selected = value == level) { onValue(level) }
+            }
         }
     }
 }

@@ -75,7 +75,6 @@ fn an_all_time_best_is_a_new_best_on_the_set_and_in_the_takeaway() {
         ]
     );
     let vm = app.view(&model);
-    assert!(vm.lifts[1].e1rm_pr);
     let b = vm.lifts[1].best.as_ref().unwrap();
     assert_eq!(b.prior_observed_at, vm.lifts[0].observed_at);
     assert_eq!(b.set, "110 kg × 5, 2 reps left");
@@ -177,7 +176,6 @@ fn no_best_during_a_hold_or_under_18() {
     ];
     let marks = |app: &Engine, model: &Model| -> Vec<bool> {
         let lifts = app.view(model).lifts;
-        assert!(lifts.iter().all(|l| l.e1rm_pr == l.best.is_some()));
         lifts.iter().map(|l| l.best.is_some()).collect()
     };
     let (app, mut model) = logged(&sets);

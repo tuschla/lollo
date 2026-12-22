@@ -4,12 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,20 +21,18 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +53,6 @@ import app.milestone.resources.main_contested_explainer
 import app.milestone.resources.main_details
 import app.milestone.resources.main_details_subject
 import app.milestone.resources.main_evidence_confidence
-import app.milestone.resources.main_evidence_grade
 import app.milestone.resources.main_evidence_label
 import app.milestone.resources.main_evidence_legend_body
 import app.milestone.resources.main_evidence_legend_title
@@ -218,7 +215,7 @@ private fun InlineDisclosureLink(description: String, onClick: () -> Unit) {
 /**
  * EvidenceCard (02-coach §EvidenceCard, INVARIANTS 2 & 5): the collapsed FACE
  * carries ONLY the summary, the SAFETY chip (safety must stay visible) and the
- * single unified "?" disclosure. The grade badge, CONTESTED marker, confidence,
+ * single unified "?" disclosure. The grade badge, Contested marker, confidence,
  * citation and grade note ALL live behind the "?", so no card leads with
  * evidence chrome; every recommendation still carries its grade + confidence +
  * citation.
@@ -376,7 +373,7 @@ internal fun EvidenceCard(
                     ) {
                         // Only the SAFETY chip stays on the collapsed face: safety
                         // visibility is a HARD RULE, not a declutter tradeoff. The
-                        // CONTESTED marker (an evidence-quality tag, not a safety
+                        // Contested marker (an evidence-quality tag, not a safety
                         // signal), grade badge, confidence, citation and grade note
                         // live behind the "?".
                         if (safetyCritical) Tag(stringResource(Res.string.main_chip_safety), TagTone.Danger)
@@ -516,7 +513,7 @@ val LocalEvidenceLegend = staticCompositionLocalOf<() -> Unit> { {} }
 @Composable
 internal fun GradeChip(grade: EvidenceGrade?) {
     // A row that asserts no claim has no grade, and no badge.
-    val label = gradeLabel(grade)?.uppercase() ?: return
+    val label = gradeLabel(grade) ?: return
     val status = LocalStatusColors.current
     val openLegend = LocalEvidenceLegend.current
     val legendDesc = stringResource(Res.string.main_evidence_legend_title)
@@ -543,7 +540,7 @@ internal fun GradeChip(grade: EvidenceGrade?) {
     }
 }
 
-/** The grade badges, CONTESTED marker and citations of the findings one "?" speaks
+/** The grade badges, Contested marker and citations of the findings one "?" speaks
  *  for, marked the same way as [WhyDetail]. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -571,19 +568,20 @@ internal fun EvidenceLegendSheet(definitions: List<GradeDefView>) {
             color = OnBgMuted,
             style = Type.Body,
         )
-        definitions.forEach { d ->
-            val label = gradeLabel(d.grade)
-            if (label != null) {
-                LegendRow(
-                    label,
-                    status.gradeColor(d.grade),
-                    d.definition + stringResource(Res.string.main_confidence_paren, (d.confidence * 100).roundOrZero()),
-                )
+        RowsCard {
+            definitions.forEach { d ->
+                val label = gradeLabel(d.grade)
+                if (label != null) {
+                    LegendRow(d.definition + stringResource(Res.string.main_confidence_paren, (d.confidence * 100).roundOrZero())) {
+                        Tag(label, TagColors(status.gradeColor(d.grade), OnStatusFill))
+                    }
+                }
             }
         }
-        HorizontalDivider(color = Hairline)
-        LegendRow(stringResource(Res.string.main_chip_safety), status.danger, stringResource(Res.string.main_legend_safety))
-        LegendRow(stringResource(Res.string.main_chip_contested), status.warn, stringResource(Res.string.main_legend_contested))
+        RowsCard {
+            LegendRow(stringResource(Res.string.main_legend_safety)) { Tag(stringResource(Res.string.main_chip_safety), TagTone.Danger) }
+            LegendRow(stringResource(Res.string.main_legend_contested)) { Tag(stringResource(Res.string.main_chip_contested), TagTone.Contested) }
+        }
     }
 }
 
@@ -749,15 +747,13 @@ private fun GlossaryTerm(row: GlossaryRow, highlighted: Boolean) {
 }
 
 @Composable
-private fun LegendRow(label: String, chipColor: Color, body: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
+private fun LegendRow(body: String, tag: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.Screen.dp, vertical = Space.Card.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
-        Box(modifier = Modifier.width(96.dp)) {
-            Chip(label.uppercase(), chipColor)
-        }
-        Text(body, color = OnBgMuted, style = Type.Caption, modifier = Modifier.weight(1f))
+        tag()
+        Text(body, color = OnBgBody, style = Type.Caption)
     }
 }
 

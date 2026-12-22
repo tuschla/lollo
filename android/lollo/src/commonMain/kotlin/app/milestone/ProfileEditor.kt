@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -369,7 +369,7 @@ internal fun ProfileEditor(
             RowHairline()
             ChevronRow(
                 { onRerunSetup(null) },
-                Modifier.clip(RoundedCornerShape(Space.Md.dp)),
+                Modifier.clip(AppShapes.Cell),
                 contentPadding = PaddingValues(vertical = Space.Sm.dp),
                 spacing = Space.Md.dp,
             ) {
@@ -923,15 +923,15 @@ private fun ProfileKeypadEditor(
 }
 
 /**
- * One Profile group: its accent section overline (a TalkBack heading) over its own
- * card of hairline-divided rows, so the Profile reads as a few short cards rather
- * than one long one.
+ * One Profile group: its name (a TalkBack heading), a rank under the section's
+ * [SectionTitle], over its own card of hairline-divided rows, so the Profile reads as
+ * a few short cards rather than one long one.
  */
 @Composable
 private fun ProfileGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-        SectionOverline(title)
-        PlainCard {
+        Text(title, color = OnBgBody, style = Type.CardTitle, modifier = Modifier.semantics { heading() })
+        PlainCard(contentPadding = PaddingValues(horizontal = Space.Screen.dp, vertical = Space.Card.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) { content() }
         }
     }
@@ -997,7 +997,7 @@ private fun ProfileRow(
                     .heightIn(min = ActionMinHeight)
                     // Clip before clickable so the ripple stays rounded (no square
                     // flash around the row).
-                    .clip(RoundedCornerShape(Space.Md.dp))
+                    .clip(AppShapes.Cell)
                     .clickable(role = Role.Button) { onToggle() }
                     .semantics { stateDescription = state }
                     // Inside the clip so a multi-line caption's last line never

@@ -177,7 +177,6 @@ class RatingScaleTest {
             summary = "5:36–6:06 /km (easy) · ≤ 140 bpm",
             exercise = "",
             sets = 1,
-            intensity_label = "5:36–6:06 /km (easy) · ≤ 140 bpm · effort 3–5 of 10",
             run_target = RunTargetView(),
         )
         rule.setContent {

@@ -166,10 +166,10 @@ fn pr_marker_tracks_prior_sets_of_the_same_lift_only() {
     let squats: Vec<bool> = lifts
         .iter()
         .filter(|l| l.exercise == "Squat")
-        .map(|l| l.e1rm_pr)
+        .map(|l| l.best.is_some())
         .collect();
     // The first set of a lift has nothing to beat.
     assert_eq!(squats, [false, true, false, false]);
     let bench = lifts.iter().find(|l| l.exercise == "Bench").unwrap();
-    assert!(!bench.e1rm_pr);
+    assert!(bench.best.is_none());
 }

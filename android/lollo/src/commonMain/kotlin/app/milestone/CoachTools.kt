@@ -13,12 +13,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +37,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
@@ -100,8 +99,8 @@ import app.milestone.resources.main_unit_g_per_day
 import app.milestone.resources.main_value_set
 import app.milestone.resources.ui_cd_collapsed
 import app.milestone.resources.ui_cd_expanded
-import kotlin.math.roundToInt
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -124,7 +123,7 @@ internal fun CalculatorsCard(model: ViewModel, onOpen: (CoachTool) -> Unit) {
     val minor = model.underEighteen()
     val showRace = model.showRunning()
     val showVolume = model.showLifting() && !minor
-    CoachToolList {
+    RowsCard {
         if (showRace) {
             CoachToolRow(
                 stringResource(CoachTool.Race.titleRes),
@@ -198,57 +197,42 @@ internal fun ViewModel.underEighteen(): Boolean = profile?.health?.youth == true
  *  under-18 profile only the running tools. */
 internal fun ViewModel.hasCalculators(): Boolean = !underEighteen() || showRunning()
 
-/** The calculators as one card of rows, a compact tool list rather than a grid
- *  of half-empty tiles. */
-@Composable
-private fun CoachToolList(rows: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(Space.Card.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(BgElevated)
-            .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Card), shape)
-            .padding(vertical = Space.Xs.dp),
-        content = rows,
-    )
-}
-
 /**
  * One calculator row: the tool name, then its computed value once there is one
  * ("45:37 · 10K", "12→20 sets", "147–220 g/day", "HRmax 184"), else what a tap
- * does ("Set a recent race"), and an accent chevron: the whole row opens the
- * tool's sheet. At a large font scale the value drops below the name, rather
- * than wrapping in a narrow column.
+ * does ("Set a recent race"): the whole row opens the tool's sheet. At a large
+ * font scale the value drops below the name, rather than wrapping in a narrow
+ * column.
  */
 @Composable
-private fun ColumnScope.CoachToolRow(
+private fun CoachToolRow(
     label: String,
     cta: String,
     value: String?,
     onClick: () -> Unit,
 ) {
     val stacked = LocalDensity.current.fontScale >= StackedValueFontScale
-    val valueStyle = if (value != null) Type.Body.merge(TabularFigures) else Type.Caption
+    val valueStyle = if (value != null) Type.BodyBold.merge(TabularFigures) else Type.Caption
+    val valueColor = if (value != null) OnBgBody else OnBgMuted
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = ActionMinHeight)
+            .heightIn(min = LargeControlHeight)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp),
+            .padding(horizontal = Space.Screen.dp, vertical = Space.Md.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
     ) {
         if (stacked) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
                 Text(label, color = OnBgBody, style = Type.Body)
-                Text(value ?: cta, color = OnBgMuted, style = valueStyle)
+                Text(value ?: cta, color = valueColor, style = valueStyle)
             }
         } else {
             Text(label, color = OnBgBody, style = Type.Body, modifier = Modifier.weight(1f))
-            Text(value ?: cta, color = OnBgMuted, style = valueStyle, textAlign = TextAlign.End, maxLines = 1)
+            Text(value ?: cta, color = valueColor, style = valueStyle, textAlign = TextAlign.End, maxLines = 1)
         }
-        RowChevron(tint = Accent)
+        RowChevron()
     }
 }
 
@@ -256,7 +240,7 @@ private const val StackedValueFontScale = 1.3f
 
 /** How much of a result card (overline + headline + caption) must show when a
  *  calculator sheet opens on a saved result. */
-private val ResultAnswerRoom = 168.dp
+private val ResultAnswerRoom = 208.dp
 
 /**
  * Body of the Coach calculator [ModalBottomSheet]: a title, the tool's FORM, then
@@ -318,7 +302,7 @@ internal fun CoachToolSheet(
                 if (keypadOpen) detectTapGestures { keypadOpen = false }
             }
             .sheetBody(scroll, Space.ReadingSheet.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.Card.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.Lg.dp),
     ) {
         SheetTitle(title)
         // The tool's FORM, seeded from the core's echoed query so it rehydrates
@@ -506,7 +490,7 @@ private fun ReferenceGroup(title: String, count: Int, cards: @Composable () -> U
                 color = OnBgBody,
                 style = Type.Chip.merge(TabularFigures),
                 modifier = Modifier
-                    .clip(ChoiceCellShape)
+                    .clip(AppShapes.Chip)
                     .background(ChoiceCellFill)
                     .padding(horizontal = Space.Md.dp, vertical = Space.Xs.dp),
             )
@@ -656,7 +640,7 @@ fun RacePredictorForm(
         RaceField.Volume -> kmText = v
     }
 
-    FormCard {
+    ToolForm {
         RacePresetField(stringResource(Res.string.log_field_recent_race), recent, presetLabels) {
             recent = it
             onKeypad(false)
@@ -694,12 +678,14 @@ fun RacePredictorForm(
         )
         // Freshness of the input race (running-041). Off → sent as null (a
         // recent result); on reveals a weeks scale so the core can flag staleness.
-        LabeledSwitchRow(stringResource(Res.string.log_switch_race_stale), raceStale) { raceStale = it; onKeypad(false) }
-        if (raceStale) {
-            FieldLabel(stringResource(Res.string.log_field_weeks_since_race), "$weeksSinceRace")
-            ScrollableScaleRow(WeeksSinceRaceScale, weeksSinceRace, { "$it" }, label = stringResource(Res.string.log_field_weeks_since_race)) {
-                weeksSinceRace = it
-                onKeypad(false)
+        PlainCard {
+            LabeledSwitchRow(stringResource(Res.string.log_switch_race_stale), raceStale) { raceStale = it; onKeypad(false) }
+            if (raceStale) {
+                FieldLabel(stringResource(Res.string.log_field_weeks_since_race), "$weeksSinceRace")
+                ScrollableScaleRow(WeeksSinceRaceScale, weeksSinceRace, { "$it" }, label = stringResource(Res.string.log_field_weeks_since_race)) {
+                    weeksSinceRace = it
+                    onKeypad(false)
+                }
             }
         }
         KeypadPanel(keypadOpen, onFold = { onKeypad(false) }) {
@@ -731,6 +717,11 @@ fun RacePredictorForm(
         )
     }
 }
+
+/** The questions of a calculator, on the sheet's ground, then its primary action. */
+@Composable
+private fun ToolForm(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.Screen.dp), content = content)
 
 /** A race-distance pick: its [FieldLabel] over the segmented row, the label
  *  hugging the control the way a keypad field's label hugs its well. */
@@ -770,7 +761,7 @@ fun HypertrophyPlannerForm(initial: HypertrophyInputView?, onPlan: (Event.PlanHy
     var recoveringEasily by rememberSaveable { mutableStateOf(initial?.recovering_easily ?: false) }
     val muscleLabels = HypertrophyMuscle.entries.associateWith { stringResource(it.labelRes) }
 
-    FormCard {
+    ToolForm {
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
             FieldLabel(stringResource(Res.string.log_field_muscle))
             FlowRow(
@@ -784,10 +775,15 @@ fun HypertrophyPlannerForm(initial: HypertrophyInputView?, onPlan: (Event.PlanHy
             }
         }
         // Whole scale visible, one tap picks, never a −/+ stepper.
-        FieldLabel(stringResource(Res.string.log_field_accumulation_weeks), "$weeks")
-        ChoiceScaleRow(AccumulationWeeks.toList(), weeks, { "$it" }, label = stringResource(Res.string.log_field_accumulation_weeks)) { weeks = it }
-        LabeledSwitchRow(stringResource(Res.string.log_switch_not_growing), notGrowing) { notGrowing = it }
-        LabeledSwitchRow(stringResource(Res.string.log_switch_recovering_easily), recoveringEasily) { recoveringEasily = it }
+        Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+            FieldLabel(stringResource(Res.string.log_field_accumulation_weeks), "$weeks")
+            ChoiceScaleRow(AccumulationWeeks.toList(), weeks, { "$it" }, label = stringResource(Res.string.log_field_accumulation_weeks)) { weeks = it }
+        }
+        PlainCard {
+            LabeledSwitchRow(stringResource(Res.string.log_switch_not_growing), notGrowing) { notGrowing = it }
+            RowHairline()
+            LabeledSwitchRow(stringResource(Res.string.log_switch_recovering_easily), recoveringEasily) { recoveringEasily = it }
+        }
         PrimaryButton(
             stringResource(Res.string.log_btn_plan_volume),
             {
@@ -865,7 +861,7 @@ fun ProteinForm(
     val bwComputeKg: Double? = if (untouchedSinceOpen && seedKg != null) seedKg
         else bwParsed?.let { bodyweightDisplayToKg(it, weightUnit) }
 
-    FormCard {
+    ToolForm {
         KeypadValueField(
             stringResource(Res.string.log_field_bodyweight), weightSuffix(weightUnit), bwText,
             active = keypadOpen,
@@ -885,10 +881,13 @@ fun ProteinForm(
                 style = Type.Caption,
             )
         }
-        if (mastersAvailable) {
-            LabeledSwitchRow(stringResource(Res.string.log_switch_masters, mastersAgeLabel()), masters) { masters = it; onKeypad(false) }
+        PlainCard {
+            if (mastersAvailable) {
+                LabeledSwitchRow(stringResource(Res.string.log_switch_masters, mastersAgeLabel()), masters) { masters = it; onKeypad(false) }
+                RowHairline()
+            }
+            LabeledSwitchRow(stringResource(Res.string.log_switch_deficit), deficit) { deficit = it; onKeypad(false) }
         }
-        LabeledSwitchRow(stringResource(Res.string.log_switch_deficit), deficit) { deficit = it; onKeypad(false) }
         if (!mastersOn && !deficit) {
             // No general/default protein figure is evidence-graded, so the core
             // returns nothing until a graded context is chosen. Without this the
@@ -953,7 +952,7 @@ fun HrZonesForm(
     val ageParsed = ageText.toDoubleOrNull()
     val ageValid = ageParsed != null && ageParsed in CoreConstants.TANAKA_AGE_MIN_YEARS..CoreConstants.TANAKA_AGE_MAX_YEARS
 
-    FormCard {
+    ToolForm {
         KeypadValueField(
             stringResource(Res.string.log_field_age), stringResource(Res.string.log_unit_years), ageText,
             active = keypadOpen,
@@ -972,12 +971,14 @@ fun HrZonesForm(
         }
         // A resting HR enables Karvonen (heart-rate-reserve) zones. Off → the
         // core falls back to age-only %HRmax, so this stays optional.
-        LabeledSwitchRow(stringResource(Res.string.log_switch_use_rhr), useRhr) { useRhr = it; onKeypad(false) }
-        if (useRhr) {
-            FieldLabel(stringResource(Res.string.log_field_resting_hr), stringResource(Res.string.log_value_bpm, rhr))
-            ScrollableScaleRow(HrZonesRhrScale, rhr, { "$it" }, label = stringResource(Res.string.log_field_resting_hr)) {
-                rhr = it
-                onKeypad(false)
+        PlainCard {
+            LabeledSwitchRow(stringResource(Res.string.log_switch_use_rhr), useRhr) { useRhr = it; onKeypad(false) }
+            if (useRhr) {
+                FieldLabel(stringResource(Res.string.log_field_resting_hr), stringResource(Res.string.log_value_bpm, rhr))
+                ScrollableScaleRow(HrZonesRhrScale, rhr, { "$it" }, label = stringResource(Res.string.log_field_resting_hr)) {
+                    rhr = it
+                    onKeypad(false)
+                }
             }
         }
         KeypadPanel(keypadOpen, onFold = { onKeypad(false) }) {

@@ -378,24 +378,7 @@ fn walk(v: &Value, path: &mut String, key: &str, lb: bool, scenario: &str, out: 
                     path.push('.');
                 }
                 path.push_str(k);
-                // A plan item's `intensity_label` is shown only when it has no
-                // `target_rpe` (the shell phrases an RPE target as reps left,
-                // `PlanCompletion.setTargetBand`).
-                let rpe_face =
-                    k == "intensity_label" && map.get("target_rpe").is_some_and(|t| !t.is_null());
-                if rpe_face {
-                    let mut sub = Hits::new();
-                    walk(child, path, k, lb, scenario, &mut sub);
-                    for ((p, rule), h) in sub {
-                        if rule != "banned: RIR" {
-                            for _ in 0..h.count {
-                                record(out, p.clone(), rule.clone(), &h.example, &h.scenario);
-                            }
-                        }
-                    }
-                } else {
-                    walk(child, path, k, lb, scenario, out);
-                }
+                walk(child, path, k, lb, scenario, out);
                 path.truncate(len);
             }
             if !is_dormant(path) {
@@ -478,27 +461,6 @@ fn marks_violations(
             first,
             scenario,
         );
-    }
-    if let (Some(Value::String(detail)), Some(Value::String(without))) = (
-        map.get("face_detail"),
-        map.get("face_detail_without_effort"),
-    ) {
-        let oracle = detail
-            .split(" · ")
-            .filter(|c| {
-                !(c.starts_with('~') || c.ends_with(" left") || *c == "to your last good rep")
-            })
-            .collect::<Vec<_>>()
-            .join(" · ");
-        if *without != oracle {
-            record(
-                out,
-                at("face_detail_without_effort"),
-                format!("effort: `{without}` vs `{oracle}`"),
-                detail,
-                scenario,
-            );
-        }
     }
 }
 

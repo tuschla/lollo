@@ -486,7 +486,7 @@ fn whole_hand_logged_5k_counts_and_a_faster_one_takes_the_record() {
 }
 
 #[test]
-fn lift_e1rm_pr_marks_only_a_new_best() {
+fn lift_best_marks_only_a_new_best() {
     let app = Engine;
     let mut model = Model::default();
     app.update(
@@ -505,7 +505,7 @@ fn lift_e1rm_pr_marks_only_a_new_best() {
     )
     .expect_only_render();
     let lifts = app.view(&model).lifts;
-    let pr: Vec<bool> = lifts.iter().map(|l| l.e1rm_pr).collect();
+    let pr: Vec<bool> = lifts.iter().map(|l| l.best.is_some()).collect();
     assert_eq!(pr, vec![false, true, false]);
 }
 
@@ -530,7 +530,12 @@ fn turkish_keyboard_spellings_continue_the_e1rm_chain() {
         )
         .expect_only_render();
     }
-    let pr: Vec<bool> = app.view(&model).lifts.iter().map(|l| l.e1rm_pr).collect();
+    let pr: Vec<bool> = app
+        .view(&model)
+        .lifts
+        .iter()
+        .map(|l| l.best.is_some())
+        .collect();
     assert_eq!(pr, vec![false, true, false]);
 }
 

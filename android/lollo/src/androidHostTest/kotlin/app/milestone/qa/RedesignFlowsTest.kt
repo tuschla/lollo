@@ -906,7 +906,7 @@ class RedesignFlowsTest {
     }
 
     private fun headline(): String? =
-        rule.onAllNodes(hasTestTag("calc-headline"), useUnmergedTree = true).fetchSemanticsNodes()
+        rule.onAllNodes(hasAnyAncestor(hasTestTag("calc-headline")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .singleOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
 
     private fun typeAge(digits: String) {

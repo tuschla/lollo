@@ -13,11 +13,14 @@ import androidx.compose.ui.unit.dp
 
 /** Corner radii. A radius is never a [Space] value: padding and corners change apart. */
 internal object Radius {
-    /** A static [Tag] and the selected segment of a segmented control. */
+    /** A static [Tag]. */
     val Chip = 6.dp
-    /** A selectable cell, a choice chip, a clipped row. */
+    /** A clipped row, an icon tile, a keypad key. */
     val Cell = 8.dp
-    /** A field the user types in, a keypad, the side rail's Log button. */
+    /** The selected segment of a segmented control: [Well] less the track's padding. */
+    val Segment = 12.dp
+    /** A field the user types in, a selectable cell, a segment track, a keypad, the
+     *  side rail's Log button. */
     val Well = 14.dp
     val Card = 24.dp
     /** The top corners of a sheet. */
@@ -29,6 +32,7 @@ internal object Radius {
 internal object AppShapes {
     val Chip = RoundedCornerShape(Radius.Chip)
     val Cell = RoundedCornerShape(Radius.Cell)
+    val Segment = RoundedCornerShape(Radius.Segment)
     val Well = RoundedCornerShape(Radius.Well)
     val Card = RoundedCornerShape(Radius.Card)
     val SheetTop = RoundedCornerShape(topStart = Radius.Sheet, topEnd = Radius.Sheet)

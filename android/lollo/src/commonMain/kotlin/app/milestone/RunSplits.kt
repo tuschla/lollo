@@ -321,7 +321,7 @@ private fun splitSpoken(res: PlatformResources, s: RunSplitView, bar: SplitBar, 
 /**
  * The core's pacing verdict under the pace chart: its sentence in `Type.Body` (the verdict
  * label when the core sends none), a SAFETY chip when safety-critical (a hard rule),
- * and one "?" holding the grade, CONTESTED marker and citation.
+ * and one "?" holding the grade, Contested marker and citation.
  */
 @Composable
 private fun SplitVerdictLine(split: SplitVerdictView, run: RunResultView) {
@@ -331,7 +331,7 @@ private fun SplitVerdictLine(split: SplitVerdictView, run: RunResultView) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-                if (split.safety_critical) Chip(stringResource(Res.string.main_chip_safety), status.danger)
+                if (split.safety_critical) Tag(stringResource(Res.string.main_chip_safety), TagTone.Danger)
                 Text(split.message.ifBlank { split.label }, color = OnBgBody, style = Type.Body)
             }
             if (hasWhy) {

@@ -24,8 +24,6 @@ internal enum class TagTone {
     Warn,
     /** A record: "Fastest 5K". */
     Record,
-    /** A plain fact: a date. */
-    Quiet,
     /** Contested evidence. An outline reads as flagged, not asserted, and stays
      *  quieter than a filled SAFETY tag. */
     Contested,
@@ -35,7 +33,6 @@ internal fun TagTone.colors(palette: Palette, status: StatusColors): TagColors =
     TagTone.Danger -> TagColors(status.danger, OnStatusFill)
     TagTone.Warn -> TagColors(status.warn, OnStatusFill)
     TagTone.Record -> TagColors(palette.accent, palette.onAccent)
-    TagTone.Quiet -> TagColors(palette.bgTop, palette.onBgFaint)
     TagTone.Contested -> TagColors(Color.Transparent, palette.warnText, outline = palette.warnText)
 }
 

@@ -132,10 +132,6 @@ internal fun runFaceLine(r: RunResultView, unit: DistanceUnit): String {
     return if (r.duration_min > 0.0) stringResource(Res.string.history_row_join, pace, formatElapsed((r.duration_min * 60.0).roundOrZero())) else pace
 }
 
-/** A record in the run detail's header ("Fastest 5K"). */
-@Composable
-internal fun RecordChip(text: String, modifier: Modifier = Modifier) = Tag(text, TagTone.Record, modifier)
-
 /** "Effort 7 of 10" on a run's row once the run is rated; nothing when unrated. */
 @Composable
 internal fun RunEffortLine(r: RunResultView) {

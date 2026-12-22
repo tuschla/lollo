@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.luminance
  * [bgTop], [bgElevated] and [bgSunken], and on-accent text ([bgTop]) clears 4.5:1
  * on [accent]. [onBgFaint] is still used as text (overlines, captions), so it is
  * tuned to the AA floor rather than kept as a decorative-only tone. [warnText] is
- * the warn ochre for TEXT (the outlined CONTESTED marker): the fixed
+ * the warn ochre for TEXT (the outlined Contested marker): the fixed
  * [StatusColors.warn] fill only measures 3.0–4.4:1 as text, so each theme carries
  * a lighter (dark grounds) or deeper (light grounds) ochre that clears 4.5:1.
  * [dangerText] is the same idea for the danger red used AS text (a Delete text

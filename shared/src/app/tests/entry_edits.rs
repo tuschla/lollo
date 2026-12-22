@@ -255,10 +255,10 @@ fn backdated_set_slots_into_the_pr_chain_chronologically() {
     // nothing to beat…
     assert_eq!(vm.lifts[0].observed_at, 1_000_000);
     assert_eq!(vm.lifts[0].weight_kg, 95.0);
-    assert!(!vm.lifts[0].e1rm_pr, "first in time has no baseline");
+    assert!(vm.lifts[0].best.is_none(), "first in time has no baseline");
     // …and the later set is judged against it (95→100 kg ⇒ PR).
     assert_eq!(vm.lifts[1].observed_at, 2_000_000);
-    assert!(vm.lifts[1].e1rm_pr);
+    assert!(vm.lifts[1].best.is_some());
 }
 
 #[test]
@@ -340,7 +340,7 @@ fn amend_of_a_same_second_set_preserves_order() {
     assert!((lifts[0].weight_kg - 110.0).abs() < f64::EPSILON);
     assert_eq!(lifts[1].entry_id, 2000);
     // The PR chain still judges the heavier second set against the first.
-    assert!(lifts[1].e1rm_pr, "chain intact after amend");
+    assert!(lifts[1].best.is_some(), "chain intact after amend");
 }
 
 #[test]

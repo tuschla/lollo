@@ -4,9 +4,7 @@ use std::fmt::Write as _;
 
 use crate::app::evidence_views::why_from;
 use crate::app::format::{fmt_frac_pct_range, fmt_weight};
-use crate::app::plan_views::item_render::{
-    FaceClause, hold_band, rir_band_left, set_named_summary,
-};
+use crate::app::plan_views::item_render::{hold_band, rir_band_left, set_named_summary};
 use crate::app::plan_views::plan_item::PlanItem;
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
@@ -400,7 +398,7 @@ fn calis_summary(
     sh: &CalisShape,
     intensity: &PlanIntensity,
     weight_lb: bool,
-) -> (FaceClause, Vec<FaceClause>) {
+) -> (String, Vec<String>) {
     let CalisShape {
         c,
         timed,
@@ -438,9 +436,9 @@ fn calis_summary(
     }
     let mut clauses = Vec::with_capacity(1);
     if let PlanIntensity::RirRange { lo: rlo, hi: rhi } = *intensity {
-        clauses.push(FaceClause::effort(rir_band_left(rlo, rhi)));
+        clauses.push(rir_band_left(rlo, rhi));
     }
-    (FaceClause::plain(lead), clauses)
+    (lead, clauses)
 }
 
 fn calis_rung_view(ladder: crate::schema::LadderId, rung: u8, available: bool) -> CalisRungView {

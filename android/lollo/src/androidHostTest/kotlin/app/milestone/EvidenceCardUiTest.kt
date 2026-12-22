@@ -1,13 +1,11 @@
 package app.milestone
 
-import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.milestone.qa.str
-import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * [EvidenceCard], the card every recommendation renders through. The collapsed
  * face shows ONLY the summary, the SAFETY marker (never hidden) and a single "?"
- * disclosure; the grade badge, CONTESTED marker, confidence figure and citation
+ * disclosure; the grade badge, Contested marker, confidence figure and citation
  * ALL live behind the "?".
  */
 @RunWith(RobolectricTestRunner::class)
@@ -24,9 +22,6 @@ class EvidenceCardUiTest {
 
     @get:Rule
     val rule = createComposeRule()
-
-    /** The grade badge text: the human label, uppercased like every chip. */
-    private fun badge(@StringRes id: Int): String = str(id).uppercase(Locale.US)
 
     private fun setCard(
         summary: String = DEFAULT_SUMMARY,
@@ -59,9 +54,9 @@ class EvidenceCardUiTest {
         val summary = "Deload week: cut volume 40%"
         setCard(summary = summary, grade = EvidenceGrade.Strong)
         rule.onNodeWithText(summary).assertIsDisplayed()
-        rule.onNodeWithText(badge(R.string.main_grade_strong)).assertDoesNotExist()
+        rule.onNodeWithText(str(R.string.main_grade_strong)).assertDoesNotExist()
         openDetails(summary)
-        rule.onNodeWithText(badge(R.string.main_grade_strong)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.main_grade_strong)).assertIsDisplayed()
         // The open disclosure announces how to close it.
         rule.onNodeWithContentDescription(str(R.string.main_hide_details_subject, summary)).assertIsDisplayed()
     }
@@ -71,7 +66,7 @@ class EvidenceCardUiTest {
         setCard(safetyCritical = true, contested = true)
         // SAFETY is a HARD-RULE signal: never hidden.
         rule.onNodeWithText(str(R.string.main_chip_safety)).assertIsDisplayed()
-        // CONTESTED is an evidence-quality tag: it lives behind the "?".
+        // Contested is an evidence-quality tag: it lives behind the "?".
         rule.onNodeWithText(str(R.string.main_chip_contested)).assertDoesNotExist()
         openDetails()
         rule.onNodeWithText(str(R.string.main_chip_contested)).assertIsDisplayed()
@@ -80,12 +75,12 @@ class EvidenceCardUiTest {
     @Test
     fun gradeAndCitationHiddenUntilDisclosureTap() {
         setCard(citation = "STR-PROG-001", confidence = 0.72f, grade = EvidenceGrade.Moderate)
-        rule.onNodeWithText(badge(R.string.main_grade_moderate)).assertDoesNotExist()
+        rule.onNodeWithText(str(R.string.main_grade_moderate)).assertDoesNotExist()
         rule.onNodeWithText("STR-PROG-001").assertDoesNotExist()
 
         openDetails()
 
-        rule.onNodeWithText(badge(R.string.main_grade_moderate)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.main_grade_moderate)).assertIsDisplayed()
         rule.onNodeWithText("STR-PROG-001").assertIsDisplayed()
     }
 

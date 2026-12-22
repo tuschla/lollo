@@ -611,7 +611,7 @@ fn sets_logged_under_a_retired_catalog_name_show_the_current_name() {
         .max_by_key(|l| l.observed_at)
         .expect("the newer squat");
     assert!(
-        newer.e1rm_pr,
+        newer.best.is_some(),
         "the heavier new-name set beats the old-name one, so they share a chain: {newer:?}"
     );
     let planned: Vec<&str> = vm

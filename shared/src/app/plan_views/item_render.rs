@@ -20,8 +20,8 @@ pub(super) fn refresh_lift_summary(it: &mut PlanItem, weight_lb: bool) {
     // A timed-hold calisthenics item has no reps (reps_low == 0): render the hold
     // volume (carried in `rep_volume`, e.g. "30 s hold"), never "×0".
     if it.timed_hold {
-        let lead = FaceClause::plain(format!("{}×{}", it.sets, it.rep_volume));
-        let label = FaceClause::plain(it.intensity_label.clone());
+        let lead = format!("{}×{}", it.sets, it.rep_volume);
+        let label = it.intensity_label.clone();
         set_named_summary(it, &[lead], &[label]);
         return;
     }
@@ -39,33 +39,28 @@ pub(super) fn refresh_lift_summary(it: &mut PlanItem, weight_lb: bool) {
             .filter(|_| !matches!(it.intensity, PlanIntensity::Prose))
     });
     let pick_rir = pick_rir(it);
-    let mut parts: Vec<FaceClause> = Vec::with_capacity(2);
+    let mut parts: Vec<String> = Vec::with_capacity(2);
     let effort = match pick_rir {
-        Some(_) if matches!(it.intensity, PlanIntensity::Prose) => {
-            Some(FaceClause::plain(it.intensity_label.clone()))
-        }
+        Some(_) if matches!(it.intensity, PlanIntensity::Prose) => Some(it.intensity_label.clone()),
         Some(_) => None,
         None => effort_phrase(it, load.is_some()),
     };
-    parts.extend(effort.filter(|c| !c.text.is_empty()));
+    parts.extend(effort.filter(|c| !c.is_empty()));
     // A calisthenics item's cue is its no-apparatus setup ("use a sturdy
     // table edge"): it rides the lead, the line a compact row shows.
     let setup_cue = it.calis.is_some() && !it.effort_cue.is_empty();
     if !it.effort_cue.is_empty() && !setup_cue {
-        parts.push(FaceClause::plain(it.effort_cue.clone()));
+        parts.push(it.effort_cue.clone());
     }
-    let mut lead = vec![FaceClause::plain(match load {
+    let mut lead = vec![match load {
         Some(kg) => format!("{}×{} @ {}", it.sets, reps, fmt_weight(kg, weight_lb)),
         None => format!("{}×{}", it.sets, reps),
-    })];
+    }];
     if let Some(rir) = pick_rir {
-        lead.push(FaceClause::effort(format!(
-            "pick a weight for {}",
-            reps_left(rir)
-        )));
+        lead.push(format!("pick a weight for {}", reps_left(rir)));
     }
     if setup_cue {
-        lead.push(FaceClause::plain(it.effort_cue.clone()));
+        lead.push(it.effort_cue.clone());
     }
     set_named_summary(it, &lead, &parts);
     it.plates_per_side = if crate::exercise::is_barbell_lift(&it.exercise) {
@@ -78,49 +73,22 @@ pub(super) fn refresh_lift_summary(it: &mut PlanItem, weight_lb: bool) {
     };
 }
 
-/// One ` · ` clause of a face line. `effort` marks the reps-left wording
-/// ("~2 reps left", "pick a weight for ~3 reps left"), which a face whose
-/// newcomer guide states the effort leaves out.
-pub(super) struct FaceClause {
-    pub(super) text: String,
-    pub(super) effort: bool,
-}
-
-impl FaceClause {
-    pub(super) fn plain(text: String) -> Self {
-        FaceClause {
-            text,
-            effort: false,
-        }
-    }
-
-    pub(super) fn effort(text: String) -> Self {
-        FaceClause { text, effort: true }
-    }
-}
-
-fn join_clauses<'a>(clauses: impl Iterator<Item = &'a FaceClause>, with_effort: bool) -> String {
-    clauses
-        .filter(|c| with_effort || !c.effort)
-        .map(|c| c.text.as_str())
-        .collect::<Vec<_>>()
-        .join(" · ")
-}
+/// Between the clauses of a face line.
+const CLAUSE_SEP: &str = " · ";
 
 /// Set a named item's `summary` (`"<exercise>: <lead> · <clause> · …"`) and
 /// the face parts the shell renders from it: the name line, the prescription
-/// line after it (with and without its effort wording) and that line's lead.
-pub(super) fn set_named_summary(
-    it: &mut PrescriptionView,
-    lead: &[FaceClause],
-    clauses: &[FaceClause],
-) {
-    let detail = join_clauses(lead.iter().chain(clauses), true);
+/// line after it and that line's lead.
+pub(super) fn set_named_summary(it: &mut PrescriptionView, lead: &[String], clauses: &[String]) {
+    it.face_lead = lead.join(CLAUSE_SEP);
+    let mut detail = it.face_lead.clone();
+    for clause in clauses {
+        detail.push_str(CLAUSE_SEP);
+        detail.push_str(clause);
+    }
     it.summary = format!("{}: {detail}", it.exercise);
     it.face_name.clone_from(&it.exercise);
     it.face_detail = detail;
-    it.face_detail_without_effort = join_clauses(lead.iter().chain(clauses), false);
-    it.face_lead = join_clauses(lead.iter(), true);
 }
 
 /// Set a run item's `summary` to `"<head> · <rest>"` (just `rest` without a
@@ -136,7 +104,6 @@ pub(super) fn set_run_summary(
 ) {
     it.face_name.clear();
     it.face_detail.clear();
-    it.face_detail_without_effort.clear();
     it.run_head_km = head.as_ref().and(head_km);
     match head {
         Some(h) => {
@@ -242,16 +209,15 @@ pub(super) fn shown_rir(it: &PlanItem) -> Option<i64> {
 /// target as "~N reps left" / "1–2 reps left"; a %e1RM target by the reserve
 /// its percentage implies (`target_rpe`), falling back to the percentage only
 /// when it implies none; an "RPE n" prose target as its reps left; any other
-/// prose target verbatim (not marked as effort wording). `None` when the
-/// load already says it.
-fn effort_phrase(it: &PlanItem, load_shown: bool) -> Option<FaceClause> {
+/// prose target verbatim. `None` when the load already says it.
+fn effort_phrase(it: &PlanItem, load_shown: bool) -> Option<String> {
     if let Some(n) = face_rir(it) {
-        return Some(FaceClause::effort(reps_left(n)));
+        return Some(reps_left(n));
     }
     match it.intensity {
-        PlanIntensity::RirRange { lo, hi } => Some(FaceClause::effort(rir_band_left(lo, hi))),
+        PlanIntensity::RirRange { lo, hi } => Some(rir_band_left(lo, hi)),
         PlanIntensity::PercentE1rm { .. } if load_shown => None,
-        _ => Some(FaceClause::plain(it.intensity_label.clone())),
+        _ => Some(it.intensity_label.clone()),
     }
 }
 

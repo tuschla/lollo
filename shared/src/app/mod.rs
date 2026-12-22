@@ -849,7 +849,6 @@ fn shown_lifts(cx: &ViewCtx, held: bool, weight_lb: bool) -> Vec<LiftResultView>
     let today = model.today_epoch_day;
     for v in &mut lifts {
         if youth || today == Some(local_day(v.observed_at, model.today_utc_offset_sec)) {
-            v.e1rm_pr = false;
             v.best = None;
         }
     }

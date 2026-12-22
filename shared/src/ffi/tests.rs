@@ -479,7 +479,7 @@ fn run_view_json_carries_split_verdict_and_full_spike_evidence() {
 }
 
 #[test]
-fn lift_view_json_carries_the_pr_marker() {
+fn lift_view_json_carries_the_new_best() {
     let core = CoreBridge::new();
     for (weight, reps) in [(100.0, 5), (102.5, 5)] {
         let event = json!({
@@ -496,8 +496,8 @@ fn lift_view_json_carries_the_pr_marker() {
     assert_eq!(lifts.len(), 2);
 
     // First set of the exercise: nothing to beat; the heavier second set is a PR.
-    assert_eq!(lifts[0]["e1rm_pr"], false);
-    assert_eq!(lifts[1]["e1rm_pr"], true);
+    assert!(lifts[0].get("best").is_none());
+    assert_eq!(lifts[1]["best"]["kind"], "estimated_max");
 }
 
 #[test]
