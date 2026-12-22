@@ -192,7 +192,11 @@ internal fun FinishScreen(summary: FinishSummary, model: ViewModel, onReviewSets
         }
         if (summary.bests.size > 1) OtherBests(summary.bests.drop(1))
     }
-    val actions: @Composable () -> Unit = { FinishActions(onReviewSets, onClose) }
+    val actions: @Composable () -> Unit = {
+        // The screen stands in for the scaffold and its snackbars.
+        UiMessageHost(Modifier.fillMaxWidth())
+        FinishActions(onReviewSets, onClose)
+    }
     val spacing = Arrangement.spacedBy(Space.Lg.dp)
     Box(
         Modifier

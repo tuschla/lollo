@@ -704,4 +704,81 @@ class UnsavedInputTest {
         rule.waitForIdle()
         assertEquals(1, rule.countOf(hasTestTag("numeric-keypad")))
     }
+
+    /** "Done for now" asks about the set in the fields; logging it closes the loop on the
+     *  session's finish screen. */
+    @Test
+    fun loggingTheSetFromDoneForNowClosesTheLoop() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(1))))
+        launch()
+        rule.openLoopFor("Back Squat")
+        rule.tapEditorPrimary()
+        rule.waitForState { todaysSets("Back Squat").size == 1 }
+        TestClock.offsetMillis += LoopRepeatGuardMs
+        rule.typeWeight("100")
+        doneForNowAndLogIt()
+        rule.waitForNode(hasTestTag("finish-done"))
+        assertEquals("the logger is still open", 0, rule.countOf(hasTestTag("editor-primary")))
+        assertEquals(2, todaysSets("Back Squat").size)
+    }
+
+    private fun doneForNowAndLogIt() {
+        rule.onNode(hasText(str(R.string.log_set_done)) and hasClickAction()).performClick()
+        rule.onNode(hasText(str(R.string.log_finish_log_it)) and hasClickAction()).performClick()
+    }
+
+    /** The clock of a hold is still running when "Done for now" is tapped. */
+    @Test
+    fun doneForNowDuringAHoldLogsTheSecondsHeld() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.calisthenicsProfile()))
+        launch()
+        rule.openLoopFor("Dead hang")
+        rule.tapEditorPrimary()
+        rule.waitForState { todaysSets("Dead hang").size == 1 }
+        TestClock.offsetMillis += LoopRepeatGuardMs
+        rule.onNode(hasText(str(R.string.log_hold_start)) and hasClickAction()).scrollClearOfChrome().performClick()
+        TestClock.offsetMillis += 12_000
+        rule.onNode(hasText(str(R.string.log_set_done)) and hasClickAction()).performClick()
+        // The hold ended with that tap, not when the question is answered.
+        TestClock.offsetMillis += 20_000
+        rule.onNode(hasText(str(R.string.log_finish_log_it)) and hasClickAction()).performClick()
+        rule.waitForState { todaysSets("Dead hang").size == 2 }
+        assertTrue("${todaysSets("Dead hang")}", todaysSets("Dead hang").last().hold_sec in 12..13)
+    }
+
+    /** The last set's notice comes once its sheet has closed on the finish screen. */
+    @Test
+    fun aSetThatCouldNotBeSavedIsReportedOnTheFinishScreen() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(1))))
+        launch()
+        rule.openLoopFor("Back Squat")
+        rule.tapEditorPrimary()
+        rule.waitForState { todaysSets("Back Squat").size == 1 }
+        TestClock.offsetMillis += LoopRepeatGuardMs
+        rule.typeWeight("100")
+        val log = QaHarness.logFile(ctx)
+        assertTrue(log.setWritable(false, false))
+        try {
+            doneForNowAndLogIt()
+            rule.waitForNode(hasTestTag("finish-done"))
+            rule.waitForNode(hasText(str(R.string.main_save_failed)))
+            assertEquals("the finish screen is still up", 1, rule.countOf(hasTestTag("finish-done")))
+        } finally {
+            log.setWritable(true, true)
+        }
+    }
+
+    /** The tracker takes the place of the menu it was opened from. */
+    @Test
+    fun theLogMenuDoesNotComeBackAfterTrackRun() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()))
+        launch()
+        rule.openLogChooser()
+        rule.onNode(hasText(str(R.string.main_track_run_title)) and hasClickAction()).scrollClearOfChrome().performClick()
+        rule.waitForNode(hasText(str(R.string.track_btn_start)), 30_000)
+        checkNotNull(activity).get().onBackPressedDispatcher.onBackPressed()
+        rule.waitForNode(hasText(str(R.string.main_dest_history)))
+        rule.waitForIdle()
+        assertEquals("on screen: ${rule.screenTexts()}", 0, rule.countOf(chooserRow))
+    }
 }

@@ -495,6 +495,12 @@ fun LogSetEditor(
             LoopPrimary.LogBlank -> stringResource(Res.string.log_set_title_new)
         }
     }
+    // The seconds held so far become the set's.
+    fun stopHold() {
+        val start = holdStart ?: return
+        fields = fields.copy(holdSec = ((AppClock.nowMillis() - start) / 1000L).toInt().coerceIn(1, SetCountMax))
+        holdStart = null
+    }
     val movesOn = primary == LoopPrimary.Next || primary == LoopPrimary.FinishSession
     // Leaving the loop ("Done for now", "Finish session") ends a running rest and
     // its countdown notification; the X keeps it (Today shows it as a pill).
@@ -696,7 +702,17 @@ fun LogSetEditor(
         formSpacing = Space.Md.dp,
         // Before a set is logged today the close button is the way out.
         titleAction = if (loop && loggedToday && primary != LoopPrimary.FinishSession) {
-            { TextAction(stringResource(Res.string.log_set_done), { if (dirty) confirmDone = true else finishLoop() }, Modifier.offset(x = TextActionInset)) }
+            {
+                TextAction(
+                    stringResource(Res.string.log_set_done),
+                    {
+                        // The lifter let go to tap: what the dialog logs is the time up to here.
+                        stopHold()
+                        if (dirty) confirmDone = true else finishLoop()
+                    },
+                    Modifier.offset(x = TextActionInset),
+                )
+            }
         } else {
             null
         },
@@ -710,12 +726,8 @@ fun LogSetEditor(
             null
         },
         onSave = {
-            val start = holdStart
             when {
-                timing && start != null -> {
-                    fields = fields.copy(holdSec = ((AppClock.nowMillis() - start) / 1000L).toInt().coerceIn(1, SetCountMax))
-                    holdStart = null
-                }
+                timing -> stopHold()
                 primary == LoopPrimary.Next -> nextItem?.let { reseedTo(it.exercise, markDirty = false) }
                 primary == LoopPrimary.FinishSession -> finishLoop()
                 else -> commitSet()

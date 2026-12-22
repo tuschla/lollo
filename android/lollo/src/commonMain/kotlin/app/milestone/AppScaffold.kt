@@ -622,7 +622,11 @@ private fun DestinationsScaffold(
                                     }
                                 },
                                 onEvent = EventDispatcher::send,
-                                onTrackRun = trackRun,
+                                onTrackRun = {
+                                    // The tracker takes the sheet down before its close has run.
+                                    nav.sheetOpen = false
+                                    trackRun()
+                                },
                                 onDismiss = dismissSheet,
                                 planPrefill = planPrefill,
                                 onPlanPrefill = { nav.sheetPlanExercise = it },

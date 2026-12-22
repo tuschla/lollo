@@ -447,11 +447,14 @@ internal fun EditorSheet(
 ) {
     val guard = remember { EditorGuard() }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // The editor may report itself locked again while the sheet closes (a save settles
+    // its state): a close under way goes through.
+    var closing by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { target ->
             when {
-                target != SheetValue.Hidden -> true
+                target != SheetValue.Hidden || closing -> true
                 guard.locked -> false
                 guard.dirty -> {
                     confirmDiscard = true
@@ -462,7 +465,6 @@ internal fun EditorSheet(
         },
     )
     val scope = rememberCoroutineScope()
-    var closing by remember { mutableStateOf(false) }
     val close: () -> Unit = {
         guard.release()
         closing = true
