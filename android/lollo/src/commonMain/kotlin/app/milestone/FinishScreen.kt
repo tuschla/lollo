@@ -303,7 +303,7 @@ private fun BestCard(best: SessionBestView, count: () -> Float) {
             Row {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(Res.string.finish_new_best), color = Accent, style = Type.CaptionBold)
-                    Text(stringResource(Res.string.today_join, best.exercise, best.measure), color = OnBgBody, style = Type.Title)
+                    SheetTitle(stringResource(Res.string.today_join, best.exercise, best.measure))
                 }
                 if (evidence != null) {
                     Box(Modifier.offset(x = DisclosureEdgeInset, y = -Space.Card.dp)) {

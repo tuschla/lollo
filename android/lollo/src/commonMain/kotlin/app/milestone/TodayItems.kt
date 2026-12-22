@@ -310,7 +310,7 @@ private fun LiftFace(item: PrescriptionView, unit: WeightUnit, ladders: List<Cal
     val name = item.face_name.ifBlank { item.exercise }
     val gap = with(LocalDensity.current) { Space.Md.dp.roundToPx() }
     BesideOrStacked(
-        lead = { Text(name, color = OnBgBody, style = Type.Title) },
+        lead = { SheetTitle(name) },
         trail = { lastLine(item)?.let { FaceNote(it) } ?: Box(Modifier) },
         modifier = Modifier.fillMaxWidth(),
     ) { lead, trailWidth, width -> lead.maxIntrinsicWidth(Constraints.Infinity) + gap + trailWidth <= width }
