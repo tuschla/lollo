@@ -498,7 +498,9 @@ pub fn track_variability_index(points: &[GpsPoint], segment_starts: &[u32]) -> O
 /// pattern).
 /// Stops are judged over a [`StopWindow`], never leg by leg: a stop keeps one
 /// fix, so the leg into it is no move and the stride out of it
-/// ([`stride_out_start`]) is a normal moving leg.
+/// ([`stride_out_start`]) is a normal moving leg. A runner who turns round and
+/// passes a fix again did not stop there: the window counts the way out and
+/// back ([`Excursion`]).
 ///
 /// The pass ([`qc_pass`]) repeats on its own output until every gate accepts
 /// the track unchanged: windows are cut from the raw stream, so a single pass
@@ -535,8 +537,8 @@ fn qc_pass(points: &[GpsPoint], segment_starts: &[u32]) -> QcFixes {
     // first fix of the new segment.
     let mut pending_boundary = false;
     // The window last scanned found no standing fix for the anchor at this
-    // output length, up to this raw index: a later start inside it holds a
-    // subset, so it needs no rescan.
+    // output length, up to this raw index. The verdict stands for every later
+    // start inside it: a rescan would only miss the way already covered.
     let mut clear_until: Option<(usize, usize)> = None;
     // Raw fixes before this index (a resolved stop's stride out) only pass the
     // plain gates: a stop is resolved once, so its stride out is never re-read
@@ -622,23 +624,130 @@ fn qc_pass(points: &[GpsPoint], segment_starts: &[u32]) -> QcFixes {
 
 /// The look-ahead window of [`qc_track`] for anchor `s` (the last survivor)
 /// from raw index `from`: the usable fixes after `s` (accuracy-gated, stamped
-/// after `s`) up to the first one that LEAVES `s`, i.e. lies farther from it
-/// than [`stand_radius_m`]. A segment boundary or the track's end also closes
-/// it. An outlier that ends a window early is gated out after it, and the
-/// next window from the kept fix carries the stop on.
+/// after `s`) up to the first one at which the runner has LEFT `s`: it lies
+/// farther from `s` than [`stand_radius_m`], or the way covered inside that
+/// radius is over [`WINDOW_WAY_RADII`] of it at a moving speed. A segment
+/// boundary or the track's end also closes it. An outlier that ends a window
+/// early is gated out after it, and the next window from the kept fix carries
+/// the stop on.
 struct StopWindow {
     /// Raw index one past the window: the leaving fix, a boundary or the end.
     end: usize,
     /// Distance from `s` of the leaving fix; `None` at a boundary or the end.
     leaving: Option<f64>,
     /// Raw index of the window's last STANDING fix: under [`GPS_MIN_MOVE_M`]
-    /// from `s` ([`gps_point_accept`]) and below the auto-pause floor measured
-    /// from `s` ([`leg`] is `None`).
+    /// from `s` ([`gps_point_accept`]), reached without having moved away, or
+    /// below the auto-pause floor over the whole way out and back
+    /// ([`Excursion::stood`]).
     last_standing: Option<usize>,
+}
+
+/// The way inside the standing radius, as a multiple of it, past which a runner
+/// still moving has left the anchor: laps and shuttles smaller than the radius
+/// never get farther from it. It bounds the scan too, or every fix of such a
+/// run would read the rest of the track.
+const WINDOW_WAY_RADII: f64 = 4.0;
+
+/// The way covered since a window's anchor `s`, read from the distance to `s`
+/// alone: the sum of its swings out and back. A turn counts once the distance
+/// has swung back by more than the fixes' accuracy, so GPS jitter around a
+/// standing runner adds little and a shuttle over the anchor adds every lap.
+struct Excursion {
+    s: GpsPoint,
+    /// The last fix and its distance from `s`.
+    prev: GpsPoint,
+    prev_m: f64,
+    /// Metres of the finished swings.
+    finished_m: f64,
+    /// The nearest and farthest distance from `s` of the swing in progress.
+    near_m: f64,
+    far_m: f64,
+    outbound: bool,
+    /// The longest gap (seconds) between two fixes that lie a stop apart
+    /// ([`is_stopped`]). In a QC'd track one such gap is a stop already
+    /// resolved, whose time must not slow down the running around it: a stop at
+    /// a turn would otherwise swallow one more metre of the way back per pass.
+    longest_stop_sec: f64,
+}
+
+impl Excursion {
+    fn from(s: GpsPoint) -> Self {
+        Excursion {
+            s,
+            prev: s,
+            prev_m: 0.0,
+            finished_m: 0.0,
+            near_m: 0.0,
+            far_m: 0.0,
+            outbound: true,
+            longest_stop_sec: 0.0,
+        }
+    }
+
+    /// Take the next fix `q`, `d` metres from the anchor; `noise_m` is the
+    /// swing back that counts as a turn.
+    fn add(&mut self, q: GpsPoint, d: f64, noise_m: f64) {
+        if q.observed_at > self.prev.observed_at {
+            let gap = q.observed_at.saturating_sub(self.prev.observed_at) as f64;
+            // The two fixes are at least as far apart as their distances from
+            // `s` differ, which settles most legs without a haversine.
+            if gap > self.longest_stop_sec
+                && is_stopped((d - self.prev_m).abs() / gap)
+                && leg(self.prev, q).is_none()
+            {
+                self.longest_stop_sec = gap;
+            }
+            self.prev = q;
+            self.prev_m = d;
+        }
+        if self.outbound {
+            if d > self.far_m {
+                self.far_m = d;
+            } else if d < self.far_m - noise_m {
+                self.finished_m += self.far_m - self.near_m;
+                self.near_m = d;
+                self.outbound = false;
+            }
+        } else if d < self.near_m {
+            self.near_m = d;
+        } else if d > self.near_m + noise_m {
+            self.finished_m += self.far_m - self.near_m;
+            self.far_m = d;
+            self.outbound = true;
+        }
+    }
+
+    /// Metres covered up to the last fix, `d` metres from the anchor.
+    fn way_m(&self, d: f64) -> f64 {
+        let since_turn = if self.outbound {
+            self.far_m - d
+        } else {
+            d - self.near_m
+        };
+        self.finished_m + (self.far_m - self.near_m) + since_turn
+    }
+
+    /// Whether `way_m` metres in the time since the anchor is below the
+    /// auto-pause floor.
+    fn stopped_over(&self, way_m: f64) -> bool {
+        let dt = self.prev.observed_at.saturating_sub(self.s.observed_at) as f64;
+        way_m < MIN_MOVING_SPEED_MPS * (dt - self.longest_stop_sec)
+    }
+
+    /// Whether `q`, the last fix, still stands at the anchor `d` metres away:
+    /// within the jitter gate of it, and either never past that gate or slower
+    /// than the floor over the way out and back.
+    fn stood(&self, q: GpsPoint, d: f64) -> bool {
+        let dt = q.observed_at.saturating_sub(self.s.observed_at) as f64;
+        !gps_point_accept(d)
+            && is_stopped(d / dt)
+            && (!gps_point_accept(self.far_m) || self.stopped_over(self.way_m(d) + d))
+    }
 }
 
 fn stop_window(points: &[GpsPoint], bounds: &[usize], from: usize, s: GpsPoint) -> StopWindow {
     let mut last_standing = None;
+    let mut way = Excursion::from(s);
     for (j, q) in points.iter().enumerate().skip(from) {
         if j > from && bounds.binary_search(&j).is_ok() {
             return StopWindow {
@@ -651,14 +760,18 @@ fn stop_window(points: &[GpsPoint], bounds: &[usize], from: usize, s: GpsPoint) 
             continue;
         }
         let d = haversine_m(s, *q);
-        if d > stand_radius_m(s, *q) {
+        let radius = stand_radius_m(s, *q);
+        // Half the radius is the two fixes' mean accuracy.
+        way.add(*q, d, radius / 2.0);
+        let way_m = way.way_m(d);
+        if d > radius || (way_m > WINDOW_WAY_RADII * radius && !way.stopped_over(way_m)) {
             return StopWindow {
                 end: j,
                 leaving: Some(d),
                 last_standing,
             };
         }
-        if !gps_point_accept(d) && leg(s, *q).is_none() {
+        if way.stood(*q, d) {
             last_standing = Some(j);
         }
     }
