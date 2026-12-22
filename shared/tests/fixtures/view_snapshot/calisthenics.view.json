@@ -175,6 +175,25 @@
       "entry_id": 10,
       "hold_sec": null,
       "e1rm_pr": false,
+      "best": {
+        "kind": "reps",
+        "entry_id": 10,
+        "exercise": "Push-up",
+        "measure": "most reps",
+        "value": {
+          "value": 14.0,
+          "text": "14",
+          "unit": "reps"
+        },
+        "prior": {
+          "value": 12.0,
+          "text": "12",
+          "unit": "reps"
+        },
+        "prior_observed_at": 1726509600,
+        "difference": "2 reps",
+        "set": "14 reps, 2 reps left"
+      },
       "tonnage_kg": 0.0
     },
     {

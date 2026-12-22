@@ -54,6 +54,7 @@ use crate::schema::{
 use crate::{autoreg, individualization};
 
 mod anchors;
+mod bests;
 mod calculators;
 mod calis_anchors;
 mod evidence_views;
@@ -79,11 +80,12 @@ mod youth_activity;
 
 pub use model::{HrZoneInputView, HypertrophyInputView, Model, ProteinInputView};
 pub use view_types::{
-    ActivityResultView, AdjustmentView, BaselineStatusView, E1rmRangeView, FeedbackView,
-    GradeDefView, GuidanceView, HrMaxView, IntervalVerdictView, LiftResultView, PrescriptionView,
-    ProgramSummaryView, ProteinFigureView, RacePredictionView, ReadinessSignalView, RunResultView,
-    RunSplitView, SessionPlanView, SignalGroupView, SplitVerdictView, TodayHeadlineView,
-    TrainingLoadView, TrainsView, ViewModel, WhyView, YouthActivityView,
+    ActivityResultView, AdjustmentView, BaselineStatusView, BestKind, BestView, E1rmRangeView,
+    FeedbackView, GradeDefView, GuidanceView, HrMaxView, IntervalVerdictView, LiftResultView,
+    PrescriptionView, ProgramSummaryView, ProteinFigureView, RacePredictionView,
+    ReadinessSignalView, RunResultView, RunSplitView, SessionPlanView, SignalGroupView,
+    SplitVerdictView, TodayHeadlineView, TrainingLoadView, TrainsView, ViewModel, WhyView,
+    YouthActivityView,
 };
 
 // The bridge (`crate::ffi`) answers its GPX export, track-figures, relog and
@@ -213,7 +215,7 @@ impl App for Engine {
             provisional,
             activities,
             youth_activity,
-        } = history_section(&cx, planned_run_km, weight_lb);
+        } = history_section(&cx, planned_run_km, train_blocked, weight_lb);
         let GuidanceSection {
             guidance,
             profile_guidance,
@@ -805,20 +807,45 @@ struct HistorySection {
     youth_activity: Option<YouthActivityView>,
 }
 
+/// The lift history. A best is no news while training is held, so today's sets
+/// carry none then, and an athlete under 18 sees none at all (SAFE-PEDS-001:
+/// the plan is held, and an estimated max is nothing to chase).
+fn shown_lifts(cx: &ViewCtx, held: bool, weight_lb: bool) -> Vec<LiftResultView> {
+    let model = cx.model;
+    let mut lifts = lift_views(&model.sets, &cx.bests, cx.sets_fp, weight_lb);
+    if !held {
+        return lifts;
+    }
+    let youth = model.profile().is_some_and(|p| p.health.youth);
+    let today = model.today_epoch_day;
+    for v in &mut lifts {
+        if youth || today == Some(local_day(v.observed_at, model.today_utc_offset_sec)) {
+            v.e1rm_pr = false;
+            v.best = None;
+        }
+    }
+    lifts
+}
+
 /// The run history views in chronological (observed_at) order, stable for
 /// ties and undated (0) legacy entries, so a backdated log slots into its true
 /// position and the shells' oldest→newest rendering follows log TIME, not
 /// submission order; plus the run progress layered on them, its target marker
 /// at `planned_run_km`. Every run consumer reads `cx.runs`, so each track is
 /// QC'd at most once per view.
-fn history_section(cx: &ViewCtx, planned_run_km: f64, weight_lb: bool) -> HistorySection {
+fn history_section(
+    cx: &ViewCtx,
+    planned_run_km: f64,
+    held: bool,
+    weight_lb: bool,
+) -> HistorySection {
     let model = cx.model;
     let mut runs = run_views(&model.runs, &cx.runs, model.distance_unit());
     let progress = build_run_progress(model, &cx.runs, planned_run_km);
     annotate_run_views(&mut runs, progress.as_ref().map(|p| &p.view));
     crate::memo::retain_runs(&cx.runs.keys);
     HistorySection {
-        lifts: lift_views(&model.sets, cx.sets_fp, weight_lb),
+        lifts: shown_lifts(cx, held, weight_lb),
         runs,
         training_load: build_training_load(model, &cx.runs),
         srpe_load: progress.as_ref().and_then(build_srpe_load),

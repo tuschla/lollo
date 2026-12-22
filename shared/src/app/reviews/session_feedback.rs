@@ -14,7 +14,7 @@ use crate::app::run_metrics::{RunFacts, spike_baseline_km};
 use crate::app::run_views::run_card;
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
-    AdjustmentView, EvidenceTagView, FeedbackView, SessionPlanView, WhyView,
+    AdjustmentView, BestKind, BestView, EvidenceTagView, FeedbackView, SessionPlanView, WhyView,
 };
 use crate::day::{is_undated, local_day};
 use crate::event::SessionReview;
@@ -565,7 +565,10 @@ impl<'a> MessageCtx<'a> {
         match (self.trigger, self.mastery) {
             (
                 Some(Trigger::Mastery),
-                Some(MasteryKind::E1rmPr { exercise, .. } | MasteryKind::RepPr { exercise, .. }),
+                Some(
+                    MasteryKind::MaxGain { exercise, .. }
+                    | MasteryKind::Best(BestView { exercise, .. }),
+                ),
             ) => Some(exercise),
             (Some(Trigger::Mastery), Some(_))
             | (Some(Trigger::RunCompleted | Trigger::IntervalMastery), _) => None,
@@ -621,7 +624,7 @@ fn short_detail(o: &LiftOutcome, w: &dyn Fn(f64) -> String) -> String {
 
 /// "2 reps left" / "no reps left": a logged or target reserve in feedback
 /// copy, plain for beginners and advanced lifters alike (feedback-023).
-pub(super) fn reserve(n: u8) -> String {
+pub(in crate::app) fn reserve(n: u8) -> String {
     if n == 0 {
         "no reps left".to_string()
     } else {
@@ -933,8 +936,9 @@ fn nudge_message(m: &MessageCtx) -> String {
 fn mastery_message(k: &MasteryKind, m: &MessageCtx) -> String {
     let w = |kg: f64| fmt_weight(kg, m.weight_lb);
     match k {
-        MasteryKind::E1rmPr {
+        MasteryKind::MaxGain {
             exercise,
+            all_time,
             e1rm,
             prior,
             weight,
@@ -942,9 +946,11 @@ fn mastery_message(k: &MasteryKind, m: &MessageCtx) -> String {
             rpe,
         } => {
             let gain = e1rm - prior;
+            // "New best" is said of an all-time best only (`app::bests`).
+            let what = if *all_time { "New best" } else { "Gain" };
             if m.plain {
                 format!(
-                    "New best on {exercise}: {} × {reps}. Your {} is up {} on your best of the last 90 days.",
+                    "{what} on {exercise}: {} × {reps}. Your {} is up {} on your best of the last 90 days.",
                     w(*weight),
                     max_term(true),
                     w(gain)
@@ -952,7 +958,7 @@ fn mastery_message(k: &MasteryKind, m: &MessageCtx) -> String {
             } else {
                 let left = with_reserve_from_rpe(*rpe);
                 format!(
-                    "New best: {exercise} {} {} (+{}, +{:.0}% on your 90-day best) from {} × {reps}{left}.",
+                    "{what}: {exercise} {} {} (+{}, +{:.0}% on your 90-day best) from {} × {reps}{left}.",
                     max_term(false),
                     w(*e1rm),
                     w(gain),
@@ -961,16 +967,16 @@ fn mastery_message(k: &MasteryKind, m: &MessageCtx) -> String {
                 )
             }
         }
-        MasteryKind::RepPr {
-            exercise,
-            weight,
-            reps,
-            prior_reps,
-        } => format!(
-            "Rep best on {exercise}: {reps} reps at {}, {} more than your best at that weight in the last 90 days.",
-            w(*weight),
-            reps - prior_reps
-        ),
+        MasteryKind::Best(b) => match b.kind {
+            BestKind::Variant => format!(
+                "New best: {}, a harder version than {}.",
+                b.value.text, b.prior.text
+            ),
+            _ => format!(
+                "New best on {}: {}. Up from {} {}.",
+                b.exercise, b.set, b.prior.text, b.prior.unit
+            ),
+        },
         MasteryKind::LongestRun { km, prior_km } => format!(
             "Longest run in 90 days: {} (previous longest {}).",
             fmt_km_or_mi(*km, m.distance_unit),

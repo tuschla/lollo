@@ -236,15 +236,73 @@ pub struct LiftResultView {
     /// reps×load set). When `Some`, `summary` reads "`<name> - <s> s hold`" and a
     /// shell renders/exports a hold row instead of reps×load.
     pub hold_sec: Option<u16>,
-    /// `true` when this set's e1RM beats every PRIOR e1RM logged for the same
-    /// exercise (a neutral PR marker for the history card; the first set of an
-    /// exercise is never flagged).
+    /// `true` when `best` is an estimated max.
     #[serde(default)]
     pub e1rm_pr: bool,
+    /// The new best this set was when it was logged: it beat every earlier set
+    /// of the exercise. `None` for every other set, for sets logged on a day
+    /// training is held, and for an athlete under 18. There as soon as the set
+    /// is logged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best: Option<BestView>,
     /// Load × reps lifted in this set, kg; `0.0` for a timed hold. The one
     /// tonnage definition a shell sums for a session's or a week's volume.
     #[serde(default)]
     pub tonnage_kg: f64,
+}
+
+/// What a new best measures, the strongest fact first (wire: snake_case).
+#[derive(
+    Serialize, Deserialize, Wire, Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum BestKind {
+    /// The hardest variant of a calisthenics ladder done for its rep (or hold)
+    /// floor. The figures' `text` is the variant's name, `value` its step.
+    Variant,
+    /// The estimated one-rep max.
+    #[default]
+    EstimatedMax,
+    /// The heaviest weight, where no estimated max is reliable.
+    Weight,
+    /// The most reps at a weight (or at bodyweight).
+    Reps,
+    /// The longest hold.
+    Hold,
+}
+
+/// One figure in the profile's unit, in the parts a shell sets in two sizes.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct FigureView {
+    /// The number `text` shows, for a count-up.
+    pub value: f64,
+    /// `"137.1"`; a variant's name for [`BestKind::Variant`].
+    pub text: String,
+    /// `"kg"`, `"lb"`, `"reps"`, `"s"`; empty for a variant.
+    pub unit: String,
+}
+
+/// A set that beat every earlier set of its exercise.
+/// A statement about the log, not a recommendation, so it carries no evidence.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct BestView {
+    pub kind: BestKind,
+    /// The set that is the best ([`LiftResultView::entry_id`]).
+    pub entry_id: u64,
+    pub exercise: String,
+    /// What is measured, to follow the exercise: `"estimated max"`, `"most reps
+    /// at 20 kg"`, `"longest hold"`, `"heaviest weight"`, `"hardest version"`.
+    pub measure: String,
+    pub value: FigureView,
+    /// The best it beat.
+    pub prior: FigureView,
+    /// When that one was set, unix seconds; 0 when undated.
+    pub prior_observed_at: i64,
+    /// How much it beat it by: `"2.9 kg"`, `"2 reps"`, `"5 s"`. Empty for a
+    /// variant.
+    pub difference: String,
+    /// The set itself: `"120 kg × 3, 2 reps left"`.
+    pub set: String,
 }
 
 /// The strength-006 multi-formula e1RM cross-check, flattened for shells.

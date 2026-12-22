@@ -1,38 +1,37 @@
 //! Mastery: the personal best or completed week worth naming on the card.
 
+use crate::app::bests::best_view;
 use crate::app::format::MIN_RATIO_BASE_KG;
 use crate::app::model::{LoggedSet, Model};
 use crate::app::reviews::split::FEEDBACK_FRESH_DAYS;
 use crate::app::run_metrics::{RunFacts, spike_baseline_km};
-use crate::app::set_index::{NameFacts, SetIndex};
+use crate::app::set_index::NameFacts;
 use crate::app::view_ctx::ViewCtx;
-use crate::app::view_types::{SessionPlanView, SessionStatus};
+use crate::app::view_types::{BestKind, BestView, SessionPlanView, SessionStatus};
 use crate::autoreg::E1RM_NOISE_FRAC;
-use crate::profile::Profile;
 use crate::{running, strength};
 
-/// Look-back window for personal bests.
-const PR_WINDOW_DAYS: i64 = 90;
+/// Look-back window of the estimated-max trend and the longest run.
+const RECENT_DAYS: i64 = 90;
 
 /// A concrete mastery experience worth naming (feedback-005; ADH-PRAISE-001).
 #[derive(Debug, Clone, PartialEq)]
 pub(in crate::app) enum MasteryKind {
-    /// Estimated max beyond the ±5 % noise band over the prior 90-day best.
-    E1rmPr {
+    /// Estimated max beyond the ±5 % noise band over the prior 90-day best: a
+    /// trend, and a new best only when it also beats every set before those 90
+    /// days (`all_time`).
+    MaxGain {
         exercise: String,
+        all_time: bool,
         e1rm: f64,
         prior: f64,
         weight: f64,
         reps: u32,
         rpe: f64,
     },
-    /// More reps at a load than at that load or heavier in the prior 90 days.
-    RepPr {
-        exercise: String,
-        weight: f64,
-        reps: u32,
-        prior_reps: u32,
-    },
+    /// The day's strongest new best in another figure than the estimated max
+    /// ([`crate::app::bests`]).
+    Best(BestView),
     /// Longest run in 90 days, only within the 10 % single-run spike rule.
     LongestRun { km: f64, prior_km: f64 },
     /// Every planned training session of this week done.
@@ -49,7 +48,7 @@ pub(in crate::app) struct Mastery {
 /// the plan anchors use: not a hold, not a calisthenics rung on a calisthenics
 /// profile, ≤10 effective reps, not an isolation lift (strength-006). `facts`
 /// is what the set's name says ([`SetIndex::facts`]).
-pub(super) fn pr_e1rm(s: &LoggedSet, facts: NameFacts, calis: bool) -> Option<f64> {
+pub(in crate::app) fn pr_e1rm(s: &LoggedSet, facts: NameFacts, calis: bool) -> Option<f64> {
     if s.hold_sec.is_some() || s.weight_kg <= 0.0 || s.reps == 0 {
         return None;
     }
@@ -65,16 +64,15 @@ pub(super) fn pr_e1rm(s: &LoggedSet, facts: NameFacts, calis: bool) -> Option<f6
 }
 
 /// Detect the strongest mastery experience on the latest logged day (within a
-/// week of today), else a fully completed planned week. Priority: e1RM best >
-/// rep best > longest run > completed week. A run that tripped the 10 % spike
+/// week of today), else a fully completed planned week. Priority: estimated-max
+/// gain > another new best > longest run > completed week. A run that tripped the 10 % spike
 /// rule is never praised (feedback-037).
 pub(in crate::app) fn detect_mastery(cx: &ViewCtx, week: &[SessionPlanView]) -> Option<Mastery> {
-    let (model, set_index, facts) = (cx.model, &*cx.set_index, &cx.runs);
+    let (model, facts) = (cx.model, &cx.runs);
     let offset = model.today_utc_offset_sec;
     let so_far = model.up_to_today();
     let today = model.today_epoch_day;
     let dated = |t: i64| so_far.admits(t);
-    let calis = model.profile().is_some_and(Profile::uses_calisthenics);
     // A run's day is the local day it STARTED ([`RunFacts::day`]), the day
     // plan completion credits and its card names.
     let run_day = |i: usize| dated(model.runs[i].observed_at).then(|| facts.day(i, offset));
@@ -88,9 +86,8 @@ pub(in crate::app) fn detect_mastery(cx: &ViewCtx, week: &[SessionPlanView]) -> 
     if let Some(day) = latest
         && today.is_none_or(|t| t.saturating_sub(day) <= FEEDBACK_FRESH_DAYS)
     {
-        let in_prior = |i: usize| {
-            set_day(i).is_some_and(|d| d < day && d >= day.saturating_sub(PR_WINDOW_DAYS))
-        };
+        let in_prior =
+            |i: usize| set_day(i).is_some_and(|d| d < day && d >= day.saturating_sub(RECENT_DAYS));
         // Positions of the latest day's sets in `model.sets`, chronological
         // (`observed_at`, then `entry_id`, the `lifts` order), so a tie between
         // two bests keeps the earlier set whatever the storage order.
@@ -98,12 +95,12 @@ pub(in crate::app) fn detect_mastery(cx: &ViewCtx, week: &[SessionPlanView]) -> 
             .filter(|&i| set_day(i) == Some(day))
             .collect();
         day_sets.sort_by_key(|&i| (model.sets[i].observed_at, model.sets[i].entry_id));
-        let kind = e1rm_best(model, set_index, &day_sets, &in_prior, calis)
-            .or_else(|| rep_best(model, set_index, &day_sets, &in_prior))
+        let kind = max_gain(cx, &day_sets, &in_prior)
+            .or_else(|| other_best(cx, &day_sets))
             .or_else(|| {
                 let run_on = |i: usize| run_day(i) == Some(day);
                 let run_prior = |i: usize| {
-                    run_day(i).is_some_and(|d| d < day && d >= day.saturating_sub(PR_WINDOW_DAYS))
+                    run_day(i).is_some_and(|d| d < day && d >= day.saturating_sub(RECENT_DAYS))
                 };
                 longest_run(model, facts, &run_on, &run_prior)
             });
@@ -114,27 +111,26 @@ pub(in crate::app) fn detect_mastery(cx: &ViewCtx, week: &[SessionPlanView]) -> 
     week_complete(week)
 }
 
-/// The day's biggest e1RM best: per movement, the day's best against the prior
-/// 90 days, beyond the noise band. `in_prior` takes a set index.
-fn e1rm_best(
-    model: &Model,
-    set_index: &SetIndex,
+/// The day's biggest estimated-max gain: per exercise, the day's best against
+/// the prior 90 days, beyond the noise band. `in_prior` takes a set index.
+fn max_gain(
+    cx: &ViewCtx,
     day_sets: &[usize],
     in_prior: &impl Fn(usize) -> bool,
-    calis: bool,
 ) -> Option<MasteryKind> {
+    let e1rm = |i: usize| pr_e1rm(&cx.model.sets[i], cx.set_index.facts(i), true);
     let mut best: Option<(f64, MasteryKind)> = None;
     for &i in day_sets {
-        let s = &model.sets[i];
-        let facts = set_index.facts(i);
-        let Some(e1) = pr_e1rm(s, facts, calis) else {
+        let s = &cx.model.sets[i];
+        let Some(e1) = e1rm(i) else {
             continue;
         };
-        let prior = set_index
-            .movement_sets(facts.movement)
+        let prior = cx
+            .bests
+            .chain(i)
             .iter()
             .filter(|&&p| in_prior(p))
-            .filter_map(|&p| pr_e1rm(&model.sets[p], set_index.facts(p), calis))
+            .filter_map(|&p| e1rm(p))
             .fold(0.0_f64, f64::max);
         // A prior under MIN_RATIO_BASE_KG is no prior best (a subnormal
         // corrupt-log weight would divide to "+inf%").
@@ -143,8 +139,12 @@ fn e1rm_best(
             if best.as_ref().is_none_or(|(g, _)| gain > *g) {
                 best = Some((
                     gain,
-                    MasteryKind::E1rmPr {
+                    MasteryKind::MaxGain {
                         exercise: s.exercise.clone(),
+                        all_time: cx
+                            .bests
+                            .get(i)
+                            .is_some_and(|b| b.kind == BestKind::EstimatedMax),
                         e1rm: e1,
                         prior,
                         weight: s.weight_kg,
@@ -158,46 +158,18 @@ fn e1rm_best(
     best.map(|(_, kind)| kind)
 }
 
-/// The day's biggest rep best at a load against the prior 90 days. `in_prior`
-/// takes a set index.
-fn rep_best(
-    model: &Model,
-    set_index: &SetIndex,
-    day_sets: &[usize],
-    in_prior: &impl Fn(usize) -> bool,
-) -> Option<MasteryKind> {
-    let mut best: Option<(u32, MasteryKind)> = None;
-    for &i in day_sets {
-        let s = &model.sets[i];
-        if s.hold_sec.is_some() || s.weight_kg <= 0.0 || s.reps == 0 {
-            continue;
-        }
-        let prior_reps = set_index
-            .movement_sets(set_index.facts(i).movement)
-            .iter()
-            .filter(|&&p| in_prior(p))
-            .map(|&p| &model.sets[p])
-            .filter(|p| p.hold_sec.is_none() && p.weight_kg >= s.weight_kg - 0.01)
-            .map(|p| p.reps)
-            .max();
-        if let Some(prior_reps) = prior_reps
-            && s.reps > prior_reps
-        {
-            let gain = s.reps - prior_reps;
-            if best.as_ref().is_none_or(|(g, _)| gain > *g) {
-                best = Some((
-                    gain,
-                    MasteryKind::RepPr {
-                        exercise: s.exercise.clone(),
-                        weight: s.weight_kg,
-                        reps: s.reps,
-                        prior_reps,
-                    },
-                ));
-            }
-        }
-    }
-    best.map(|(_, kind)| kind)
+/// The day's strongest new best that is no estimated max: one of those inside
+/// the noise band is on the set and in the session's summary, not the
+/// takeaway.
+fn other_best(cx: &ViewCtx, day_sets: &[usize]) -> Option<MasteryKind> {
+    let sets = &cx.model.sets;
+    let (i, best) = cx
+        .bests
+        .session(sets, day_sets)
+        .into_iter()
+        .find(|(_, b)| b.kind != BestKind::EstimatedMax)?;
+    let weight_lb = cx.model.profile().is_some_and(|p| p.weight_lb);
+    Some(MasteryKind::Best(best_view(&sets[i], &best, weight_lb)))
 }
 
 /// The day's run when it is the longest in 90 days, never a spike. `on_day`

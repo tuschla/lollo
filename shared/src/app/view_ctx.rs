@@ -5,6 +5,7 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 
 use crate::app::anchors::{build_run_anchors, lift_anchors_now};
+use crate::app::bests::{SetBests, set_bests};
 use crate::app::calis_anchors::build_calisthenics_anchors;
 use crate::app::logged_days::LoggedDays;
 use crate::app::model::Model;
@@ -17,6 +18,8 @@ pub(super) struct ViewCtx<'m> {
     pub(super) sets_fp: u64,
     /// Name-derived facts of `model.sets`.
     pub(super) set_index: Rc<SetIndex>,
+    /// The new best each set of `model.sets` is.
+    pub(super) bests: Rc<SetBests>,
     /// Realised distance/time and QC'd track per run, aligned to `model.runs`.
     pub(super) runs: RunFacts,
     /// Session-day attribution of every set and run.
@@ -33,10 +36,12 @@ impl<'m> ViewCtx<'m> {
         let sets_fp = crate::memo::fingerprint(&model.sets);
         let runs = RunFacts::new(&model.runs);
         let days = LoggedDays::new(model, &runs);
+        let set_index = set_index(&model.sets, sets_fp);
         Self {
             model,
             sets_fp,
-            set_index: set_index(&model.sets, sets_fp),
+            bests: set_bests(&model.sets, &set_index, sets_fp),
+            set_index,
             runs,
             days,
             plan_profile: model.profile().map(crate::profile::PlanProfile::new),

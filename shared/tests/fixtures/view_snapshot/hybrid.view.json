@@ -469,6 +469,25 @@
       "entry_id": 16,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 16,
+        "exercise": "Back Squat",
+        "measure": "estimated max",
+        "value": {
+          "value": 138.8,
+          "text": "138.8",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 135.7,
+          "text": "135.7",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1725904800,
+        "difference": "3.1 kg",
+        "set": "112.5 kg × 5, 2 reps left"
+      },
       "tonnage_kg": 562.5
     },
     {
@@ -547,6 +566,25 @@
       "entry_id": 19,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 19,
+        "exercise": "Bench Press",
+        "measure": "estimated max",
+        "value": {
+          "value": 101.8,
+          "text": "101.8",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 98.7,
+          "text": "98.7",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1726077600,
+        "difference": "3.1 kg",
+        "set": "82.5 kg × 5, 2 reps left"
+      },
       "tonnage_kg": 412.5
     },
     {
@@ -703,6 +741,25 @@
       "entry_id": 22,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 22,
+        "exercise": "Deadlift",
+        "measure": "estimated max",
+        "value": {
+          "value": 166.3,
+          "text": "166.3",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 163.3,
+          "text": "163.3",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1726250400,
+        "difference": "3 kg",
+        "set": "142.5 kg × 3, 2 reps left"
+      },
       "tonnage_kg": 427.5
     },
     {
@@ -781,6 +838,25 @@
       "entry_id": 31,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 31,
+        "exercise": "Back Squat",
+        "measure": "estimated max",
+        "value": {
+          "value": 141.8,
+          "text": "141.8",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 138.8,
+          "text": "138.8",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1726509600,
+        "difference": "3 kg",
+        "set": "115 kg × 5, 2 reps left"
+      },
       "tonnage_kg": 575.0
     },
     {
@@ -859,6 +935,25 @@
       "entry_id": 34,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 34,
+        "exercise": "Bench Press",
+        "measure": "estimated max",
+        "value": {
+          "value": 104.8,
+          "text": "104.8",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 101.8,
+          "text": "101.8",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1726682400,
+        "difference": "3 kg",
+        "set": "85 kg × 5, 2 reps left"
+      },
       "tonnage_kg": 425.0
     },
     {
@@ -1015,6 +1110,25 @@
       "entry_id": 37,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 37,
+        "exercise": "Deadlift",
+        "measure": "estimated max",
+        "value": {
+          "value": 169.2,
+          "text": "169.2",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 166.3,
+          "text": "166.3",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1726855200,
+        "difference": "2.9 kg",
+        "set": "145 kg × 3, 2 reps left"
+      },
       "tonnage_kg": 435.0
     },
     {
@@ -1093,6 +1207,25 @@
       "entry_id": 46,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 46,
+        "exercise": "Back Squat",
+        "measure": "estimated max",
+        "value": {
+          "value": 144.9,
+          "text": "144.9",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 141.8,
+          "text": "141.8",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1727114400,
+        "difference": "3.1 kg",
+        "set": "117.5 kg × 5, 2 reps left"
+      },
       "tonnage_kg": 587.5
     },
     {
@@ -1171,6 +1304,25 @@
       "entry_id": 49,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 49,
+        "exercise": "Bench Press",
+        "measure": "estimated max",
+        "value": {
+          "value": 107.9,
+          "text": "107.9",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 104.8,
+          "text": "104.8",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1727287200,
+        "difference": "3.1 kg",
+        "set": "87.5 kg × 5, 2 reps left"
+      },
       "tonnage_kg": 437.5
     },
     {
@@ -1327,6 +1479,25 @@
       "entry_id": 52,
       "hold_sec": null,
       "e1rm_pr": true,
+      "best": {
+        "kind": "estimated_max",
+        "entry_id": 52,
+        "exercise": "Deadlift",
+        "measure": "estimated max",
+        "value": {
+          "value": 172.1,
+          "text": "172.1",
+          "unit": "kg"
+        },
+        "prior": {
+          "value": 169.2,
+          "text": "169.2",
+          "unit": "kg"
+        },
+        "prior_observed_at": 1727460000,
+        "difference": "2.9 kg",
+        "set": "147.5 kg × 3, 2 reps left"
+      },
       "tonnage_kg": 442.5
     },
     {

@@ -3063,12 +3063,15 @@ data class LiftResultView(
      * shell renders/exports a hold row instead of reps×load.
      */
     val hold_sec: Int? = null,
-    /**
-     * `true` when this set's e1RM beats every PRIOR e1RM logged for the same
-     * exercise (a neutral PR marker for the history card; the first set of an
-     * exercise is never flagged).
-     */
+    /** `true` when `best` is an estimated max. */
     val e1rm_pr: Boolean = false,
+    /**
+     * The new best this set was when it was logged: it beat every earlier set
+     * of the exercise. `None` for every other set, for sets logged on a day
+     * training is held, and for an athlete under 18. There as soon as the set
+     * is logged.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val best: BestView? = null,
     /**
      * Load × reps lifted in this set, kg; `0.0` for a timed hold. The one
      * tonnage definition a shell sums for a session's or a week's volume.
@@ -3097,6 +3100,80 @@ data class E1rmRangeView(
     val evidence: EvidenceTagView
         get() = EvidenceTagView(grade, citation, confidence, safety_critical, contested)
 }
+
+/**
+ * A set that beat every earlier set of its exercise.
+ * A statement about the log, not a recommendation, so it carries no evidence.
+ */
+@Serializable
+data class BestView(
+    val kind: BestKind = BestKind.EstimatedMax,
+    /** The set that is the best ([`LiftResultView::entry_id`]). */
+    val entry_id: Long = 0L,
+    val exercise: String = "",
+    /**
+     * What is measured, to follow the exercise: `"estimated max"`, `"most reps
+     * at 20 kg"`, `"longest hold"`, `"heaviest weight"`, `"hardest version"`.
+     */
+    val measure: String = "",
+    val value: FigureView = FigureView(),
+    /** The best it beat. */
+    val prior: FigureView = FigureView(),
+    /** When that one was set, unix seconds; 0 when undated. */
+    val prior_observed_at: Long = 0L,
+    /**
+     * How much it beat it by: `"2.9 kg"`, `"2 reps"`, `"5 s"`. Empty for a
+     * variant.
+     */
+    val difference: String = "",
+    /** The set itself: `"120 kg × 3, 2 reps left"`. */
+    val set: String = "",
+)
+
+/** What a new best measures, the strongest fact first (wire: snake_case). */
+@Serializable
+enum class BestKind {
+    /**
+     * The hardest variant of a calisthenics ladder done for its rep (or hold)
+     * floor. The figures' `text` is the variant's name, `value` its step.
+     */
+    @SerialName("variant")
+    Variant,
+    /** The estimated one-rep max. */
+    @SerialName("estimated_max")
+    EstimatedMax,
+    /** The heaviest weight, where no estimated max is reliable. */
+    @SerialName("weight")
+    Weight,
+    /** The most reps at a weight (or at bodyweight). */
+    @SerialName("reps")
+    Reps,
+    /** The longest hold. */
+    @SerialName("hold")
+    Hold,
+    ;
+
+    /** The wire string. */
+    val wire: String
+        get() = when (this) {
+            Variant -> "variant"
+            EstimatedMax -> "estimated_max"
+            Weight -> "weight"
+            Reps -> "reps"
+            Hold -> "hold"
+        }
+}
+
+/** One figure in the profile's unit, in the parts a shell sets in two sizes. */
+@Serializable
+data class FigureView(
+    /** The number `text` shows, for a count-up. */
+    val value: Double = 0.0,
+    /** `"137.1"`; a variant's name for [`BestKind::Variant`]. */
+    val text: String = "",
+    /** `"kg"`, `"lb"`, `"reps"`, `"s"`; empty for a variant. */
+    val unit: String = "",
+)
 
 /** One logged run with derived zone / pace / spike flag, flattened for shells. */
 @Serializable

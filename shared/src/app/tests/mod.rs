@@ -49,6 +49,7 @@ use crate::{hypertrophy, load};
 
 mod activity_log;
 mod autoregulation;
+mod bests;
 mod calculators;
 mod calendar_edges;
 mod calisthenics;

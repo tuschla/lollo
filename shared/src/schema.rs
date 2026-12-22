@@ -510,6 +510,7 @@ pub enum RepRecovery {
     Copy,
     PartialEq,
     Eq,
+    Hash,
     crate::sanitize::Sanitize,
 )]
 pub enum LadderId {
