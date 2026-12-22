@@ -73,6 +73,7 @@ mod kb_golden;
 mod lift_audit;
 mod lift_cues;
 mod long_horizon;
+mod midnight_sessions;
 mod mutation_guards;
 mod no_age;
 mod onboarding;
@@ -91,8 +92,8 @@ mod run_data;
 mod run_spike;
 mod run_splits;
 mod run_trim;
-mod run_view;
 mod run_turns;
+mod run_view;
 mod running_plan;
 mod safety_redteam;
 mod schedule;
@@ -107,8 +108,8 @@ mod track_figures_consistency;
 mod training_load;
 mod view_equivalence;
 mod view_wire;
-mod why_disclosure;
 mod weekly_report;
+mod why_disclosure;
 mod youth_activity;
 
 // The `LogRun`/`LogRunTrack`/`AmendRun` struct-enum variants have no
@@ -411,7 +412,6 @@ fn anchors_through(sets: &[LoggedSet], ctx: AnchorCtx, through: i64) -> crate::p
         &crate::app::logged_days::attribute_session_days(sets, 0),
         ctx,
         through,
-        0,
     )
 }
 

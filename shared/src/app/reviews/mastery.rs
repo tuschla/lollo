@@ -5,6 +5,7 @@ use crate::app::model::{LoggedSet, Model};
 use crate::app::reviews::split::FEEDBACK_FRESH_DAYS;
 use crate::app::run_metrics::{RunFacts, spike_baseline_km};
 use crate::app::set_index::{NameFacts, SetIndex};
+use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{SessionPlanView, SessionStatus};
 use crate::autoreg::E1RM_NOISE_FRAC;
 use crate::day::local_day;
@@ -68,12 +69,8 @@ pub(super) fn pr_e1rm(s: &LoggedSet, facts: NameFacts, calis: bool) -> Option<f6
 /// week of today), else a fully completed planned week. Priority: e1RM best >
 /// rep best > longest run > completed week. A run that tripped the 10 % spike
 /// rule is never praised (feedback-037).
-pub(in crate::app) fn detect_mastery(
-    model: &Model,
-    set_index: &SetIndex,
-    facts: &RunFacts,
-    week: &[SessionPlanView],
-) -> Option<Mastery> {
+pub(in crate::app) fn detect_mastery(cx: &ViewCtx, week: &[SessionPlanView]) -> Option<Mastery> {
+    let (model, set_index, facts) = (cx.model, &*cx.set_index, &cx.runs);
     let offset = model.today_utc_offset_sec;
     let so_far = model.up_to_today();
     let today = model.today_epoch_day;
@@ -83,29 +80,24 @@ pub(in crate::app) fn detect_mastery(
     // plan completion credits and its card names.
     let run_day =
         |i: usize| dated(model.runs[i].observed_at).then(|| local_day(facts.started[i], offset));
-    let latest = model
-        .sets
-        .iter()
-        .map(|s| s.observed_at)
-        .filter(|t| dated(*t))
-        .map(|t| local_day(t, offset))
+    // A set's day is its session's, so a back-off set after midnight does not
+    // open a day of its own.
+    let set_day = |i: usize| cx.days.sets[i].filter(|_| dated(model.sets[i].observed_at));
+    let latest = (0..model.sets.len())
+        .filter_map(set_day)
         .chain((0..model.runs.len()).filter_map(run_day))
         .max();
     if let Some(day) = latest
         && today.is_none_or(|t| t.saturating_sub(day) <= FEEDBACK_FRESH_DAYS)
     {
-        let in_prior = |t: i64| {
-            dated(t) && {
-                let d = local_day(t, offset);
-                d < day && d >= day.saturating_sub(PR_WINDOW_DAYS)
-            }
+        let in_prior = |i: usize| {
+            set_day(i).is_some_and(|d| d < day && d >= day.saturating_sub(PR_WINDOW_DAYS))
         };
-        let on_day = |t: i64| dated(t) && local_day(t, offset) == day;
         // Positions of the latest day's sets in `model.sets`, chronological
         // (`observed_at`, then `entry_id`, the `lifts` order), so a tie between
         // two bests keeps the earlier set whatever the storage order.
         let mut day_sets: Vec<usize> = (0..model.sets.len())
-            .filter(|&i| on_day(model.sets[i].observed_at))
+            .filter(|&i| set_day(i) == Some(day))
             .collect();
         day_sets.sort_by_key(|&i| (model.sets[i].observed_at, model.sets[i].entry_id));
         let kind = e1rm_best(model, set_index, &day_sets, &in_prior, calis)
@@ -125,12 +117,12 @@ pub(in crate::app) fn detect_mastery(
 }
 
 /// The day's biggest e1RM best: per movement, the day's best against the prior
-/// 90 days, beyond the noise band.
+/// 90 days, beyond the noise band. `in_prior` takes a set index.
 fn e1rm_best(
     model: &Model,
     set_index: &SetIndex,
     day_sets: &[usize],
-    in_prior: &impl Fn(i64) -> bool,
+    in_prior: &impl Fn(usize) -> bool,
     calis: bool,
 ) -> Option<MasteryKind> {
     let mut best: Option<(f64, MasteryKind)> = None;
@@ -143,7 +135,7 @@ fn e1rm_best(
         let prior = set_index
             .movement_sets(facts.movement)
             .iter()
-            .filter(|&&p| in_prior(model.sets[p].observed_at))
+            .filter(|&&p| in_prior(p))
             .filter_map(|&p| pr_e1rm(&model.sets[p], set_index.facts(p), calis))
             .fold(0.0_f64, f64::max);
         // A prior under MIN_RATIO_BASE_KG is no prior best (a subnormal
@@ -168,12 +160,13 @@ fn e1rm_best(
     best.map(|(_, kind)| kind)
 }
 
-/// The day's biggest rep best at a load against the prior 90 days.
+/// The day's biggest rep best at a load against the prior 90 days. `in_prior`
+/// takes a set index.
 fn rep_best(
     model: &Model,
     set_index: &SetIndex,
     day_sets: &[usize],
-    in_prior: &impl Fn(i64) -> bool,
+    in_prior: &impl Fn(usize) -> bool,
 ) -> Option<MasteryKind> {
     let mut best: Option<(u32, MasteryKind)> = None;
     for &i in day_sets {
@@ -184,10 +177,9 @@ fn rep_best(
         let prior_reps = set_index
             .movement_sets(set_index.facts(i).movement)
             .iter()
+            .filter(|&&p| in_prior(p))
             .map(|&p| &model.sets[p])
-            .filter(|p| {
-                in_prior(p.observed_at) && p.hold_sec.is_none() && p.weight_kg >= s.weight_kg - 0.01
-            })
+            .filter(|p| p.hold_sec.is_none() && p.weight_kg >= s.weight_kg - 0.01)
             .map(|p| p.reps)
             .max();
         if let Some(prior_reps) = prior_reps

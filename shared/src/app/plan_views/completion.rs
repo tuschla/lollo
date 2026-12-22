@@ -259,8 +259,7 @@ pub(in crate::app) fn apply_last_sets(
 /// storage slot an Undo moves. Returns its day and
 /// position. `day_of(i)` is set `i`'s day, `None` when it cannot be dated.
 /// Timed holds and rep-less sets never count. The one rule behind the plan
-/// item's "Last:" line and the review's "Last time" basis; only the day
-/// attribution differs between them.
+/// item's "Last:" line and the review's "Last time" basis.
 pub(in crate::app) fn last_top_set(
     sets: &[LoggedSet],
     candidates: &[usize],

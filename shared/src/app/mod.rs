@@ -580,7 +580,7 @@ fn working_plan_section(
         render_basis(it, weight_lb);
     }
     if let Some(hero) = plan.hero_day.and_then(|d| plan.row_mut(d)) {
-        annotate_last_time(hero, model, &cx.set_index, cx.lift_anchors_now(), weight_lb);
+        annotate_last_time(hero, cx, weight_lb);
     }
     let today_session = today.and_then(|t| plan.row(t));
     let ctx = CallCtx {
@@ -744,7 +744,7 @@ fn feedback_section(
         .as_ref()
         .is_some_and(|pp| pp.training_age() == individualization::TrainingAge::Advanced);
     let female_user = model.profile().is_some_and(|p| p.female.unwrap_or(false));
-    let mastery = detect_mastery(model, &cx.set_index, &cx.runs, week_plan);
+    let mastery = detect_mastery(cx, week_plan);
     let spike = latest_run_spike(model, &cx.runs);
     let review_recs = &v.review.review_recs;
     let feedback = build_feedback(FeedbackCtx {

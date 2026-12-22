@@ -34,6 +34,9 @@ pub struct PerfSet<'a> {
     pub reps: u32,
     /// Logged RPE; `0` = not recorded (the set is not scored).
     pub rpe: f64,
+    /// Local day of the session the set belongs to: a set logged after
+    /// midnight keeps the evening's.
+    pub day: i64,
     pub observed_at: i64,
 }
 
@@ -91,16 +94,9 @@ struct DaySlot<'a> {
 /// 90 % is counted (autoreg-022 "≥2 consecutive sessions"). Lifts with no
 /// baseline yet emit nothing. Deterministic: days are local, time is the
 /// shell's `today_epoch_day`.
-pub fn derive_performance(
-    sets: &[PerfSet],
-    today_epoch_day: i64,
-    utc_offset_sec: i64,
-) -> Vec<MovementPerf> {
+pub fn derive_performance(sets: &[PerfSet], today_epoch_day: i64) -> Vec<MovementPerf> {
     use std::collections::{BTreeMap, HashMap};
-    let mut ordered: Vec<&PerfSet> = sets
-        .iter()
-        .filter(|s| !crate::day::is_undated(s.observed_at))
-        .collect();
+    let mut ordered: Vec<&PerfSet> = sets.iter().collect();
     ordered.sort_by_key(|s| s.observed_at);
     let mut keys: HashMap<&str, Vec<String>> = HashMap::new();
     for s in &ordered {
@@ -110,7 +106,7 @@ pub fn derive_performance(
     let mut by_lift: BTreeMap<&[String], BTreeMap<i64, DaySlot>> = BTreeMap::new();
     for s in ordered {
         let Some(e) = scored_e1rm(s) else { continue };
-        let day = crate::day::local_day(s.observed_at, utc_offset_sec);
+        let day = s.day;
         if day > today_epoch_day {
             continue;
         }

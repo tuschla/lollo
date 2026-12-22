@@ -444,27 +444,28 @@ pub(super) fn build_signal_groups() -> std::borrow::Cow<'static, [SignalGroupVie
     std::borrow::Cow::Borrowed(&CACHE)
 }
 
-/// Logged sets dated on or before local day `through` as performance-derivation
-/// inputs. Holds and undated legacy rows are left out (a hold has
-/// no e1RM, an undated set has no session day), and planned deload weeks are
-/// skipped ([`crate::plan::lift_deload_week`]).
+/// Logged sets of the session days (`set_days`: [`LoggedDays`]' per-set day,
+/// aligned to `sets`) on or before `through` as performance-derivation inputs.
+/// Holds and undated legacy rows are left out (a hold has no e1RM, an undated
+/// set has no session day), and planned deload weeks are skipped
+/// ([`crate::plan::lift_deload_week`]).
 pub(super) fn perf_sets<'s>(
     sets: &'s [LoggedSet],
+    set_days: &[Option<i64>],
     through: i64,
-    offset: i64,
     deloads: DeloadDays,
 ) -> Vec<autoreg::PerfSet<'s>> {
     sets.iter()
-        .filter(|s| s.hold_sec.is_none() && !is_undated(s.observed_at))
-        .filter(|s| {
-            let day = local_day(s.observed_at, offset);
-            day <= through && !deloads.contains(day)
-        })
-        .map(|s| autoreg::PerfSet {
+        .zip(set_days)
+        .filter(|(s, _)| s.hold_sec.is_none())
+        .filter_map(|(s, day)| Some((s, (*day)?)))
+        .filter(|&(_, day)| day <= through && !deloads.contains(day))
+        .map(|(s, day)| autoreg::PerfSet {
             exercise: &s.exercise,
             weight_kg: s.weight_kg,
             reps: s.reps,
             rpe: s.rpe,
+            day,
             observed_at: s.observed_at,
         })
         .collect()
@@ -697,8 +698,8 @@ pub(super) fn readiness_picture(
     let perf = as_of
         .map(|day| {
             let deloads = lift_deload_days(model, days);
-            let sets = perf_sets(&model.sets, day, offset, deloads);
-            autoreg::derive_performance(&sets, day, offset)
+            let sets = perf_sets(&model.sets, &days.sets, day, deloads);
+            autoreg::derive_performance(&sets, day)
         })
         .unwrap_or_default();
     ReadinessPicture {

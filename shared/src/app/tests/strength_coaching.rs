@@ -536,8 +536,9 @@ fn planned_deload_sets_never_score_as_a_readiness_e1rm_drop() {
     // the last scored session is day 8's.
     let sets = deload_week_sets();
     let perf = |deloads| {
-        let scored = crate::app::readiness::perf_sets(&sets, 13, 0, deloads);
-        crate::autoreg::derive_performance(&scored, 13, 0)
+        let days = crate::app::logged_days::attribute_session_days(&sets, 0);
+        let scored = crate::app::readiness::perf_sets(&sets, &days, 13, deloads);
+        crate::autoreg::derive_performance(&scored, 13)
     };
     let deload = perf(DeloadDays(&[11, 13]));
     assert!(

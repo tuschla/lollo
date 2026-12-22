@@ -4,25 +4,17 @@
 use std::fmt::Write as _;
 
 use crate::app::format::fmt_weight;
-use crate::app::model::Model;
 use crate::app::plan_views::{PlanRow, last_top_set};
 use crate::app::reviews::mastery::pr_e1rm;
 use crate::app::reviews::session_feedback::with_reserve_from_rpe;
-use crate::app::set_index::SetIndex;
+use crate::app::view_ctx::ViewCtx;
 use crate::autoreg;
-use crate::day::{is_undated, local_day};
 
 /// Append to each lift item's `why.basis` what the athlete did last time on
 /// that movement and what changed today, with the reason when the engine
 /// knows it (ADH-RATIONALE-001; feedback-019).
-pub(in crate::app) fn annotate_last_time(
-    ns: &mut PlanRow,
-    model: &Model,
-    set_index: &SetIndex,
-    anchors: &crate::plan::LiftAnchors,
-    weight_lb: bool,
-) {
-    let offset = model.today_utc_offset_sec;
+pub(in crate::app) fn annotate_last_time(ns: &mut PlanRow, cx: &ViewCtx, weight_lb: bool) {
+    let (model, set_index, anchors) = (cx.model, &cx.set_index, cx.lift_anchors_now());
     let day = ns.epoch_day;
     for it in ns.items.iter_mut() {
         // Effort-prescribed items already show their last top set as the
@@ -31,15 +23,12 @@ pub(in crate::app) fn annotate_last_time(
         if !it.is_lift() || it.timed_hold || last_on_face {
             continue;
         }
-        // Same selection rule as the plan's "Last:" line, on the raw local day.
+        // The same rule and session days as the plan's "Last:" line.
         let Some((_, top_i)) = last_top_set(
             &model.sets,
             set_index.same_movement_sets(&it.exercise),
             day,
-            |i| {
-                let at = model.sets[i].observed_at;
-                (!is_undated(at)).then(|| local_day(at, offset))
-            },
+            |i| cx.days.sets[i],
         ) else {
             continue;
         };

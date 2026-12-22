@@ -6,7 +6,7 @@ use crate::app::guidance::push_guidance;
 use crate::app::model::{LoggedSet, Model};
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{E1rmRangeView, EvidenceTagView, GuidanceView, LiftResultView};
-use crate::day::{DAY_SEC, UpToToday, local_day};
+use crate::day::{DAY_SEC, UpToToday};
 use crate::memo::{MemoId, memoized};
 use crate::profile::Profile;
 use crate::{hypertrophy, strength};
@@ -41,11 +41,12 @@ const SQUAT_ANCHOR_RECENCY_DAYS: i64 = 90;
 /// overline, so no prose label has to match between core and shell.
 const AUDIT_SECTION: &str = "";
 
-/// Lift-session audit for the most recent dated lifting day. Only rows that ask
-/// for a change are emitted: a Prilepin total-rep check per exercise that falls
-/// OUTSIDE the band (strength-013, descriptive %1RM from the rep count), and the
-/// depth-jump readiness gate when it is NOT met (profile bodyweight + a squat
-/// e1RM in the log). A passed check says nothing.
+/// Lift-session audit for the most recent lifting day; a set counts on its
+/// session's day ([`LoggedDays::sets`](crate::app::logged_days::LoggedDays)).
+/// Only rows that ask for a change are emitted: a Prilepin total-rep check per
+/// exercise that falls OUTSIDE the band (strength-013, descriptive %1RM from
+/// the rep count), and the depth-jump readiness gate when it is NOT met
+/// (profile bodyweight + a squat e1RM in the log). A passed check says nothing.
 pub(super) fn build_lift_audit(cx: &ViewCtx) -> Vec<GuidanceView> {
     let model = cx.model;
     let mut rows = Vec::new();
@@ -61,31 +62,28 @@ pub(super) fn build_lift_audit(cx: &ViewCtx) -> Vec<GuidanceView> {
     // backdated future-timestamped set never pulls the audit onto a day that
     // has not happened.
     let so_far = model.up_to_today();
-    if let Some(last_day) = model
-        .sets
-        .iter()
-        .filter(|s| so_far.admits(s.observed_at))
-        .map(|s| local_day(s.observed_at, model.today_utc_offset_sec))
-        .max()
-    {
-        push_day_audit_rows(&mut rows, cx, last_day, &include);
+    let logged = || {
+        model
+            .sets
+            .iter()
+            .zip(&cx.days.sets)
+            .filter(|(s, _)| so_far.admits(s.observed_at))
+    };
+    if let Some(last_day) = logged().filter_map(|(_, day)| *day).max() {
+        let day_sets = logged()
+            .filter(|(s, day)| **day == Some(last_day) && include(s))
+            .map(|(s, _)| s)
+            .collect();
+        push_day_audit_rows(&mut rows, cx, day_sets);
     }
     push_depth_jump_row(&mut rows, model, so_far, &include);
     rows
 }
 
-/// The audit rows of the lifting day `last_day` (local) over its `include`d
-/// sets: Prilepin total reps and the load floor per exercise, the RIR
-/// reliability note and the high-rep test-set hint.
-fn push_day_audit_rows(
-    rows: &mut Vec<GuidanceView>,
-    cx: &ViewCtx,
-    last_day: i64,
-    include: &impl Fn(&LoggedSet) -> bool,
-) {
+/// The audit rows of one lifting day's sets: Prilepin total reps and the load
+/// floor per exercise, the RIR reliability note and the high-rep test-set hint.
+fn push_day_audit_rows(rows: &mut Vec<GuidanceView>, cx: &ViewCtx, mut day_sets: Vec<&LoggedSet>) {
     use std::collections::BTreeMap;
-    let model = cx.model;
-    let offset = model.today_utc_offset_sec;
     // Per-exercise day totals over WORKING sets: reps, the rep-weighted
     // working %1RM (actual load vs the lift's e1RM anchor where one exists,
     // else the rep/RPE estimate), the reps that carried a knowable
@@ -96,11 +94,6 @@ fn push_day_audit_rows(
     // out; counting a warm-up pyramid would drag the mean under 70 % or
     // push the rep max past 6 and silence the check.
     let anchors = cx.lift_anchors_now();
-    let mut day_sets: Vec<&LoggedSet> = model
-        .sets
-        .iter()
-        .filter(|s| include(s) && local_day(s.observed_at, offset) == last_day)
-        .collect();
     day_sets.sort_by_key(|s| (s.observed_at, s.entry_id));
     // Key on the folded name (`names::exercise_key`, the e1RM chain's key) so
     // "back squat"/"Back squat"/"BACK SQUAT" are one exercise.
