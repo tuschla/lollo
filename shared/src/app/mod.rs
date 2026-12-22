@@ -324,7 +324,7 @@ struct Verdicts<'a> {
 
 impl<'a> Verdicts<'a> {
     fn new(model: &Model, cx: &ViewCtx, picture: &'a ReadinessPicture) -> Self {
-        let review = review_pipeline(model, picture.adjustments(model, &cx.days));
+        let review = review_pipeline(model, picture.adjustments(model, &cx.runs));
         let safety = safety_state(model, &picture.inputs, picture.safety_tier(), &review);
         Verdicts {
             readiness_inputs: &picture.inputs,

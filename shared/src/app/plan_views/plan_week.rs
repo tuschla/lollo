@@ -441,13 +441,7 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
     // restart.
     let readiness_key = fingerprint(&(plan_key, &model.checkins, model.hrv_baseline_from));
     let past = memoized(MemoId::PastReadiness, &readiness_key, || {
-        Rc::new(PastReadiness::build(
-            model,
-            &cx.days,
-            profile,
-            week_monday,
-            today,
-        ))
+        Rc::new(PastReadiness::build(cx, profile, week_monday, today))
     });
     Some((snapshots, past))
 }
@@ -606,7 +600,7 @@ fn resolve_hero(
         // The row already carries `today_recs`' numeric fold; only the
         // per-adjustment rewrite runs here.
         annotate_and_rejudge(hero, &recs.today, Some(wording), weight_lb);
-    } else if let Some(r) = return_step_on(model, &cx.days, hero.epoch_day, offset) {
+    } else if let Some(r) = return_step_on(model, &cx.runs, hero.epoch_day, offset) {
         // ready-upd-003/004: the first session after a resolved hold is the
         // easy one (or the post-illness return check) even when it falls
         // after today (the hold was resolved on a rest day).
