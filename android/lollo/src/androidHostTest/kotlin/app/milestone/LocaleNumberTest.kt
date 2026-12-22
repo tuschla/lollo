@@ -224,7 +224,7 @@ class LocaleNumberTest {
         val sets = (0 until 4).map { i ->
             LiftResultView(exercise = "Back Squat", weight_kg = 234.5, reps = 5, observed_at = at + i * 180L, entry_id = i + 1L, tonnage_kg = 1172.5)
         }
-        val session = LiftSession(day.toEpochDay(), sets)
+        val session = groupLiftSessions(sets, kotlinx.datetime.TimeZone.UTC).single()
         rule.setContent {
             MilestoneTheme {
                 LiftSessionSheet(
@@ -234,6 +234,7 @@ class LocaleNumberTest {
                     weightUnit = WeightUnit.Kg,
                     scrollState = ScrollState(0),
                     onOpenSet = {},
+                    onOpenExercise = {},
                     onDismiss = {},
                     onEvent = {},
                 )

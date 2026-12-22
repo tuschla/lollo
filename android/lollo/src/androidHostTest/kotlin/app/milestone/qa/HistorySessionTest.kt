@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -31,7 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * History renders logged training the way it was trained: one card per lifting
+ * History renders logged training the way it was trained: one row per lifting
  * SESSION (a local day), not one per set, and every distance in the user's own
  * unit. Drives the real app over the real core (see [ScenarioBaselineTest]).
  */
@@ -55,7 +56,7 @@ class HistorySessionTest {
     }
 
     @Test
-    fun sixSetsOfTwoExercisesOnOneDay_renderAsOneSessionCard() {
+    fun sixSetsOfTwoExercisesOnOneDay_renderAsOneSessionRow() {
         val at = QaHarness.daysAgoAtMidday(1)
         val squats = (0 until 3).map { i ->
             val t = at + i * 180L
@@ -68,25 +69,19 @@ class HistorySessionTest {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()) + squats + bench)
         rule.launchApp()
         rule.selectTab(str(R.string.main_dest_history))
-        rule.scrollToText(plural(R.plurals.history_set_count, 6, 6))
-
-        // ONE session card for the day: one header, each exercise named once with
-        // its sets folded into a single line.
-        val header = plural(R.plurals.history_exercise_count, 2, 2) + " · " + plural(R.plurals.history_set_count, 6, 6)
-        rule.onAllNodesWithText(header).assertCountEquals(1)
-        rule.onAllNodesWithText("Back Squat").assertCountEquals(1)
-        rule.onAllNodesWithText("Bench Press").assertCountEquals(1)
-        fun folded(sets: Int, reps: Int, kg: String) =
-            str(R.string.history_sets_reps_load, sets, reps, str(R.string.history_load, kg, "kg"))
-        rule.onAllNodesWithText(folded(3, 5, "100")).assertCountEquals(1)
-        rule.onAllNodesWithText(folded(3, 8, "70")).assertCountEquals(1)
+        // ONE row for the day: its exercises, their count, the sets and the weight.
+        val counts = str(R.string.history_row_join, plural(R.plurals.history_exercise_count, 2, 2), plural(R.plurals.history_set_count, 6, 6))
+        val face = str(R.string.history_row_join, counts, "3\u202F180 kg")
+        rule.scrollToText(face)
+        rule.onAllNodesWithText(face).assertCountEquals(1)
+        rule.onAllNodesWithText("Back Squat, Bench Press").assertCountEquals(1)
 
         // Tapping the card opens the session sheet: the day's volume in the subtitle,
         // one card per exercise with a
         // set table of 48dp rows, each openable for edit/delete, and the ActionRows
-        // footer's single "Delete session" row. The card's own click action, not a tap
-        // at its center, which can land on the estimated-max "?".
-        rule.onNodeWithText(header).performSemanticsAction(SemanticsActions.OnClick)
+        // footer's single "Delete session" row.
+        val header = counts.replace(", ", " · ")
+        rule.onNodeWithText(face).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         val volume = str(R.string.history_session_volume, "3\u202F180", "kg")
         rule.onAllNodesWithText("$header · $volume").assertCountEquals(1)
@@ -112,9 +107,12 @@ class HistorySessionTest {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), Event.LogSet("Deadlift", 100.0, 5, 8.0, t, t * 1000)))
         rule.launchApp()
         rule.selectTab(str(R.string.main_dest_history))
-        val header = plural(R.plurals.history_exercise_count, 1, 1) + " · " + plural(R.plurals.history_set_count, 1, 1)
-        rule.scrollToText(header)
-        rule.onNodeWithText(header).performSemanticsAction(SemanticsActions.OnClick)
+        val face = str(
+            R.string.history_row_join,
+            str(R.string.history_row_join, plural(R.plurals.history_exercise_count, 1, 1), plural(R.plurals.history_set_count, 1, 1)), "500 kg",
+        )
+        rule.scrollToText(face)
+        rule.onNodeWithText(face).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         rule.onAllNodesWithTag("lift-set-row")[0].performClick()
         rule.waitForIdle()
@@ -124,7 +122,7 @@ class HistorySessionTest {
         rule.onAllNodesWithText(load).assertCountEquals(1)
         rule.onAllNodesWithText(plural(R.plurals.log_reps_left, 2, 2)).assertCountEquals(1)
         // Key/value facts: the load is a share of the ESTIMATED max.
-        rule.onAllNodesWithText(str(R.string.history_set_e1rm_label)).assertCountEquals(1)
+        rule.onAllNodes(hasText(str(R.string.history_set_e1rm_label)) and !hasTestTag("history-record")).assertCountEquals(1)
         rule.onAllNodesWithText(str(R.string.history_pct_e1rm, 0).substringAfter('0'), substring = true).assertCountEquals(1)
         // No filled slab: Edit and Delete are ActionRows, and Delete confirms first.
         rule.onAllNodesWithText(str(R.string.main_edit)).assertCountEquals(0)
@@ -149,7 +147,7 @@ class HistorySessionTest {
         )
         rule.launchApp()
         rule.selectTab(str(R.string.main_dest_history))
-        rule.scrollToText(plural(R.plurals.history_set_count, 1, 1))
+        rule.scrollToText("500 kg")
         // A 48dp icon button named "Jump to month", never a bold text link; one only.
         val jump = rule.onAllNodesWithTag("history-jump-to-month").fetchSemanticsNodes()
         assertEquals(1, jump.size)
@@ -174,11 +172,9 @@ class HistorySessionTest {
         rule.launchApp()
         rule.selectTab(str(R.string.main_dest_history))
 
-        // Rolling-7-day running tile: 5 km reads as 3.1 mi, never "5.0 km" (the
-        // figure and its unit suffix are separate, resource-free texts).
-        rule.onAllNodesWithText("3.1").assertCountEquals(1)
-        rule.onAllNodesWithText(" mi").assertCountEquals(1)
-        rule.onAllNodesWithText(" km").assertCountEquals(0)
+        // The week's run distance: 5 km reads as 3.1 mi, never "5.0 km".
+        rule.onAllNodesWithText("3.1\u00A0mi").assertCountEquals(1)
+        rule.onAllNodesWithText("km", substring = true).assertCountEquals(0)
 
         // The progress block opens on the 16-week chart (Runs is the default
         // segment: the run is the newest entry); it speaks miles, never kilometers.

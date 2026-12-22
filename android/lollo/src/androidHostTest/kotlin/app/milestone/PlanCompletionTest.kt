@@ -5,7 +5,6 @@ import android.content.res.Resources
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -14,7 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Per-set completion helpers: slot derivation, the
+ * Per-set completion helpers: the
  * next-open-item selection the "Today's plan" fast-path and the loop use, the
  * "set k of N" computation, and the hold / RPE line formatting. Each asserts a
  * user-visible outcome that the pre-fix behaviour got wrong (a fabricated "@ RPE
@@ -52,22 +51,6 @@ class PlanCompletionTest {
         // A fully-logged item reads "5 of 5", never "6 of 5".
         assertEquals(5, nextSetNumber(item(sets = 5, setsDone = 5)))
         assertEquals(5, nextSetNumber(item(sets = 5, setsDone = 9)))
-    }
-
-    @Test
-    fun setSlotMarksFillExactlyTheCountedSetsAndShowShortReps() {
-        assertEquals(listOf("", "", null, null, null), setSlotMarks(item(sets = 5, setsDone = 2)))
-        assertEquals(listOf<String?>(null), setSlotMarks(item(sets = 0, setsDone = 0)))
-        // A counted set short of the rep target shows its reps instead of a ✓.
-        val short = PrescriptionView(
-            exercise = "Back Squat", sets = 3, sets_done = 2, reps_low = 5, reps_high = 5,
-            logged_sets = listOf(
-                ItemSetView(entry_id = 1, reps = 5, qualifies = true),
-                ItemSetView(entry_id = 2, reps = 3, qualifies = false),
-                ItemSetView(entry_id = 3, reps = 4, qualifies = true),
-            ),
-        )
-        assertEquals(listOf("", "4", null), setSlotMarks(short))
     }
 
     @Test
@@ -114,36 +97,6 @@ class PlanCompletionTest {
         // 61.23 kg is 134.99 lb: shown as 135, not "135.0".
         assertEquals(res.getString(R.string.log_set_line_reps, load("135", "lb"), 5), liftSetLine(res, null, 61.23, 5, 0.0, false, WeightUnit.Lb))
         assertEquals(res.getString(R.string.log_set_line_reps, load("101.25", "kg"), 3), liftSetLine(res, null, 101.25, 3, 0.0, false, WeightUnit.Kg))
-    }
-
-    @Test
-    fun setTargetBandBuildsRepAndRpeBands() {
-        assertEquals(
-            res.getString(R.string.log_band_reps_range, 5, 8) + " \u00b7 " + res.getString(R.string.log_band_effort, repsLeftText(res, 8.0)),
-            setTargetBand(res, PrescriptionView(reps_low = 5, reps_high = 8, target_rpe = 8.0)),
-        )
-        assertEquals(
-            res.getQuantityString(R.plurals.log_band_reps, 5, 5),
-            setTargetBand(res, PrescriptionView(reps_low = 5, reps_high = 5)),
-        )
-        assertEquals(
-            res.getQuantityString(R.plurals.log_band_reps, 3, 3) + " \u00b7 85% e1RM",
-            setTargetBand(res, PrescriptionView(reps_low = 3, reps_high = 3, intensity_label = "85% e1RM")),
-        )
-        // A single: the singular, never "1 reps".
-        assertEquals(
-            res.getQuantityString(R.plurals.log_band_reps, 1, 1),
-            setTargetBand(res, PrescriptionView(reps_low = 1, reps_high = 1)),
-        )
-        assertNotEquals(res.getQuantityString(R.plurals.log_band_reps, 2, 1), setTargetBand(res, PrescriptionView(reps_low = 1, reps_high = 1)))
-        assertEquals(
-            res.getString(R.string.log_band_hold_range, 20, 45),
-            setTargetBand(res, PrescriptionView(timed_hold = true, hold_low_sec = 20, hold_high_sec = 45)),
-        )
-        assertEquals(
-            res.getString(R.string.log_band_hold, 30),
-            setTargetBand(res, PrescriptionView(timed_hold = true, hold_low_sec = 30, hold_high_sec = 30)),
-        )
     }
 
     @Test

@@ -189,7 +189,7 @@ class LayoutRegressionTest : UiProbeTest() {
         rule.launchApp()
         rule.onNode(hasText(str(R.string.main_dest_history)) and hasClickAction()).performClick()
         settle()
-        rule.onNode(hasClickAction() and SemanticsMatcher("a lift session card") { n ->
+        rule.onNode(hasClickAction() and SemanticsMatcher("a lift session row") { n ->
             n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { LIFT_COUNT.matches(it.text) }
         }).performSemanticsAction(SemanticsActions.OnClick)
         settle()
@@ -287,7 +287,7 @@ class LayoutRegressionTest : UiProbeTest() {
     }
 
     /** RandomUiWalkTest (PainHold, seed 1595153934, step 65): at 200 % font the set
-     *  loop's "Last: 100 kg × 3 · 3 reps left" line beside "Edit" is whole. */
+     *  loop's "Set 1: 100 kg × 3 · 3 reps left" line beside "Edit" is whole. */
     @Test
     fun setLoopLastSetLine_font200_isNotCutOff() {
         RuntimeEnvironment.setFontScale(2f)
@@ -297,7 +297,7 @@ class LayoutRegressionTest : UiProbeTest() {
         val first = logFirstWorkSet(fallbackKg = 100.0)
         rule.openLoopFor(first.exercise, set = 2)
         settle()
-        val prefix = str(R.string.log_last_set, "")
+        val prefix = str(R.string.log_logged_set, 1, "")
         val line = screenTexts().firstOrNull { it.startsWith(prefix) }
         assertTrue("precondition: the loop shows the last set's line:\n${screenDump()}", line != null)
         val cut = rule.textProblems().filter { it.startsWith("cut off: \"$prefix") }
@@ -316,7 +316,7 @@ class LayoutRegressionTest : UiProbeTest() {
         val first = logFirstWorkSet(fallbackKg = 125.0)
         rule.openLoopFor(first.exercise, set = 2)
         settle()
-        // The loop's "Last: … · Edit" row opens the Edit set dialog.
+        // "Edit" on the line of the last set opens the Edit set dialog.
         rule.onNode(hasClickAction() and hasContentDescription(str(R.string.log_edit_set_cd, ""), substring = true)).scrollClearOfChrome().performClick()
         settle()
         // Type in the Edit set dialog, the top window (the loop under it has a
@@ -333,8 +333,8 @@ class LayoutRegressionTest : UiProbeTest() {
                 .scrollClearOfChrome().performClick()
         }
         settle()
-        assertTrue("precondition: the weight field shows the typed 127.52:\n${screenDump()}", "127.52" in screenTexts())
-        val cut = rule.textProblems().filter { it.startsWith("cut off: \"127.52\"") }
+        assertTrue("precondition: the weight field shows the typed 127.52:\n${screenDump()}", "127.52\u00A0kg" in screenTexts())
+        val cut = rule.textProblems().filter { it.startsWith("cut off: \"127.52") }
         assertTrue("the weight field shows 127.52 whole:\n" + cut.joinToString("\n"), cut.isEmpty())
     }
 
@@ -452,7 +452,7 @@ class LayoutRegressionTest : UiProbeTest() {
         /** More than any sheet form scrolls. */
         const val SCROLL_PAST_END = 100_000f
 
-        /** A History lift-session card's count line ("1 exercise · 1 set"). */
-        val LIFT_COUNT = Regex("""^\d+ exercises? · \d+ sets?$""")
+        /** A History lift-session row's count line ("1 exercise, 1 set, 500 kg"). */
+        val LIFT_COUNT = Regex("""^\d+ exercises?, \d+ sets?(, [\d\u202F]+ (kg|lb))?$""")
     }
 }

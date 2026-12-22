@@ -160,13 +160,17 @@ fun ComposeTestRule.openPlanAnswers() {
 }
 
 /** Type [figures] ("60", "137.5") into the set editor's weight field on its
- *  in-form keypad (the ± chips only step from a value already there), then fold
+ *  in-form keypad (the ± steps only step from a value already there), then fold
  *  the keypad with its Done key so the effort row is back. */
-fun ComposeTestRule.typeWeight(figures: String) {
-    onAllNodes(
-        androidx.compose.ui.test.hasClickAction() and
-            androidx.compose.ui.test.hasContentDescription(str(R.string.log_field_weight), substring = true),
-    )[0].scrollClearOfChrome().performClick()
+fun ComposeTestRule.typeWeight(figures: String) = typeFigure(str(R.string.log_field_weight), figures)
+
+/** [typeWeight] for the set editor's reps. */
+fun ComposeTestRule.typeReps(reps: Int) = typeFigure(str(R.string.log_field_reps), "$reps")
+
+private fun ComposeTestRule.typeFigure(field: String, figures: String) {
+    // "Reps", or "Reps, 5 reps" once there is a value.
+    val figure = hasContentDescription(field) or hasContentDescription("$field, ", substring = true)
+    onAllNodes(androidx.compose.ui.test.hasClickAction() and figure)[0].scrollClearOfChrome().performClick()
     figures.forEach { c ->
         val key = if (c == '.') {
             androidx.compose.ui.test.hasContentDescription(str(R.string.ui_cd_decimal_point))

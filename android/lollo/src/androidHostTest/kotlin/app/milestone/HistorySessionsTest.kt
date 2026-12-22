@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** History's shell-side session grouping, heatmap days and set summaries
+/** History's shell-side session grouping, last seven days and set summaries
  *  (zone-explicit). Robolectric for the string resources. */
 @RunWith(RobolectricTestRunner::class)
 class HistorySessionsTest {
@@ -71,7 +71,7 @@ class HistorySessionsTest {
     fun exerciseSpellingsMergeLikeTheCoreUnderTheFirstLoggedName() {
         val lifts = listOf(
             set("Squat", at("2026-10-01T09:00")).copy(e1rm_kg = 116.7),
-            set("squat ", at("2026-10-03T09:00"), kg = 110.0).copy(e1rm_kg = 128.3, e1rm_pr = true),
+            set("squat ", at("2026-10-03T09:00"), kg = 110.0).copy(e1rm_kg = 128.3),
             set(" SQUAT", at("2026-10-03T09:10"), kg = 105.0).copy(e1rm_kg = 122.5),
         )
         val sessions = groupLiftSessions(lifts, berlin)
@@ -82,23 +82,21 @@ class HistorySessionsTest {
         assertEquals(listOf(116.7, 128.3), series.getValue("squat").map { it.second })
     }
 
+    /** The core keeps a session across midnight whole; its later sets have no day of
+     *  their own in the list. A morning session after it does. */
     @Test
-    fun heatmapMarksALiftingDayOnceAndCountsEachRun() {
-        val day = at("2026-09-14T18:00:00")
-        val lifts = (0 until 20).map { set("Squat", day + it * 60L) }
-        val runs = listOf(
-            RunResultView(distance_km = 30.0, observed_at = at("2026-09-14T07:00:00")),
-            RunResultView(distance_km = 5.0, observed_at = at("2026-09-15T07:00:00")),
-        )
-        val days = historyActivityDays(lifts, runs, berlin)
-        val d14 = java.time.LocalDate.parse("2026-09-14").toEpochDay()
-        assertEquals(DayActivity(lifted = true, runs = 1), days[d14]) // 20 sets = 1 session, + 1 run
-        assertEquals(2, days[d14]!!.sessions)
-        assertEquals(DayActivity(lifted = false, runs = 1), days[d14 + 1])
+    fun aSessionAcrossMidnightStaysOnItsEvening() {
+        val first = at("2026-09-14T23:30:00")
+        val last = at("2026-09-15T00:20:00")
+        val lifts = listOf(set("Squat", first), set("Bench", last), set("Row", at("2026-09-15T09:00:00")))
+        val core = listOf(LiftSessionView(first_at = first, last_at = last), LiftSessionView(first_at = lifts[2].observed_at, last_at = lifts[2].observed_at))
+        val sessions = groupLiftSessions(lifts, berlin, core)
+        assertEquals(listOf(listOf("Row"), listOf("Squat", "Bench")), sessions.map { s -> s.exercises.map { it.first } })
+        assertEquals(java.time.LocalDate.parse("2026-09-14").toEpochDay(), sessions.last().epochDay)
     }
 
     @Test
-    fun theLastSevenDaysCountARunByItsStartLikeTheHeatmap() {
+    fun theLastSevenDaysCountARunByItsStart() {
         val now = at("2026-09-20T12:00:00")
         val lifts = (0 until 10).map { set("Squat", at("2026-09-18T18:00:00") + it * 60L).copy(tonnage_kg = 500.0) } +
             set("Squat", at("2026-09-10T18:00:00")).copy(tonnage_kg = 500.0)
@@ -107,8 +105,8 @@ class HistorySessionsTest {
             // Logged inside the window, started before it: an earlier week's run.
             RunResultView(distance_km = 21.0, observed_at = at("2026-09-14T08:00:00"), started_at = at("2026-09-12T08:00:00")),
         )
-        val week = lastSevenDays(lifts, runs, now, berlin)
-        assertEquals(2, week.sessions) // one lifting day + one run
+        val week = lastSevenDays(lifts, runs, now)
+        assertEquals(10 to 1, week.sets to week.runs)
         assertEquals(5.0, week.runKm, 0.0)
         assertEquals(10 * 500.0, week.liftKg, 0.0)
     }

@@ -35,7 +35,7 @@ use crate::strength;
 
 /// The smallest weight gain that is a best, kg: half a pound, the finest step
 /// a pounds profile shows, so no best reads as a gain of zero.
-const MIN_GAIN_KG: f64 = 0.25;
+pub(super) const MIN_GAIN_KG: f64 = 0.25;
 
 /// Two loads this close are one weight (float noise of a pounds conversion).
 const SAME_WEIGHT_KG: f64 = 0.01;
@@ -324,22 +324,36 @@ impl SetBests {
     }
 }
 
-/// `best` of set `s` as the shells read it, in the profile's weight unit.
-pub(super) fn best_view(s: &LoggedSet, best: &Best, weight_lb: bool) -> BestView {
-    let ladder = calisthenics::tier_by_name(&s.exercise).map(|(l, _)| l);
-    let weight = |kg: f64| {
-        let text = fmt_weight_num(kg, weight_lb);
-        FigureView {
-            value: text.parse().unwrap_or(0.0),
-            text,
-            unit: weight_suffix(weight_lb).to_string(),
-        }
-    };
-    let count = |n: f64, unit: &str| FigureView {
+/// A weight in the profile's unit.
+pub(super) fn weight_figure(kg: f64, weight_lb: bool) -> FigureView {
+    let text = fmt_weight_num(kg, weight_lb);
+    FigureView {
+        value: text.parse().unwrap_or(0.0),
+        text,
+        unit: weight_suffix(weight_lb).to_string(),
+    }
+}
+
+pub(super) fn reps_figure(n: f64) -> FigureView {
+    count_figure(n, if n == 1.0 { "rep" } else { "reps" })
+}
+
+pub(super) fn hold_figure(sec: f64) -> FigureView {
+    count_figure(sec, "s")
+}
+
+fn count_figure(n: f64, unit: &str) -> FigureView {
+    FigureView {
         value: n,
         text: fmt_rounded(n),
         unit: unit.to_string(),
-    };
+    }
+}
+
+/// `best` of set `s` as the shells read it, in the profile's weight unit.
+pub(super) fn best_view(s: &LoggedSet, best: &Best, weight_lb: bool) -> BestView {
+    let ladder = calisthenics::tier_by_name(&s.exercise).map(|(l, _)| l);
+    let weight = |kg: f64| weight_figure(kg, weight_lb);
     let variant = |rung: f64| FigureView {
         value: rung + 1.0,
         text: ladder
@@ -370,13 +384,13 @@ pub(super) fn best_view(s: &LoggedSet, best: &Best, weight_lb: bool) -> BestView
         ),
         BestKind::Reps => (
             format!("most reps{at_weight}"),
-            count(best.value, "reps"),
-            count(best.prior, if best.prior == 1.0 { "rep" } else { "reps" }),
+            reps_figure(best.value),
+            reps_figure(best.prior),
         ),
         BestKind::Hold => (
             format!("longest hold{at_weight}"),
-            count(best.value, "s"),
-            count(best.prior, "s"),
+            hold_figure(best.value),
+            hold_figure(best.prior),
         ),
     };
     let gain = value.value - prior.value;
@@ -399,7 +413,7 @@ pub(super) fn best_view(s: &LoggedSet, best: &Best, weight_lb: bool) -> BestView
 }
 
 /// The set as a line: "120 kg × 3, 2 reps left", "15 reps", "45 s hold".
-fn set_line(s: &LoggedSet, weight_lb: bool) -> String {
+pub(super) fn set_line(s: &LoggedSet, weight_lb: bool) -> String {
     let load = (s.weight_kg > 0.0).then(|| fmt_weight(s.weight_kg, weight_lb));
     let mut line = match (s.hold_sec, load) {
         (Some(sec), Some(kg)) => format!("{sec} s hold at {kg}"),

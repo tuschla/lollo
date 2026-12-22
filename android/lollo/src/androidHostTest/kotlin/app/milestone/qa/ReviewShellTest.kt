@@ -158,7 +158,7 @@ class ReviewShellTest {
         }
     }
 
-    /** The set loop's "Logged … · Undo" row (SetEditor.kt UndoRow, same restack
+    /** The set loop's line of the set just logged (LoggedSetRow, same restack
      *  pattern): in RTL the line belongs at the start (right), Undo at the end (left). */
     @Test
     @Config(qualifiers = "ar-rEG-ldrtl-w360dp-h640dp-xhdpi")
@@ -175,10 +175,7 @@ class ReviewShellTest {
         )[0].scrollClearOfChrome().performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("editor-primary")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasTestTag("editor-primary")).performClick()
-        val prefix = strPrefix(R.string.log_undo_logged) + " "
-        val logged = androidx.compose.ui.test.SemanticsMatcher("undo row text") { n ->
-            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.startsWith(prefix) }
-        }
+        val logged = hasTestTag("logged-set")
         rule.waitUntil(10_000) { rule.onAllNodes(logged, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         val line = rule.onAllNodes(logged, useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot

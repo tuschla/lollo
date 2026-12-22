@@ -7702,6 +7702,136 @@
       ]
     }
   ],
+  "lift_records": [
+    {
+      "key": "back squat",
+      "exercise": "Back Squat",
+      "kind": "estimated_max",
+      "measure": "estimated max",
+      "value": {
+        "value": 144.9,
+        "text": "144.9",
+        "unit": "kg"
+      },
+      "set": "117.5 kg × 5, 2 reps left",
+      "entry_id": 46,
+      "observed_at": 1727719200,
+      "series": [
+        {
+          "epoch_day": 19975,
+          "value": 135.7
+        },
+        {
+          "epoch_day": 19982,
+          "value": 138.8
+        },
+        {
+          "epoch_day": 19989,
+          "value": 141.8
+        },
+        {
+          "epoch_day": 19996,
+          "value": 144.9
+        }
+      ]
+    },
+    {
+      "key": "bench press",
+      "exercise": "Bench Press",
+      "kind": "estimated_max",
+      "measure": "estimated max",
+      "value": {
+        "value": 107.9,
+        "text": "107.9",
+        "unit": "kg"
+      },
+      "set": "87.5 kg × 5, 2 reps left",
+      "entry_id": 49,
+      "observed_at": 1727892000,
+      "series": [
+        {
+          "epoch_day": 19977,
+          "value": 98.7
+        },
+        {
+          "epoch_day": 19984,
+          "value": 101.8
+        },
+        {
+          "epoch_day": 19991,
+          "value": 104.8
+        },
+        {
+          "epoch_day": 19998,
+          "value": 107.9
+        }
+      ]
+    },
+    {
+      "key": "overhead press",
+      "exercise": "Overhead Press",
+      "kind": "estimated_max",
+      "measure": "estimated max",
+      "value": {
+        "value": 63.3,
+        "text": "63.3",
+        "unit": "kg"
+      },
+      "set": "50 kg × 6, 2 reps left",
+      "entry_id": 10,
+      "observed_at": 1726077600,
+      "series": [
+        {
+          "epoch_day": 19977,
+          "value": 63.3
+        },
+        {
+          "epoch_day": 19984,
+          "value": 63.3
+        },
+        {
+          "epoch_day": 19991,
+          "value": 63.3
+        },
+        {
+          "epoch_day": 19998,
+          "value": 63.3
+        }
+      ]
+    },
+    {
+      "key": "deadlift",
+      "exercise": "Deadlift",
+      "kind": "estimated_max",
+      "measure": "estimated max",
+      "value": {
+        "value": 172.1,
+        "text": "172.1",
+        "unit": "kg"
+      },
+      "set": "147.5 kg × 3, 2 reps left",
+      "entry_id": 52,
+      "observed_at": 1728064800,
+      "series": [
+        {
+          "epoch_day": 19979,
+          "value": 163.3
+        },
+        {
+          "epoch_day": 19986,
+          "value": 166.3
+        },
+        {
+          "epoch_day": 19993,
+          "value": 169.2
+        },
+        {
+          "epoch_day": 20000,
+          "value": 172.1
+        }
+      ]
+    }
+  ],
   "calisthenics_ladders": [],
   "hold_resolutions": [],
   "illness_check_prompt": true,

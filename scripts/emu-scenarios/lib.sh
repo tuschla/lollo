@@ -417,6 +417,9 @@ close_editor() {
   if has_text eq "${STR[log_set_done]}"; then tap_node eq "${STR[log_set_done]}"
   else tap_node eq "${STR[main_close]}"; fi
   dismiss_editor
+  # "Done for now" opens the finish screen the first time of a session. A build from
+  # before it has none.
+  if wait_text eq "${STR[finish_close]}" 3; then tap_node eq "${STR[finish_close]}"; fi
 }
 # dismiss_editor: after a tap on the editor's Close or Done, confirm Discard when
 # asked; an editor opened from the Log sheet returns to it: dismiss that too.

@@ -2,12 +2,13 @@ package app.milestone.qa
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
-import android.os.Looper
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -32,16 +33,14 @@ import app.milestone.EventDispatcher
 import app.milestone.LiftResultView
 import app.milestone.R
 import app.milestone.TestClock
-import app.milestone.UndoWindowMs
+import app.milestone.repsLeftFigure
 import app.milestone.overtrainingWeekEdgeLabels
-import app.milestone.repsLeftText
 import app.milestone.train_blocked
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.Duration
-import org.robolectric.Shadows.shadowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The gym-floor loop driven end to end through the UI: repeating a set, a
@@ -87,8 +87,12 @@ class GymFloorFlowTest {
         TestClock.offsetMillis += LoopRepeatGuardMs
     }
 
-    private fun todaysSets(exercise: String): List<LiftResultView> =
-        EventDispatcher.model.value!!.lifts.filter { it.exercise == exercise && it.observed_at >= todayStartSec }
+    /** Of the core's own view, once it has taken every set sent so far: the loop marks a
+     *  set before the core has answered. */
+    private fun todaysSets(exercise: String): List<LiftResultView> {
+        QaHarness.onAppScope { EventDispatcher.exclusive { null } }
+        return EventDispatcher.model.value!!.lifts.filter { it.exercise == exercise && it.observed_at >= todayStartSec }
+    }
 
     @Test
     fun anUntouchedSaveRepeatsTheLoadJustLogged() {
@@ -130,10 +134,10 @@ class GymFloorFlowTest {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         rule.launchApp()
         rule.openLoopFor("Back squat")
-        // The coach's target shows as a hint in reps left ("target ~2 reps left"),
-        // nothing is pre-picked. Any reps-left wording the target may resolve to.
+        // The coach's target shows as a hint in reps left ("target ~2"), nothing is
+        // pre-picked. Any figure the target may resolve to.
         val target = strPrefix(R.string.log_rpe_target_hint)
-        val repsLeft = ((12..20).map { it / 2.0 }).map { repsLeftText(ctx.resources, it) }
+        val repsLeft = ((12..20).map { it / 2.0 }).map { repsLeftFigure(it) }
         val texts = rule.onAllNodes(hasText(target, substring = true)).fetchSemanticsNodes()
             .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
         assertTrue("the effort target is a hint: $texts", texts.any { t -> repsLeft.any { t == str(R.string.log_rpe_target_hint, it) } })
@@ -169,6 +173,7 @@ class GymFloorFlowTest {
         assertEquals(0, squat.sets_done)
     }
 
+    /** The line of the set just logged states it once and offers both corrections. */
     @Test
     fun theLastSetCanBeEditedFromTheLoop() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(1))))
@@ -176,25 +181,56 @@ class GymFloorFlowTest {
         rule.openLoopFor("Back Squat")
         rule.tapEditorPrimary()
         rule.assertCountEventually(hasText(setHeader(2, 4)), 1)
-        // While the undo row names the set just logged, the header's "Last: … · Edit"
-        // line stays out (one statement of the set, not two); it returns once the
-        // undo window closes.
         val editLast = hasContentDescription(strPrefix(R.string.log_edit_set_cd), substring = true)
         rule.onAllNodesWithText(str(R.string.log_undo)).assertCountEquals(1)
-        rule.onAllNodes(editLast).assertCountEquals(0)
-        // On the paused test clock: still out just before the window ends, back just after.
-        rule.mainClock.autoAdvance = false
-        try {
-            rule.mainClock.advanceTimeBy(UndoWindowMs - 1_000)
-            rule.onAllNodes(editLast).assertCountEquals(0)
-            rule.mainClock.advanceTimeBy(1_500)
-            shadowOf(Looper.getMainLooper()).idle()
-            rule.onAllNodes(editLast).assertCountEquals(1)
-        } finally {
-            rule.mainClock.autoAdvance = true
-        }
+        rule.assertCountEventually(editLast, 1)
         rule.onNode(editLast).performClick()
         rule.assertCountEventually(hasText(str(R.string.log_set_title_edit)), 1)
+        // The corrected set reads corrected.
+        val inEdit = hasAnyAncestor(isDialog() and hasAnyDescendant(hasText(str(R.string.log_set_title_edit))))
+        rule.onNode(hasText("+1") and hasClickAction() and inEdit).performClick()
+        rule.onNode(hasTestTag("editor-primary") and inEdit).performClick()
+        rule.waitForState { todaysSets("Back Squat").single().reps == 4 }
+        val load = app.milestone.loadFigure(todaysSets("Back Squat").single().weight_kg, app.milestone.WeightUnit.Kg)
+        rule.assertCountEventually(hasTestTag("logged-set") and hasText("$load\u00A0kg \u00D7 4", substring = true), 1)
+    }
+
+    /** The coach is told nothing about the seconds: they are what the clock held. */
+    @Test
+    fun aTimedHoldLogsTheSecondsHeld() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.calisthenicsProfile()))
+        rule.launchApp()
+        rule.openLoopFor("Dead hang")
+        rule.onNodeWithText(str(R.string.log_hold_start)).scrollClearOfChrome().performClick()
+        rule.onNodeWithTag("editor-primary").assert(hasText(str(R.string.log_hold_stop)))
+        TestClock.offsetMillis += 17_000
+        rule.tapEditorPrimary()
+        rule.waitForIdle()
+        assertTrue("stopping the clock logs nothing", todaysSets("Dead hang").isEmpty())
+        nextSetLater()
+        rule.tapEditorPrimary()
+        rule.waitForState { todaysSets("Dead hang").isNotEmpty() }
+        assertTrue("${todaysSets("Dead hang")}", todaysSets("Dead hang").single().hold_sec in 17..18)
+    }
+
+    /** "Harder" takes the plan and the open loop to that variant together. */
+    @Test
+    fun pickingAHarderVariantMovesTheLoopToIt() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.calisthenicsProfile()))
+        rule.launchApp()
+        val item = EventDispatcher.model.value!!.week_plan.first { it.epoch_day == app.milestone.todayEpochDay() }
+            .items.first { it.calis?.harder?.available == true }
+        val harder = item.calis!!.harder!!
+        rule.openLoopFor(item.exercise)
+        rule.onNode(hasClickAction() and hasContentDescription(strPrefix(R.string.plan_calis_chip_cd, str(R.string.plan_calis_harder)), substring = true) and hasAnyAncestor(isDialog()))
+            .scrollClearOfChrome().performClick()
+        rule.assertCountEventually(hasTestTag("loop-exercise") and hasText(harder.name), 1)
+        rule.tapEditorPrimary()
+        rule.waitForState { todaysSets(harder.name).isNotEmpty() }
+        // The sheet still belongs to today's session: X returns to Today, not to the Log menu.
+        rule.onNode(hasClickAction() and hasContentDescription(str(R.string.main_close))).performClick()
+        rule.assertCountEventually(hasTestTag("editor-primary"), 0)
+        assertEquals(0, rule.countOf(hasText(str(R.string.main_morning_checkin_title))))
     }
 
     @Test
@@ -241,12 +277,11 @@ class GymFloorFlowTest {
         // A new name is confirmed with "+ Add"; then weight, reps and effort show.
         rule.onNodeWithText(str(R.string.log_add_exercise, "Curl")).scrollClearOfChrome().performClick()
         rule.typeWeight("10")
-        // The unset reps row opens centred on the common 8–10 band, so 5 is scrolled to.
-        rule.onNode(hasText("5") and hasAnyAncestor(hasTestTag("reps-scale"))).scrollClearOfChrome().performClick()
+        rule.typeReps(5)
         rule.tapEditorPrimary()
         // The sheet stays open on the next set of the same exercise.
         rule.assertCountEventually(hasText(str(R.string.log_set_header_n, 2)), 1)
-        rule.onAllNodes(hasSetTextAction() and hasText("Curl")).assertCountEquals(1)
+        rule.onAllNodes(hasTestTag("loop-exercise") and hasText("Curl")).assertCountEquals(1)
         assertEquals(listOf(10.0), todaysSets("Curl").map { it.weight_kg })
     }
 
@@ -263,7 +298,7 @@ class GymFloorFlowTest {
         }
         rule.assertCountEventually(hasText(str(R.string.plan_item_complete)), 1)
         // A strength goal's hinge is the competition deadlift (STRENGTH-10).
-        rule.onNodeWithText(str(R.string.plan_next_exercise, "Deadlift")).performClick()
+        rule.onNodeWithText(str(R.string.log_primary_next, "Deadlift")).performClick()
         rule.assertCountEventually(hasTestTag("loop-exercise") and hasText("Deadlift"), 1)
         rule.onAllNodesWithText(setHeader(1, 3)).assertCountEquals(1)
         rule.onNodeWithText(str(R.string.log_set_done)).performClick()
@@ -302,11 +337,13 @@ class GymFloorFlowTest {
         QaHarness.seedLog(ctx, listOf(QaHarness.calisthenicsProfile()))
         rule.launchApp()
         rule.openLoopFor("Dead hang")
-        // The compact header states the seconds target beside the set count
-        // ("Set 1 of 3 · 30 s").
-        rule.onAllNodesWithText("\u00b7 " + str(R.string.log_band_hold, 30), substring = true).assertCountEquals(1)
-        rule.onAllNodesWithText(str(R.string.log_field_hold), substring = true).assertCountEquals(1)
-        rule.onAllNodesWithText(str(R.string.log_field_reps)).assertCountEquals(0)
+        // Before the first set the prescription stands where the rest will, in the core's words.
+        val item = EventDispatcher.model.value!!.week_plan.first { it.epoch_day == app.milestone.todayEpochDay() }
+            .items.first { it.exercise == "Dead hang" }
+        assertTrue("$item", item.face_detail.contains("30"))
+        rule.onAllNodes(hasText(item.face_detail) and hasAnyAncestor(isDialog())).assertCountEquals(1)
+        rule.onAllNodes(hasClickAction() and hasContentDescription("${str(R.string.log_field_hold)}, 30 ${str(R.string.log_unit_seconds)}")).assertCountEquals(1)
+        rule.onAllNodes(hasContentDescription("${str(R.string.log_field_reps)}, ", substring = true)).assertCountEquals(0)
     }
 
     @Test
@@ -426,5 +463,52 @@ class GymFloorFlowTest {
         lastScenario!!.moveToState(Lifecycle.State.RESUMED)
         rule.assertCountEventually(restDay, 1)
         rule.onAllNodesWithText(logFirstSet, substring = true).assertCountEquals(0)
+    }
+
+    /** Everything a set needs is on a phone's screen without scrolling: before the first
+     *  set, and in its rest with the line of the logged set and the alert's notice. */
+    private fun assertTheLoopFits(exercise: String, figures: List<Int>) {
+        fun whole(what: String, m: SemanticsMatcher) {
+            val n = rule.onNode(m and hasAnyAncestor(isDialog())).fetchSemanticsNode()
+            assertEquals("$exercise: $what is whole on screen, ${n.boundsInRoot}", n.size.height.toFloat(), n.boundsInRoot.height, 1f)
+        }
+        fun check() {
+            for (f in figures) whole(str(f), hasClickAction() and hasContentDescription("${str(f)}, ", substring = true))
+            whole("effort", effortCell(2))
+            whole("the action", hasTestTag("editor-primary"))
+            whole("the title", hasTestTag("loop-exercise"))
+        }
+        rule.openLoopFor(exercise)
+        check()
+        rule.tapEditorPrimary()
+        rule.waitForNode(hasTestTag("rest-readout"))
+        rule.waitForNode(hasTestTag("notifications-notice"))
+        rule.waitForState { todaysSets(exercise).isNotEmpty() }
+        rule.waitForIdle()
+        check()
+        whole("the clock", hasTestTag("rest-readout"))
+        whole("the logged set", hasTestTag("logged-set"))
+        whole("Undo", hasText(str(R.string.log_undo)) and hasClickAction())
+        rule.onNode(hasContentDescription(str(R.string.main_close)) and hasClickAction()).performClick()
+        rule.assertCountEventually(hasTestTag("editor-primary"), 0)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h915dp-xhdpi")
+    fun aBarbellSetFitsAPhone() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), QaHarness.loggedSquat(QaHarness.daysAgoAtMidday(1))))
+        rule.launchApp()
+        assertTheLoopFits("Back Squat", listOf(R.string.log_field_weight, R.string.log_field_reps))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h915dp-xhdpi")
+    fun bodyweightRepsAndAHoldFitAPhone() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.calisthenicsProfile()))
+        rule.launchApp()
+        val reps = EventDispatcher.model.value!!.week_plan.first { it.epoch_day == app.milestone.todayEpochDay() }
+            .items.first { it.calis != null && !it.timed_hold }
+        assertTheLoopFits(reps.exercise, listOf(R.string.log_field_reps))
+        assertTheLoopFits("Dead hang", listOf(R.string.log_field_hold))
     }
 }

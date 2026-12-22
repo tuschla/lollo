@@ -1,28 +1,24 @@
 package app.milestone
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -34,34 +30,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.runtime.CompositionLocalProvider
 import app.milestone.resources.Res
 import app.milestone.resources.history_import_runs_long
-import app.milestone.resources.history_last_7_days_empty
 import app.milestone.resources.history_lifts_empty
 import app.milestone.resources.history_log_set
 import app.milestone.resources.history_runs_empty
-import app.milestone.resources.history_stat_sessions
 import app.milestone.resources.history_track_run
 import app.milestone.resources.ic_ui_calendar
-import app.milestone.resources.main_log_run_title
 import app.milestone.resources.main_jump_to_month
-import app.milestone.resources.main_overline_last_12_weeks
-import app.milestone.resources.main_overline_last_7_days
 import app.milestone.resources.main_segment_lifts
 import app.milestone.resources.main_segment_runs
-import app.milestone.resources.main_stat_running
-import app.milestone.resources.main_stat_tonnage
-import app.milestone.resources.main_unit_klb
-import app.milestone.resources.main_unit_t
 import app.milestone.resources.ui_cd_collapsed
 import app.milestone.resources.ui_cd_expanded
 import kotlin.time.Instant
@@ -69,7 +51,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Which logged type History shows: no "All" (an owner decision, 03-history). */
@@ -77,7 +58,7 @@ private enum class HistoryFilter { Lifts, Runs }
 
 /** The sections above History's entry stream, one list item each, in single-pane
  *  order. On a two-pane window all but [Segment] stand in the overview pane. */
-private enum class HistorySection { LastSevenDays, Heatmap, Segment, RunProgress, RunRecords }
+private enum class HistorySection { LastSevenDays, Block, Segment, RunProgress, RunRecords, LiftRecords }
 
 /** Precomputed History month scaffolding: [jumpTargets] maps each month
  *  label to its LazyColumn item index for the jump control; [headerBefore] maps a
@@ -86,7 +67,13 @@ private enum class HistorySection { LastSevenDays, Heatmap, Segment, RunProgress
 internal data class MonthNav(
     val jumpTargets: List<Pair<String, Int>>,
     val headerBefore: Map<Int, String>,
-)
+) {
+    /** The part of its month's card that entry [i] of [count] draws. */
+    fun place(i: Int, count: Int) = RowPlace(first = i == 0 || i in headerBefore, last = i == count - 1 || i + 1 in headerBefore)
+}
+
+/** The gap over a section after the first; the rows of a month have none between them. */
+private val sectionGap = Modifier.padding(top = Space.Lg.dp)
 
 /** Local-month header label ("August 2026", in the locale's own order) for a history
  *  card's day stamp (a lift session's first set, a run's start: [runDaySec]),
@@ -130,7 +117,9 @@ internal fun buildMonthNav(
     return MonthNav(jumpTargets = jumpTargets, headerBefore = headerBefore)
 }
 
-/** History (03-history): 7-day strip → LAST 12 WEEKS heatmap → Lifts|Runs segment → (Runs: progress, records) → entry cards, or the segment's empty state. */
+/** History (03-history): the last seven days → the training block, or the last weeks →
+ *  Lifts|Runs segment → (Runs: distance, records; Lifts: records) → a card per month with
+ *  a row per session, or the segment's empty state. */
 @Composable
 internal fun HistoryDestination(
     model: ViewModel,
@@ -186,13 +175,13 @@ internal fun HistoryDestination(
     val selected: HistoryEntry? = remember(selectedKey, model.lifts, model.runs) {
         resolveHistoryEntry(selectedKey, model)
     }
-    // Lifts render as SESSIONS (one card per local day), grouped once per model
+    // Lifts render as SESSIONS (one row per local day), grouped once per model
     // change; local-day bucketing stays in the shell (device zone) so the core is
     // clock-free. The zone is re-read on every composition (the minute ticker
     // recomposes), so a time-zone change rebuckets everything together. The open
     // session sheet is keyed by its day (a saveable string).
     val zone = TimeZone.currentSystemDefault()
-    val liftSessions = remember(model.lifts, zone) { groupLiftSessions(model.lifts, zone) }
+    val liftSessions = remember(model.lifts, model.lift_sessions, zone) { groupLiftSessions(model.lifts, zone, model.lift_sessions) }
     val e1rmSeries = remember(liftSessions) { bestE1rmByExerciseDay(liftSessions) }
     var selectedSessionKey by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedSession = selectedSessionKey?.let { k -> liftSessions.firstOrNull { it.key == k } }
@@ -201,6 +190,20 @@ internal fun HistoryDestination(
     SideEffect {
         if (selectedSessionKey != null && selectedSession == null) selectedSessionKey = null
     }
+    // The open exercise page ([LiftSession.exerciseKeys]). A session and an exercise
+    // open each other; the later one shows, and closing it returns to the other.
+    var selectedExercise by rememberSaveable { mutableStateOf<String?>(null) }
+    var exerciseOnTop by rememberSaveable { mutableStateOf(false) }
+    val openExercise = { key: String ->
+        selectedExercise = key
+        exerciseOnTop = true
+    }
+    val openSession = { key: String ->
+        selectedSessionKey = key
+        exerciseOnTop = false
+    }
+    val exerciseLogged = remember(liftSessions, selectedExercise) { liftSessions.any { selectedExercise in it.exerciseKeys } }
+    SideEffect { if (selectedExercise != null && !exerciseLogged) selectedExercise = null }
     // A run another screen asked to open (an import's "View"): open its sheet on the
     // Runs segment, then mark the request handled. An open edit is finished first.
     val focus by HistoryFocus.pending.collectAsState()
@@ -219,7 +222,7 @@ internal fun HistoryDestination(
         val day = focusDay ?: return@LaunchedEffect
         liftSessions.firstOrNull { it.epochDay == day }?.let {
             manualFilter = HistoryFilter.Lifts
-            selectedSessionKey = it.key
+            openSession(it.key)
         }
         HistoryFocus.consumeLiftDay()
     }
@@ -227,8 +230,8 @@ internal fun HistoryDestination(
     // lives in the Log chooser (Log → More → Import runs).
     val launchImport = rememberRunImport()
     val todayLocalDay = localEpochDay(nowMillis / 1000, zone)
-    // On a two-pane window the list stands at the start and the overview (7-day
-    // strip, heatmap, run progress, records) at the end; an opened entry takes the
+    // On a two-pane window the list stands at the start and the overview (the last
+    // seven days, the block, run progress, records) at the end; an opened entry takes the
     // end pane in place of the overview instead of a sheet ([DetailSheet]).
     val twoPane = LocalWindowLayout.current.twoPane && hasAny
     val detailDock = remember { SlotDock() }
@@ -251,7 +254,19 @@ internal fun HistoryDestination(
     // Kept across the set-editor round trip (the sheet leaves composition while a set
     // is open), so it returns to the edited set; a different session starts at the top.
     val sessionScroll = rememberSaveable(selectedSessionKey, saver = ScrollState.Saver) { ScrollState(0) }
-    if (selected == null && selectedSession != null && showDetail) {
+    val exercise = selectedExercise.takeIf { exerciseLogged && (exerciseOnTop || selectedSession == null) }
+    if (selected == null && exercise != null && showDetail) {
+        ExercisePage(
+            key = exercise,
+            record = remember(model.lift_records, exercise) { model.lift_records.firstOrNull { it.key == exercise } },
+            sessions = liftSessions,
+            weightUnit = weightUnit,
+            nowMillis = nowMillis,
+            todayLocalDay = todayLocalDay,
+            onOpenSession = { openSession(it.key) },
+            onDismiss = { selectedExercise = null },
+        )
+    } else if (selected == null && selectedSession != null && showDetail) {
         LiftSessionSheet(
             session = selectedSession,
             model = model,
@@ -259,6 +274,7 @@ internal fun HistoryDestination(
             weightUnit = weightUnit,
             scrollState = sessionScroll,
             onOpenSet = { s -> selectedKey = historyEntryKey(HistoryEntry.Lift(s)) },
+            onOpenExercise = openExercise,
             onDismiss = { selectedSessionKey = null },
             onEvent = onEvent,
         )
@@ -276,14 +292,16 @@ internal fun HistoryDestination(
     // The Runs stream, newest first by START (a run belongs to the day it started,
     // the day its title and date chip name), shared by the month headers and the cards.
     val runStream = remember(model.runs) { historyRunStream(model.runs) }
+    val loggedWeeks = remember(model.block == null, liftSessions, model.runs, todayLocalDay, zone, distanceUnit) {
+        if (model.block != null) emptyList() else loggedWeeks(liftSessions, model.runs, todayLocalDay, zone, distanceUnit)
+    }
     val sections = buildList {
-        if (hasAny) {
-            add(HistorySection.LastSevenDays)
-            add(HistorySection.Heatmap)
-        }
+        if (hasAny) add(HistorySection.LastSevenDays)
+        if (model.block != null || loggedWeeks.isNotEmpty()) add(HistorySection.Block)
         if (showSegment) add(HistorySection.Segment)
         if (showRunProgress) add(HistorySection.RunProgress)
         if (showRunRecords) add(HistorySection.RunRecords)
+        if (activeFilter == HistoryFilter.Lifts && model.lift_records.isNotEmpty()) add(HistorySection.LiftRecords)
     }
     val listSections = if (twoPane) sections.filter { it == HistorySection.Segment } else sections
     val monthNav = remember(activeFilter, liftSessions, runStream, listSections, zone) {
@@ -297,63 +315,18 @@ internal fun HistoryDestination(
     val section: LazyListScope.(HistorySection) -> Unit = { s ->
         when (s) {
             // The rolling last 7 days of ALL activity, so it sits above the Lifts | Runs filter.
-            HistorySection.LastSevenDays -> item {
-                val week = lastSevenDays(model.lifts, model.runs, nowMillis / 1000, zone)
-                if (week.sessions == 0) {
-                    // A quiet week is one line, never a row of zero tiles.
-                    Text(stringResource(Res.string.history_last_7_days_empty), color = OnBgMuted, style = Type.Body)
-                    return@item
-                }
-                // Tonnage honours the weight-unit choice: metric tonnes ("t") for kg,
-                // thousands of pounds ("klb") for lb (a bare "lb" total runs to five/six
-                // digits over a week, so the k-scale keeps the tile readable).
-                val tonnageValue = if (weightUnit == WeightUnit.Lb) {
-                    kgToLb(week.liftKg) / 1000.0
-                } else {
-                    week.liftKg / 1000.0
-                }
-                val tonnageUnit = if (weightUnit == WeightUnit.Lb) stringResource(Res.string.main_unit_klb) else stringResource(Res.string.main_unit_t)
-                val runningDistance = metersToDisplay(week.runKm * 1000.0, distanceUnit)
-                // A modality's tile shows when it is programmed or has logged data
-                // (logged data is never hidden); a zero reads "—", never "0.0".
-                Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-                    SectionOverline(stringResource(Res.string.main_overline_last_7_days))
-                    // Equal-height tiles: a glossary "?" in one label must not make that
-                    // tile taller than its neighbours.
-                    Row(
-                        modifier = Modifier.height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(Space.Md.dp + Space.Xs.dp),
-                    ) {
-                        StatTile("${week.sessions}", null, pluralStringResource(Res.plurals.history_stat_sessions, week.sessions))
-                        if (showLifting || liftsPresent) {
-                            if (week.liftKg > 0.0) {
-                                StatTile(formatFixed(tonnageValue, 1), tonnageUnit, stringResource(Res.string.main_stat_tonnage), glossaryKey = "tonnage")
-                            } else {
-                                StatTile(EmptyValuePlaceholder, null, stringResource(Res.string.main_stat_tonnage), glossaryKey = "tonnage")
-                            }
-                        }
-                        if (showRunning || runsPresent) {
-                            if (week.runKm > 0.0) {
-                                StatTile(formatFixed(runningDistance, 1), distanceUnit.distanceLabel, stringResource(Res.string.main_stat_running))
-                            } else {
-                                StatTile(EmptyValuePlaceholder, null, stringResource(Res.string.main_stat_running))
-                            }
-                        }
-                    }
-                }
+            HistorySection.LastSevenDays -> item(key = "last-7-days") {
+                val week = remember(model.lifts, model.runs, nowMillis) { lastSevenDays(model.lifts, model.runs, nowMillis / 1000) }
+                WeekFigures(week, showLifting || liftsPresent, showRunning || runsPresent, weightUnit, distanceUnit)
             }
-            HistorySection.Heatmap -> item {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-                    SectionOverline(stringResource(Res.string.main_overline_last_12_weeks))
-                    val days = remember(model.lifts, model.runs, zone) {
-                        historyActivityDays(model.lifts, model.runs, zone)
-                    }
-                    ContributionHeatmap(days, todayLocalDay, weeks = 12) { day ->
+            HistorySection.Block -> item(key = "block") {
+                Column(sectionGap) {
+                    BlockSection(model.block, loggedWeeks, distanceUnit) { day ->
                         val session = liftSessions.firstOrNull { it.epochDay == day }
                         val run = latestRunOnDay(model.runs, day, zone)
                         if (session != null && (run == null || activeFilter == HistoryFilter.Lifts)) {
                             manualFilter = HistoryFilter.Lifts
-                            selectedSessionKey = session.key
+                            openSession(session.key)
                         } else if (run != null) {
                             manualFilter = HistoryFilter.Runs
                             selectedKey = historyEntryKey(HistoryEntry.Run(run))
@@ -362,35 +335,29 @@ internal fun HistoryDestination(
                 }
             }
             // No counts in the segment labels (03-history).
-            HistorySection.Segment -> item {
-                TwoSegmentRow(
-                    stringResource(Res.string.main_segment_lifts), stringResource(Res.string.main_segment_runs),
-                    selectedIndex = if (filter == HistoryFilter.Lifts) 0 else 1,
-                ) { manualFilter = if (it == 0) HistoryFilter.Lifts else HistoryFilter.Runs }
+            HistorySection.Segment -> item(key = "segment") {
+                Column(if (twoPane) Modifier else Modifier.padding(top = Space.Screen.dp)) {
+                    TwoSegmentRow(
+                        stringResource(Res.string.main_segment_lifts), stringResource(Res.string.main_segment_runs),
+                        selectedIndex = if (filter == HistoryFilter.Lifts) 0 else 1,
+                    ) { manualFilter = if (it == 0) HistoryFilter.Lifts else HistoryFilter.Runs }
+                }
             }
             HistorySection.RunProgress -> runProgress?.let { progress ->
                 item(key = "run-progress") {
-                    // Garmin-style per-day distance: a factual aggregation over the
-                    // heatmap's local-day bucketing.
                     val kmByDay = remember(model.runs, zone) { runKmByDay(model.runs, zone) }
-                    RunProgressSection(
-                        progress = progress,
-                        kmByDay = kmByDay,
-                        todayLocalDay = todayLocalDay,
-                        unit = distanceUnit,
-                    )
+                    Column(sectionGap) { RunProgressSection(progress, kmByDay, todayLocalDay, distanceUnit) }
                 }
             }
             HistorySection.RunRecords -> runRecords?.let { records ->
                 item(key = "run-records") {
-                    RunRecordsSection(
-                        progress = records,
-                        runs = model.runs,
-                        unit = distanceUnit,
-                        nowMillis = nowMillis,
-                        onOpenRun = { selectedKey = historyEntryKey(HistoryEntry.Run(it)) },
-                    )
+                    Column(sectionGap) {
+                        RunRecordsSection(records, model.runs, distanceUnit, nowMillis) { selectedKey = historyEntryKey(HistoryEntry.Run(it)) }
+                    }
                 }
+            }
+            HistorySection.LiftRecords -> item(key = "lift-records") {
+                Column(sectionGap) { LiftRecordsSection(model.lift_records, nowMillis, openExercise) }
             }
         }
     }
@@ -409,14 +376,10 @@ internal fun HistoryDestination(
                     item(key = "lift-month-$m") { MonthHeader(m, jumpMonths.takeIf { i == 0 }, onJump) }
                 }
                 item(key = "lift-session-${s.key}") {
-                    LiftSessionCard(
-                        session = s,
-                        nowMillis = nowMillis,
-                        todayLocalDay = todayLocalDay,
-                        weightUnit = weightUnit,
+                    LiftSessionRow(
+                        s, monthNav.place(i, liftSessions.size), nowMillis, weightUnit,
                         selected = twoPane && s.key == selectedSessionKey,
-                        onClick = { selectedSessionKey = s.key },
-                    )
+                    ) { openSession(s.key) }
                 }
             }
         } else if (activeFilter == HistoryFilter.Lifts) {
@@ -441,7 +404,11 @@ internal fun HistoryDestination(
                 val n = (seen[id] ?: 0).also { seen[id] = it + 1 }
                 item(key = "$id#$n") {
                     val key = historyEntryKey(HistoryEntry.Run(r))
-                    RunCard(r, nowMillis, selected = twoPane && key == selectedKey, onClick = { selectedKey = key })
+                    RunRow(
+                        r, monthNav.place(i, runStream.size), nowMillis,
+                        longest = r.distance_km > 0.0 && r.observed_at == model.run_progress?.longest_run_observed_at,
+                        selected = twoPane && key == selectedKey,
+                    ) { selectedKey = key }
                 }
             }
         } else if (activeFilter == HistoryFilter.Runs) {
@@ -456,7 +423,6 @@ internal fun HistoryDestination(
             }
         }
     }
-    val spacing = Arrangement.spacedBy(Space.Card.dp)
     if (twoPane) {
         val overviewState = rememberLazyListState()
         TwoPaneRow(
@@ -465,7 +431,6 @@ internal fun HistoryDestination(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxSize().testTag("history-list-pane"),
                     contentPadding = PaddingValues(start = Space.Screen.dp, end = Space.Md.dp, top = Space.Screen.dp, bottom = Space.Screen.dp),
-                    verticalArrangement = spacing,
                 ) {
                     listSections.forEach { section(it) }
                     entryItems()
@@ -481,8 +446,7 @@ internal fun HistoryDestination(
                             state = overviewState,
                             modifier = Modifier.fillMaxSize().testTag("history-overview-pane"),
                             contentPadding = PaddingValues(bottom = Space.Screen.dp),
-                            verticalArrangement = spacing,
-                        ) {
+                                ) {
                             sections.filter { it != HistorySection.Segment }.forEach { section(it) }
                         }
                     }
@@ -497,7 +461,6 @@ internal fun HistoryDestination(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = gutter, end = gutter, top = Space.Screen.dp, bottom = Space.Screen.dp + chromeInset),
-                verticalArrangement = spacing,
             ) {
                 listSections.forEach { section(it) }
                 entryItems()
@@ -507,7 +470,7 @@ internal fun HistoryDestination(
 }
 
 /**
- * A month header in the History stream ("SEPTEMBER 2026", accent section overline).
+ * A month header in the History stream ("September 2026").
  * The first one also carries the jump-to-month control when [jumpMonths] is given:
  * a trailing calendar icon button ("Jump to month") expands a full-width
  * [OptionList] of every month the active stream spans; picking one collapses it and
@@ -517,12 +480,12 @@ internal fun HistoryDestination(
 @Composable
 private fun MonthHeader(month: String, jumpMonths: List<String>?, onJump: (String) -> Unit) {
     if (jumpMonths == null) {
-        SectionOverline(month)
+        Column(Modifier.padding(top = Space.Screen.dp, bottom = Space.Md.dp)) { SectionTitle(month) }
         return
     }
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = Space.Md.dp, bottom = Space.Md.dp),
         verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
     ) {
         Row(
@@ -530,7 +493,7 @@ private fun MonthHeader(month: String, jumpMonths: List<String>?, onJump: (Strin
             horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) { SectionOverline(month) }
+            Box(Modifier.weight(1f)) { SectionTitle(month) }
             val expandedState = stringResource(if (expanded) Res.string.ui_cd_expanded else Res.string.ui_cd_collapsed)
             // End-aligned: the glyph (not its touch padding) meets the content edge.
             IconButton(
@@ -581,50 +544,5 @@ private fun resolveHistoryEntry(key: String?, model: ViewModel): HistoryEntry? {
         'R' -> model.runs.firstOrNull { it.entry_id == id && it.observed_at == obs }
             ?.let { HistoryEntry.Run(it) }
         else -> null
-    }
-}
-
-internal val StatValueStyle = Type.Title.merge(TabularFigures)
-
-/**
- * One compact stat cell for a horizontal summary strip (History week header),
- * using the app-wide tile anatomy: big tabular value (with optional small unit)
- * over its label. A [RowScope] extension so callers place several across a row
- * with `weight`. A [value] of [EmptyValuePlaceholder] ("nothing logged") renders
- * as the faint dash with no unit, never a "0.0 t" that reads as a measurement.
- */
-@Composable
-internal fun RowScope.StatTile(value: String, unit: String?, label: String, glossaryKey: String? = null) {
-    // History week-strip anatomy (spec 03-history §1).
-    // fillMaxHeight: in a `height(IntrinsicSize.Min)` row every tile takes the
-    // tallest tile's height, so a glossary ⓘ never leaves a ragged bottom edge.
-    // A traversal group: TalkBack reads each tile's value and label together, tile
-    // by tile, even when a large font wraps one label to more lines than another.
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .traversalGroup()
-            .clip(RoundedCornerShape(12.dp))
-            .background(BgElevated)
-            .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp + Space.Xs.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
-    ) {
-        val empty = value == EmptyValuePlaceholder
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                value,
-                color = if (empty) OnBgFaint else OnBgBody,
-                style = StatValueStyle,
-                maxLines = 1,
-            )
-            if (unit != null && !empty) {
-                Text(" $unit", color = OnBgFaint, style = Type.Caption.merge(TabularFigures))
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-            Text(label, color = OnBgFaint, style = Type.Caption)
-            glossaryKey?.let { GlossaryInfo(it) }
-        }
     }
 }

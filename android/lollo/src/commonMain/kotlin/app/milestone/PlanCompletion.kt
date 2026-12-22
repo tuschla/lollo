@@ -1,64 +1,28 @@
 package app.milestone
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
-import app.milestone.resources.ic_ui_check
-import app.milestone.resources.log_band_effort
-import app.milestone.resources.log_band_hold
-import app.milestone.resources.log_band_hold_range
-import app.milestone.resources.log_band_reps
-import app.milestone.resources.log_band_reps_range
-import app.milestone.resources.log_cue_end_exercise
-import app.milestone.resources.log_edit
-import app.milestone.resources.log_edit_set_cd
-import app.milestone.resources.log_last_set
-import app.milestone.resources.log_primary_extra_set
-import app.milestone.resources.log_rest_left_cd
-import app.milestone.resources.log_set_done
-import app.milestone.resources.log_set_header_n
-import app.milestone.resources.log_set_header_n_of_n
 import app.milestone.resources.log_undo
 import app.milestone.resources.main_minutes_fmt
 import app.milestone.resources.main_run
@@ -72,12 +36,7 @@ import app.milestone.resources.plan_dur_min_sec
 import app.milestone.resources.plan_dur_sec
 import app.milestone.resources.plan_ended_msg
 import app.milestone.resources.plan_face_last
-import app.milestone.resources.plan_item_complete
 import app.milestone.resources.plan_log_set_n_of_n
-import app.milestone.resources.plan_next_exercise
-import app.milestone.resources.plan_rest_done_cd
-import app.milestone.resources.plan_rest_done_label
-import app.milestone.resources.plan_rest_left_label
 import app.milestone.resources.plan_run_cooldown
 import app.milestone.resources.plan_run_logged_distance
 import app.milestone.resources.plan_run_plus
@@ -92,9 +51,6 @@ import app.milestone.resources.plan_run_walk_bout
 import app.milestone.resources.plan_run_walk_last
 import app.milestone.resources.plan_run_walk_repeat
 import app.milestone.resources.plan_run_warmup
-import app.milestone.resources.plan_sets_done_cd
-import app.milestone.resources.plan_since_last_set_cd
-import app.milestone.resources.plan_since_last_set_label
 import app.milestone.resources.plan_skipped
 import app.milestone.resources.plan_skipped_msg
 import app.milestone.resources.plan_skipped_pain
@@ -104,12 +60,10 @@ import app.milestone.resources.plan_stopped_pain
 import app.milestone.resources.ui_label_value
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// Per-set completion chrome (Today's session card, the week-strip expander and the
-// set editor's gym-floor loop), plus the rest readout and its in-app alarm scope.
+// Per-set completion (Today's session card and the week-strip expander) and what the
+// rest readout shows ([restFace]).
 
 /** Ends [item] on [epochDay] and confirms it: "Squat ended at 4/6 · Undo" (or
  *  "Squat skipped · Undo" with nothing logged); Undo reopens it. */
@@ -133,38 +87,6 @@ internal fun endExerciseWithUndo(res: PlatformResources, item: PrescriptionView,
 /** Reopens [item]'s exercise on [epochDay]; a run or a check (no exercise) has nothing to reopen. */
 internal fun reopenExercise(item: PrescriptionView, epochDay: Long, send: (Event) -> Unit) {
     if (item.exercise.isNotBlank()) send(Event.SetExerciseEnded(item.exercise, epochDay, ended = false))
-}
-
-/** The prescribed target band for a plan item's set-editor header: a hold band
- *  ("20–45 s"), else a rep band + the effort as reps left ("5–8 reps · ~2 left"),
- *  else the intensity label. */
-internal fun setTargetBand(res: PlatformResources, item: PrescriptionView): String {
-    if (item.timed_hold) {
-        return if (item.hold_low_sec > 0) {
-            val hi = maxOf(item.hold_low_sec, item.hold_high_sec)
-            if (hi > item.hold_low_sec) {
-                res.getString(Res.string.log_band_hold_range, item.hold_low_sec, hi)
-            } else {
-                res.getString(Res.string.log_band_hold, item.hold_low_sec)
-            }
-        } else {
-            item.rep_volume
-        }
-    }
-    val reps = if (item.reps_low > 0) {
-        val hi = maxOf(item.reps_low, item.reps_high)
-        if (hi > item.reps_low) {
-            res.getString(Res.string.log_band_reps_range, item.reps_low, hi)
-        } else {
-            res.getQuantityString(Res.plurals.log_band_reps, item.reps_low, item.reps_low)
-        }
-    } else {
-        ""
-    }
-    // The effort reads in the face's one vocabulary, reps left ("3 reps · ~2
-    // left"); a %e1RM/prose label is its own clause ("3 reps · 85% e1RM").
-    val effort = item.target_rpe?.let { res.getString(Res.string.log_band_effort, repsLeftText(res, it)) } ?: item.intensity_label
-    return listOf(reps, effort).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
 }
 
 /** Logged run totals for a run plan item in the user's distance unit ("4.1 km ·
@@ -263,155 +185,6 @@ internal fun rememberTicker(periodMs: Long): Long {
     return now
 }
 
-
-/**
- * The loop's rest readout ([restFace]): the running rest's countdown (a "Rest
- * left" caption over a bold "1:42"), flipping to "Rest done" / "+0:15" with one
- * haptic tick; without a prescribed rest it counts up since the last set. The
- * clock is the glanceable part. TalkBack reads the time left when it lands on
- * the readout and hears one polite announcement when the rest ends, never
- * per-tick chatter.
- */
-@Composable
-internal fun RestReadout(lastSetSec: Long?, itemRestSec: Int) {
-    val run by LocalRestRunning.current.collectAsState()
-    val now = rememberTicker(1000L)
-    val face = restFace(run?.startMillis, run?.endAtMillis, lastSetSec, itemRestSec, now) ?: return
-    when (face) {
-        is RestFace.Counting, is RestFace.Over -> {
-            val done = face is RestFace.Over
-            val haptic = LocalHapticFeedback.current
-            // Seeded with the state at first show, so reopening the sheet after the
-            // rest already ended doesn't buzz; only the live transition does.
-            var wasDone by remember(run?.endAtMillis) { mutableStateOf(done) }
-            // The Profile "Rest timer alert" toggle silences the buzz too; the spoken
-            // live-region announcement stays (it is an accessibility cue, not an alert).
-            val alert by AppSettings.restAlert.collectAsState()
-            LaunchedEffect(done) {
-                if (done && !wasDone && alert) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                wasDone = done
-            }
-            val clock = if (face is RestFace.Counting) fmtClock(face.leftSec) else "+" + fmtClock((face as RestFace.Over).overSec)
-            // The countdown's description carries the time left (read on focus, not
-            // announced). Once over it is static and a live region, so the change
-            // to "done" is announced once and the overtime ticks stay silent.
-            val cd = if (done) {
-                stringResource(Res.string.plan_rest_done_cd)
-            } else {
-                stringResource(Res.string.log_rest_left_cd, clock)
-            }
-            RestClock(
-                label = if (done) stringResource(Res.string.plan_rest_done_label) else stringResource(Res.string.plan_rest_left_label),
-                clock = clock,
-                color = if (done) Accent else OnBgBody,
-                modifier = Modifier
-                    .testTag("rest-readout")
-                    .clearAndSetSemantics {
-                        contentDescription = cd
-                        if (done) liveRegion = LiveRegionMode.Polite
-                    },
-            )
-        }
-        is RestFace.Since -> {
-            val cd = stringResource(Res.string.plan_since_last_set_cd)
-            RestClock(
-                label = stringResource(Res.string.plan_since_last_set_label),
-                clock = fmtClock(face.elapsedSec),
-                color = OnBgMuted,
-                modifier = Modifier
-                    .testTag("rest-readout")
-                    .clearAndSetSemantics { contentDescription = cd },
-            )
-        }
-    }
-}
-
-/** The rest readout's face: a quiet caption word over the bold clock,
- *  right-aligned so it closes the loop header's first row. */
-@Composable
-private fun RestClock(label: String, clock: String, color: Color, modifier: Modifier) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.End) {
-        Text(label, color = OnBgMuted, style = Type.Caption)
-        Text(
-            clock,
-            color = color,
-            style = Type.Title.merge(TabularFigures),
-            maxLines = 1,
-        )
-    }
-}
-
-/** What each planned slot shows: null = still open, "" = a full set (✓), else
- *  what a short set that still counted reached: its reps ("4" of a 5-rep
- *  target) or its hold seconds. A set is short when the core flags it (`short`)
- *  or its reps sit under the rep target. */
-internal fun setSlotMarks(item: PrescriptionView): List<String?> {
-    val counted = item.logged_sets.filter { it.qualifies }
-    return (0 until plannedSetCount(item)).map { i ->
-        when {
-            i >= item.sets_done -> null
-            else -> counted.getOrNull(i)?.takeIf {
-                it.short || (item.reps_low > 0 && it.hold_sec == null && it.reps in 1 until item.reps_low)
-            }?.let { "${it.hold_sec ?: it.reps}" } ?: ""
-        }
-    }
-}
-
-/** The per-set slot row: one box per planned set, solid green with a white ✓
- *  when a counted set is logged (the reps instead for a short set), hollow
- *  otherwise. The solid fill keeps the mark legible on both themes' grounds; the
- *  ✓ is a dp-sized icon (the non-colour done cue) that fits its box at any font
- *  scale, and a box with reps grows with the text. TalkBack reads the row as ONE
- *  node ("1 of 4 sets done") instead of a run of identical per-slot nodes. */
-@Composable
-internal fun SetSlotsRow(item: PrescriptionView) {
-    val status = LocalStatusColors.current
-    val marks = setSlotMarks(item)
-    val cd = pluralStringResource(Res.plurals.plan_sets_done_cd, marks.size, item.sets_done, marks.size)
-    Row(
-        modifier = Modifier
-            .testTag("set-slots:${item.exercise}")
-            .clearAndSetSemantics { contentDescription = cd },
-        horizontalArrangement = Arrangement.spacedBy(Space.Xs.dp + Space.Xs.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        marks.forEach { mark ->
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = SlotSize, minHeight = SlotSize)
-                    .clip(RoundedCornerShape(5.dp))
-                    .then(
-                        if (mark != null) {
-                            Modifier.background(status.evidenceStrong)
-                        } else {
-                            Modifier.border(1.5.dp, OnBgFaint, RoundedCornerShape(5.dp))
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    mark == null -> Unit
-                    mark.isEmpty() -> Icon(
-                        painterResource(Res.drawable.ic_ui_check),
-                        contentDescription = null,
-                        tint = OnStatusFill,
-                        modifier = Modifier.size(SlotCheckSize),
-                    )
-                    else -> Text(
-                        mark,
-                        color = OnStatusFill,
-                        style = Type.Caption.merge(TabularFigures).copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.padding(horizontal = Space.Xs.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-private val SlotSize = 20.dp
-private val SlotCheckSize = 14.dp
-
 /** Why a safety cap shaped [item]; null when none did. */
 internal fun safetyReasonText(item: PrescriptionView): String? = item.safety_reason.takeIf { it.isNotBlank() }
 
@@ -492,7 +265,7 @@ internal fun lastLine(item: PrescriptionView): String? = when {
 }
 
 /** The "Easier" / "Harder" variants of [calis] the equipment allows, each a tap that
- *  picks it; nothing when there are none. */
+ *  picks it, on [ground]; nothing when there are none. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RungChips(calis: CalisItemView, ground: Color = BgElevated, onPick: (CalisRungView) -> Unit) {
@@ -656,129 +429,3 @@ internal fun SettledMark(skipped: Boolean) {
 @Composable
 internal fun stoppedLabel(painArea: String?): String =
     painArea?.let { stringResource(Res.string.plan_stopped_area, it) } ?: stringResource(Res.string.plan_stopped_pain)
-
-/** The gym-floor loop header inside the set editor: "Set 2 of 6 · 5 reps · ~1
- *  rep left" (an off-plan exercise "Set k", a finished item "Exercise complete")
- *  with the rest readout, the coach's in-session cue and its actions, the set
- *  slots with "Log extra set" / "Done for now" ([showDone]: leaves the session in
- *  progress), then the last set with Edit. [nextItem] is offered only while the
- *  editor's primary action logs an extra set. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun SetLoopHeader(
-    item: PrescriptionView?,
-    // "Set k" for an off-plan exercise.
-    offPlanSetNumber: Int,
-    // Newest set logged today for this exercise (unix seconds) and its line.
-    lastSetSec: Long?,
-    lastSetLine: String?,
-    // The coach's in-session cue for this exercise (one line) and its load
-    // action's label and action; null hides each.
-    cueText: String?,
-    cueLoad: Pair<String, () -> Unit>?,
-    onEndExercise: (() -> Unit)?,
-    nextItem: PrescriptionView?,
-    onDone: () -> Unit,
-    onNext: (PrescriptionView) -> Unit,
-    onEditLast: (() -> Unit)?,
-    onLogExtra: (() -> Unit)?,
-    showDone: Boolean,
-) {
-    val done = item?.done == true
-    val shape = RoundedCornerShape(Space.Card.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(BgElevated)
-            .border(1.dp, OnBgBody.copy(alpha = HairlineAlpha.Card), shape)
-            .padding(horizontal = Space.Card.dp, vertical = Space.Md.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.Xs.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val title = when {
-                // Never repeats the sheet title ("Log set").
-                item == null -> stringResource(Res.string.log_set_header_n, offPlanSetNumber)
-                done -> stringResource(Res.string.plan_item_complete)
-                else -> stringResource(Res.string.log_set_header_n_of_n, nextSetNumber(item), plannedSetCount(item))
-            }
-            // The rest length is not repeated here: the rest readout counts it.
-            val band = if (item != null && !done) setTargetBand(currentResources(), item) else ""
-            // The set count and the target share the line as two texts, so the
-            // count stays its own readable node. When the rest readout leaves too
-            // little room beside the count (a narrow phone at a large font), the
-            // target moves under it whole instead of breaking inside its words.
-            FlowRow(modifier = Modifier.weight(1f), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = OnBgBody, style = Type.BodyBold)
-                if (band.isNotBlank()) {
-                    Text(" \u00b7 $band", color = OnBgMuted, style = Type.Body)
-                }
-            }
-            RestReadout(lastSetSec, item?.rest_sec ?: 0)
-        }
-        if (cueText != null) {
-            Text(
-                cueText,
-                color = OnBgBody,
-                style = Type.Caption,
-                modifier = Modifier
-                    .testTag("loop-cue")
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            if (cueLoad != null || onEndExercise != null) {
-                FlowRow(
-                    modifier = Modifier.offset(x = -TextActionInset),
-                    horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-                ) {
-                    cueLoad?.let { (label, use) -> TextAction(label, use) }
-                    if (onEndExercise != null) TextAction(stringResource(Res.string.log_cue_end_exercise), onEndExercise)
-                }
-            }
-        }
-        if ((item != null && !done) || onLogExtra != null || showDone) {
-            // Held at the touch-target height from the start, so the first log
-            // adding "Done for now" never pushes the warm-up chips down.
-            Row(Modifier.heightIn(min = ActionMinHeight), verticalAlignment = Alignment.CenterVertically) {
-                if (item != null && !done) SetSlotsRow(item)
-                Spacer(Modifier.weight(1f))
-                if (onLogExtra != null) TextAction(stringResource(Res.string.log_primary_extra_set), onLogExtra)
-                if (showDone) TextAction(stringResource(Res.string.log_set_done), onDone)
-            }
-        }
-        if (lastSetLine != null && onEditLast != null) {
-            val shown = stringResource(Res.string.log_last_set, lastSetLine)
-            val editCd = stringResource(Res.string.log_edit_set_cd, lastSetLine)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = ActionMinHeight)
-                    .clip(RoundedCornerShape(Space.Sm.dp))
-                    .clickable(role = Role.Button, onClick = onEditLast)
-                    .semantics { contentDescription = editCd },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-            ) {
-                // Wraps rather than clips: at 200 % font the whole set ("Last: 100 kg
-                // × 3 · 3 reps left") no longer fits one line beside "Edit".
-                Text(
-                    shown,
-                    color = OnBgMuted,
-                    style = Type.Caption.merge(TabularFigures),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(Res.string.log_edit),
-                    color = Accent,
-                    style = Type.Caption.copy(fontWeight = FontWeight.Bold),
-                )
-            }
-        }
-        if (done && nextItem != null) {
-            TextAction(
-                stringResource(Res.string.plan_next_exercise, nextItem.exercise),
-                { onNext(nextItem) },
-                modifier = Modifier.offset(x = -TextActionInset),
-            )
-        }
-    }
-}

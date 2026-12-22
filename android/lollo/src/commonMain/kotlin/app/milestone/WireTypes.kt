@@ -2676,6 +2676,11 @@ data class ViewModel(
     /** Every lift session, oldest first. */
     val lift_sessions: List<LiftSessionView> = emptyList(),
     /**
+     * The record of every exercise logged, the exercises in use first. Empty
+     * for an athlete under 18 (an estimated max is nothing to chase).
+     */
+    val lift_records: List<LiftRecordView> = emptyList(),
+    /**
      * Every calisthenics ladder with its rungs, for a `Calisthenics` profile
      * (empty otherwise): the shell's rung picker in setup (starting rung →
      * `Event::SetCalisthenicsRung`) and the Log chooser grouped by movement.
@@ -5215,6 +5220,33 @@ data class SessionExerciseView(
     val exercise: String = "",
     /** Every set logged, warm-ups included. */
     val sets: Int = 0,
+)
+
+/**
+ * The best an exercise has reached and the way there.
+ * A statement about the log, not a recommendation, so it carries no evidence.
+ */
+@Serializable
+data class LiftRecordView(
+    /** The exercise's match key (`names::exercise_key`). */
+    val key: String = "",
+    /** Its name as last logged. */
+    val exercise: String = "",
+    /** Never `variant`: each variant of a ladder is an exercise of its own. */
+    val kind: BestKind = BestKind.EstimatedMax,
+    /** `"estimated max"`, `"heaviest weight"`, `"most reps"`, `"longest hold"`. */
+    val measure: String = "",
+    val value: FigureView = FigureView(),
+    /** The set that reached it: `"120 kg × 3, 2 reps left"`. */
+    val set: String = "",
+    val entry_id: Long = 0L,
+    /** When it was logged, unix seconds; 0 when undated. */
+    val observed_at: Long = 0L,
+    /**
+     * The figure's best per training day, oldest first, in the unit of
+     * `value`. A day without such a figure has no point.
+     */
+    val series: List<BestPointView> = emptyList(),
 )
 
 /** One calisthenics ladder for pickers. */

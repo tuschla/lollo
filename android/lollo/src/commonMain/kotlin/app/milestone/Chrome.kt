@@ -468,7 +468,8 @@ fun RunInProgressChip(onClick: () -> Unit) {
  * [SheetNavBarScrim] applied. A short window (a phone in landscape) leaves the
  * drag handle out and gives its 48dp to the content: the set logger's keypad
  * column, Done and Save need it there. The sheet still drags by its body, and
- * the scrim and Back close it. Its saved state is kept with the screen under it: a
+ * the scrim and Back close it. So does a sheet without a [handle], which its content
+ * fills. Its saved state is kept with the screen under it: a
  * window's own registry is one only the Activity saves, and what is typed in the
  * sheet would be gone once the tracker stands in for that screen.
  */
@@ -479,6 +480,7 @@ internal fun AppSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     containerColor: Color = BgSunken,
     sheetGesturesEnabled: Boolean = true,
+    handle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shortHeight = LocalWindowLayout.current.shortHeight
@@ -490,10 +492,10 @@ internal fun AppSheet(
         sheetGesturesEnabled = sheetGesturesEnabled,
         shape = AppShapes.SheetTop,
         containerColor = containerColor,
-        dragHandle = if (shortHeight) null else ({ BottomSheetDefaults.DragHandle() }),
+        dragHandle = if (shortHeight || !handle) null else ({ BottomSheetDefaults.DragHandle() }),
     ) {
         SheetNavBarScrim()
-        if (shortHeight) Spacer(Modifier.height(Space.Md.dp))
+        if (shortHeight || !handle) Spacer(Modifier.height(Space.Md.dp))
         CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { content() }
     }
 }

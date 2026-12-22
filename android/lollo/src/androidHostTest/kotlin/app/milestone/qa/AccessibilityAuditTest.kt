@@ -137,7 +137,7 @@ class AccessibilityAuditTest : UiProbeTest() {
         settle()
         where = "set loop"
         auditNow()
-        for (tag in listOf("reps-scale", "effort-scale")) {
+        "effort-scale".let { tag ->
             val group = unmergedNodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
             assertTrue("the loop shows $tag", group != null)
             val cells = mergedNodes().filter { n ->
@@ -169,7 +169,7 @@ class AccessibilityAuditTest : UiProbeTest() {
     }
 
     @Test
-    fun customControls_weekStripHeatmapChartsRouteAndTrim() {
+    fun customControls_weekStripBlockChartsRouteAndTrim() {
         config = Config(1f, dark = false, rtl = false)
         launch(Start.Hybrid, config, extra = listOf(QaHarness.gpsTenK(QaHarness.daysAgoAtMidday(2) - 7_200L, sessionRpe = 6)))
         val days = mergedNodes().filter { n ->
@@ -195,9 +195,8 @@ class AccessibilityAuditTest : UiProbeTest() {
         auditNow()
 
         goHome(str(R.string.main_dest_history))
-        val cells = unmergedNodes().filter { it.config.getOrNull(SemanticsActions.CustomActions)?.any { a -> a.label == str(R.string.history_heatmap_open_day) } == true }
-        assertTrue("logged heatmap days offer \"Open this day\"", cells.isNotEmpty())
-        assertTrue("each logged day names itself", cells.all { cds(it).any { c -> c.isNotBlank() } })
+        val weeks = unmergedNodes().flatMap { cds(it) }.filter { it.startsWith("Week of ") && " · " !in it }
+        assertTrue("the block's rows name their days: $weeks", weeks.isNotEmpty() && weeks.all { w -> weekdays.any { it in w } })
 
         val runTitle = str(R.string.history_run_weekday, "Saturday")
         scrollMainToText(runTitle)
@@ -331,7 +330,8 @@ class AccessibilityAuditTest : UiProbeTest() {
         val nodes = flatten(w.unmerged).filter { it.placedVisible() }
         val summary = nodes.first { n -> cds(n).any { it.startsWith(prefix) } }
         val weekPrefix = strPrefix(R.string.history_weekly_bar_value)
-        val perWeek = nodes.filter { n -> cds(n).any { it.startsWith(weekPrefix) } }
+        // The rows of the training block start with the same words; a bar's figure follows a "·".
+        val perWeek = nodes.filter { n -> cds(n).any { it.startsWith(weekPrefix) && " · " in it } }
         assertEquals("one node per week shown: ${perWeek.map { cds(it) }}", weeks, perWeek.size)
         val at = w.order.indexOf(summary.id)
         val weekAt = perWeek.map { w.order.indexOf(it.id) }
@@ -341,11 +341,10 @@ class AccessibilityAuditTest : UiProbeTest() {
         )
     }
 
-    /** History's "Last 7 days" tiles at font 2.0, LTR and RTL: tile by tile from the
-     *  start edge, though "sessions" wraps to more lines than "running". */
+    /** History's 7-day figures at font 2.0, LTR and RTL: figure by figure from the
+     *  start edge, though one label wraps to more lines than the other. */
     @Test
     fun historyTiles_readTileByTile_atFont2() {
-        val sessions = setOf(1, 4).map { ctx.resources.getQuantityString(R.plurals.history_stat_sessions, it) }
         val tonnage = str(R.string.main_stat_tonnage)
         val running = str(R.string.main_stat_running)
         for (rtl in listOf(false, true)) {
@@ -358,8 +357,8 @@ class AccessibilityAuditTest : UiProbeTest() {
             val w = windows().first()
             val byId = flatten(w.merged).associateBy { it.id }
             val read = w.order.mapNotNull { byId[it] }.map { spoken(it).joinToString(" ") }
-                .mapNotNull { s -> if (s in sessions) "sessions" else s.takeIf { it == tonnage || it == running } }
-            assertEquals("tile labels in TalkBack's order ($config)", listOf("sessions", tonnage, running), read)
+                .filter { it == tonnage || it == running }
+            assertEquals("figure labels in TalkBack's order ($config)", listOf(running, tonnage), read)
             auditTraversal(w)
         }
         assertNoFindings()

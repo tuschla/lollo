@@ -6047,6 +6047,124 @@
       ]
     }
   ],
+  "lift_records": [
+    {
+      "key": "push-up",
+      "exercise": "Push-up",
+      "kind": "reps",
+      "measure": "most reps",
+      "value": {
+        "value": 14.0,
+        "text": "14",
+        "unit": "reps"
+      },
+      "set": "14 reps, 2 reps left",
+      "entry_id": 10,
+      "observed_at": 1726855200,
+      "series": [
+        {
+          "epoch_day": 19982,
+          "value": 12.0
+        },
+        {
+          "epoch_day": 19986,
+          "value": 14.0
+        },
+        {
+          "epoch_day": 19989,
+          "value": 12.0
+        },
+        {
+          "epoch_day": 19993,
+          "value": 14.0
+        },
+        {
+          "epoch_day": 19996,
+          "value": 12.0
+        },
+        {
+          "epoch_day": 20000,
+          "value": 14.0
+        }
+      ]
+    },
+    {
+      "key": "pull-up",
+      "exercise": "Pull-up",
+      "kind": "reps",
+      "measure": "most reps",
+      "value": {
+        "value": 6.0,
+        "text": "6",
+        "unit": "reps"
+      },
+      "set": "6 reps, 2 reps left",
+      "entry_id": 4,
+      "observed_at": 1726509600,
+      "series": [
+        {
+          "epoch_day": 19982,
+          "value": 6.0
+        },
+        {
+          "epoch_day": 19989,
+          "value": 6.0
+        },
+        {
+          "epoch_day": 19996,
+          "value": 6.0
+        }
+      ]
+    },
+    {
+      "key": "squat",
+      "exercise": "Squat",
+      "kind": "reps",
+      "measure": "most reps",
+      "value": {
+        "value": 20.0,
+        "text": "20",
+        "unit": "reps"
+      },
+      "set": "20 reps, 2 reps left",
+      "entry_id": 7,
+      "observed_at": 1726682400,
+      "series": [
+        {
+          "epoch_day": 19984,
+          "value": 20.0
+        },
+        {
+          "epoch_day": 19991,
+          "value": 20.0
+        },
+        {
+          "epoch_day": 19998,
+          "value": 20.0
+        }
+      ]
+    },
+    {
+      "key": "plank",
+      "exercise": "Plank",
+      "kind": "hold",
+      "measure": "longest hold",
+      "value": {
+        "value": 30.0,
+        "text": "30",
+        "unit": "s"
+      },
+      "set": "30 s hold",
+      "entry_id": 37,
+      "observed_at": 1728176400,
+      "series": [
+        {
+          "epoch_day": 20002,
+          "value": 30.0
+        }
+      ]
+    }
+  ],
   "calisthenics_ladders": [
     {
       "ladder": "HorizontalPush",

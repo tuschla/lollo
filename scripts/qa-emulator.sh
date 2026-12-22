@@ -63,8 +63,14 @@ log_set_flow() {
     tap_node eq "${STR[log_primary_finish_session]}" || return 1
   fi
   wait_gone eq "${STR[log_field_exercise]}" 10 || return 1
+  # Leaving the loop opens the finish screen, once per session.
+  wait_text eq "${STR[finish_close]}" 10 || return 1
+  shot finish
+  tap_node eq "${STR[finish_close]}" || return 1
+  wait_text eq "${STR[main_dest_today]}" 10 || return 1
   shot today-after-set
-  has_text re "^$(fmt plan_sets_done_cd.one 1 '[0-9]+')\$|^$(fmt plan_sets_done_cd.other 1 '[0-9]+')\$"
+  # The session's line speaks its sets: "1 of 12 sets done, Back squat 1 of 3, …".
+  has_text re "^$(fmt trace_session_cd.other 1 '[0-9]+'), "
 }
 
 trap session_cleanup EXIT

@@ -187,7 +187,7 @@ class OwnerRegressionJourneyTest {
             primaryReads(
                 if (next != null) str(R.string.log_primary_next, next.exercise) else str(R.string.log_primary_finish_session),
             )
-            assertEquals(n, todaysItems().first { it.exercise == item.exercise }.sets_done)
+            rule.waitForState { todaysItems().first { it.exercise == item.exercise }.sets_done == n }
             rule.tapEditorPrimary()
             // The lifter walks to the next bar (a tap within the loop's repeat guard
             // would be dropped as a double tap).
@@ -213,7 +213,7 @@ class OwnerRegressionJourneyTest {
         rule.tapEditorPrimary()
         rule.assertCountEventually(hasText(setHeader(2, n)), 1)
         nextTapLater()
-        rule.onNode(hasText("1") and hasAnyAncestor(hasTestTag("reps-scale"))).scrollClearOfChrome().performClick()
+        rule.typeReps(1)
         rule.tapEditorPrimary()
         rule.waitForState { todaysItems().first { it.exercise == squat }.logged_sets.size == 2 }
         val endLabel = str(R.string.log_cue_end_exercise)

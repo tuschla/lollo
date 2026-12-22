@@ -25,6 +25,7 @@ import app.milestone.EventDispatcher
 import app.milestone.R
 import app.milestone.ViewModel
 import app.milestone.groupLiftSessions
+import app.milestone.loggedWeeks
 import app.milestone.showLifting
 import app.milestone.showRunning
 import app.milestone.train_blocked
@@ -332,8 +333,8 @@ class RandomUiWalkTest : UiProbeTest() {
      *  rows above the stream, then one card per lift SESSION (local day) or run, a
      *  month header per month, or the empty state. On a two-pane window (History's
      *  `history-list-pane`) the list holds only the segment and the stream, and the
-     *  overview pane beside it (unless an opened entry took the end pane) the 7-day
-     *  strip, the heatmap and, on Runs, the run progress and records; both panes
+     *  overview pane beside it (unless an opened entry took the end pane) the last
+     *  seven days, the block and the open side's charts and records; both panes
      *  must match the SAME filter. */
     private fun checkHistoryRows(m: ViewModel) {
         val lists = flatten(roots().first()).filter { it.config.getOrNull(SemanticsActions.ScrollToIndex) != null && it.isVisible() }
@@ -344,7 +345,7 @@ class RandomUiWalkTest : UiProbeTest() {
         val count = historyItemCount(listPane ?: lists.maxByOrNull { it.boundsInRoot.height } ?: return) ?: return
         val overviewCount = overviewPane?.let { historyItemCount(it) ?: return }
         val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
-        val lifts = groupLiftSessions(m.lifts, zone)
+        val lifts = groupLiftSessions(m.lifts, zone, m.lift_sessions)
         val hasAny = m.lifts.isNotEmpty() || m.runs.isNotEmpty()
         if (listPane != null && !hasAny) fail("History splits into two panes with nothing logged")
         val showSegment = (m.trains?.lifts == true || m.lifts.isNotEmpty()) && (m.trains?.runs == true || m.runs.isNotEmpty())
@@ -359,12 +360,16 @@ class RandomUiWalkTest : UiProbeTest() {
             }
             return n
         }
-        // The overview rows: 7-day strip + heatmap, then on Runs the progress chart and records.
+        // The overview rows: the last seven days, the block or the last weeks, then on Runs
+        // the distance chart and records, on Lifts the records.
+        val weeks = m.block != null || loggedWeeks(lifts, m.runs, app.milestone.todayEpochDay(), zone, app.milestone.DistanceUnit.Km).isNotEmpty()
         fun overview(runsFilter: Boolean): Int {
-            var n = if (hasAny) 2 else 0
+            var n = (if (hasAny) 1 else 0) + (if (weeks) 1 else 0)
             if (runsFilter) {
                 if (m.runs.isNotEmpty()) n++
                 if (records) n++
+            } else if (m.lift_records.isNotEmpty()) {
+                n++
             }
             return n
         }

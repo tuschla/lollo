@@ -6,6 +6,7 @@ import app.milestone.resources.Res
 import app.milestone.resources.history_set_left
 import app.milestone.resources.history_set_left_4plus
 import app.milestone.resources.history_set_left_range
+import app.milestone.resources.log_band_reps
 import app.milestone.resources.log_reps_left
 import app.milestone.resources.log_reps_left_4plus
 import app.milestone.resources.log_reps_left_range
@@ -133,8 +134,14 @@ internal fun plateFigure(v: Double): String =
 internal fun trimWeightText(text: String): String =
     text.toDoubleOrNull()?.let { fmtLosslessPrefill(it) } ?: text
 
-/** The timed-hold tap scale, seconds: a prescribed hold band seeds inside it. */
-internal val HoldSecRange = 3..120
+/** Most reps or hold seconds the keypad takes: three digits, well past any real set. */
+internal const val SetCountMax = 999
+
+/** Digits [SetCountMax] has. */
+private const val SetCountDigits = 3
+
+/** One tap on a hold's ± discs, seconds. */
+internal const val HoldStepSec = 5
 
 /** The reps a set opens on when its prescription carries no rep band. */
 private const val UnbandedRepsSeed = 5
@@ -153,6 +160,9 @@ internal fun plateSteps(unit: WeightUnit): List<Double> =
 
 private val PlateStepsKg = listOf(-2.5, 2.5, 5.0)
 private val PlateStepsLb = listOf(-5.0, 5.0, 10.0)
+
+/** One tap on the set logger's ± weight discs: the smallest plate pair of [plateSteps]. */
+internal fun plateStep(unit: WeightUnit): Double = plateSteps(unit).first { it > 0 }
 
 /** NEW-entry seed from a coach prescription. weightText null → keep the editor's fresh default. */
 internal data class SetPrefill(
@@ -220,7 +230,6 @@ internal fun prescriptionPrefill(p: PrescriptionView, weightUnit: WeightUnit, ap
         reps = if (p.reps_low > 0) ((p.reps_low + maxOf(p.reps_low, p.reps_high)) / 2.0).roundOrZero().toInt() else UnbandedRepsSeed,
         holdSec = if (p.hold_low_sec > 0) {
             ((p.hold_low_sec + maxOf(p.hold_low_sec, p.hold_high_sec)) / 2.0).roundOrZero().toInt()
-                .coerceIn(HoldSecRange.first, HoldSecRange.last)
         } else {
             UnbandedHoldSeed
         },
@@ -276,7 +285,8 @@ internal fun freshSetSeed(
  * the gym-floor loop is a pure reducer ([reseededTo], [afterLoggedSet],
  * [withWorkingLoad]). [weightFresh] is the calculator-style flag: the first key
  * after a (re)seed replaces the buffer, and an untouched Save emits the seeded
- * [weightVerbatim] kg ([resolveSaveWeightKg]). [reps] null = no count picked; [rpe] null = unrated.
+ * [weightVerbatim] kg ([resolveSaveWeightKg]). [reps] null = no count entered, [holdSec] 0 = no
+ * seconds entered; [rpe] null = unrated.
  */
 internal data class SetEditorState(
     val exercise: String,
@@ -313,6 +323,81 @@ internal data class SetEditorState(
             },
         )
     }
+}
+
+/** The field of a set the in-form keypad types into. */
+internal enum class SetField { Weight, Reps, Hold }
+
+/** The keypad buffer [field] shows. */
+internal fun SetEditorState.buffer(field: SetField): String = when (field) {
+    SetField.Weight -> weightText
+    SetField.Reps -> reps?.toString().orEmpty()
+    SetField.Hold -> if (holdSec > 0) "$holdSec" else ""
+}
+
+/** The fields after the keypad left [text] in [field]. A count keeps [SetCountDigits]
+ *  digits, and a zero is no count. */
+internal fun SetEditorState.typed(field: SetField, text: String): SetEditorState {
+    if (field == SetField.Weight) return copy(weightText = text, weightFresh = false)
+    val count = text.take(SetCountDigits).toIntOrNull()?.takeIf { it > 0 }
+    return if (field == SetField.Reps) copy(reps = count) else copy(holdSec = count ?: 0)
+}
+
+/** The set the loop logged last, as its line and its Undo need it. */
+internal data class LoggedSet(
+    val entryId: Long,
+    val exercise: String,
+    /** "120 kg × 3 · 2 reps left". */
+    val line: String,
+    /** Its place among the work sets when it was logged; null for a set past the plan. */
+    val number: Int?,
+    val warmUp: Boolean = false,
+    /** It started the running rest, so undoing it ends that rest. */
+    val startedRest: Boolean = false,
+) {
+    companion object {
+        /** Saves "no set" as an empty list. */
+        val Saver: Saver<LoggedSet?, Any> = listSaver(
+            save = { s -> if (s == null) emptyList() else listOf(s.entryId, s.exercise, s.line, s.number, s.warmUp, s.startedRest) },
+            restore = {
+                if (it.isEmpty()) {
+                    null
+                } else {
+                    LoggedSet(it[0] as Long, it[1] as String, it[2] as String, it[3] as Int?, it[4] as Boolean, it[5] as Boolean)
+                }
+            },
+        )
+    }
+}
+
+/** A set sent to the core and not in its view yet. [before] and [after] are the fields
+ *  around the save, so that a save the core refuses can put them back. */
+internal data class PendingSet(
+    val entryId: Long,
+    val exercise: String,
+    val weightKg: Double,
+    /** It fills a slot of the plan item for sure ([surelyCounts]). */
+    val counts: Boolean,
+    val warmUp: Boolean,
+    val before: SetEditorState,
+    val after: SetEditorState,
+)
+
+/**
+ * Whether a set at [kg] is certain to count toward [item], so the loop can mark it
+ * before the core has answered: it carries at least the load the plan or today's sets
+ * ask for. A lighter set may be a warm-up, which is the core's call; it is marked once
+ * the core's view has it.
+ */
+internal fun surelyCounts(item: PrescriptionView, kg: Double): Boolean =
+    kg >= (item.load_kg ?: item.added_kg ?: item.logged_sets.maxOfOrNull { it.weight_kg } ?: 0.0)
+
+/** This plan item with the [pending] sets that surely count already on it. */
+internal fun PrescriptionView.withPending(pending: List<PendingSet>): PrescriptionView {
+    val ahead = pending.count { p -> p.counts && p.exercise == exercise && logged_sets.none { it.entry_id == p.entryId } }
+    if (ahead == 0) return this
+    val sets = sets_done + ahead
+    return copy(sets_done = sets, done = done || sets >= plannedSetCount(this))
 }
 
 /** Every field re-seeded for [name] from its open plan item (in [items]), else
@@ -456,6 +541,17 @@ internal fun setEditEvent(
     else -> Event.AmendSet(initial.entry_id, exercise, weightKg, reps, rpe, observedAt, observedAtFallback = initial.observed_at, holdSec = holdSec)
 }
 
+/** The reps left at effort [rpe] as a bare figure: "2", "4+", "1–2" for a half point. */
+internal fun repsLeftFigure(rpe: Double): String {
+    val rir = repsLeft(rpe)
+    val n = rir.toInt()
+    return when {
+        isOpenEnded(rir) -> "${CoreConstants.OPEN_ENDED_RIR.toInt()}+"
+        rir % 1.0 == 0.0 -> "$n"
+        else -> "$n\u2013${n + 1}"
+    }
+}
+
 /** Plain "reps left" for an RPE on the RIR-based scale: 10 → "0 reps left",
  *  9 → "1 rep left", 8 → "2 reps left", 6 or below → "4+ reps left", a half
  *  point → a range ("1–2 reps left"). Always says "reps", so it never reads as
@@ -475,7 +571,8 @@ internal fun repsLeftText(res: PlatformResources, rpe: Double, short: Boolean = 
 /** The primary History/line summary for a logged set. A timed hold renders its
  *  seconds ("30 s hold", "30 s hold · +10 kg" when loaded); a reps×load set
  *  renders "100 kg × 5", with " · 2 reps left" appended ONLY when an effort was
- *  recorded. A number and its unit never break across lines. Never fabricates
+ *  recorded. A set without a load reads "12 reps"; one [added] to body weight
+ *  "+10 kg × 5". A number and its unit never break across lines. Never fabricates
  *  an effort or a "0 kg × 1" hold. */
 internal fun liftSetLine(
     res: PlatformResources,
@@ -485,6 +582,7 @@ internal fun liftSetLine(
     rpe: Double,
     rpeRecorded: Boolean,
     weightUnit: WeightUnit,
+    added: Boolean = false,
 ): String {
     val load = res.getString(Res.string.log_value_with_unit, loadFigure(weightKg, weightUnit), weightSuffix(weightUnit))
     return if (holdSec != null) {
@@ -494,7 +592,11 @@ internal fun liftSetLine(
             res.getString(Res.string.log_set_line_hold, holdSec)
         }
     } else {
-        val base = res.getString(Res.string.log_set_line_reps, load, reps)
+        val base = if (weightKg == 0.0) {
+            res.getQuantityString(Res.plurals.log_band_reps, reps, reps)
+        } else {
+            res.getString(Res.string.log_set_line_reps, if (added) "+$load" else load, reps)
+        }
         if (rpeRecorded) res.getString(Res.string.log_set_line_effort, base, repsLeftText(res, rpe)) else base
     }
 }

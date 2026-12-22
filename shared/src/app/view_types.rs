@@ -576,6 +576,10 @@ pub struct ViewModel {
     /// Every lift session, oldest first.
     #[serde(default)]
     pub lift_sessions: Vec<LiftSessionView>,
+    /// The record of every exercise logged, the exercises in use first. Empty
+    /// for an athlete under 18 (an estimated max is nothing to chase).
+    #[serde(default)]
+    pub lift_records: Vec<LiftRecordView>,
     /// Every calisthenics ladder with its rungs, for a `Calisthenics` profile
     /// (empty otherwise): the shell's rung picker in setup (starting rung →
     /// `Event::SetCalisthenicsRung`) and the Log chooser grouped by movement.
@@ -998,6 +1002,29 @@ pub struct SessionExerciseView {
     pub exercise: String,
     /// Every set logged, warm-ups included.
     pub sets: u16,
+}
+
+/// The best an exercise has reached and the way there.
+/// A statement about the log, not a recommendation, so it carries no evidence.
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
+pub struct LiftRecordView {
+    /// The exercise's match key (`names::exercise_key`).
+    pub key: String,
+    /// Its name as last logged.
+    pub exercise: String,
+    /// Never `variant`: each variant of a ladder is an exercise of its own.
+    pub kind: BestKind,
+    /// `"estimated max"`, `"heaviest weight"`, `"most reps"`, `"longest hold"`.
+    pub measure: String,
+    pub value: FigureView,
+    /// The set that reached it: `"120 kg × 3, 2 reps left"`.
+    pub set: String,
+    pub entry_id: u64,
+    /// When it was logged, unix seconds; 0 when undated.
+    pub observed_at: i64,
+    /// The figure's best per training day, oldest first, in the unit of
+    /// `value`. A day without such a figure has no point.
+    pub series: Vec<BestPointView>,
 }
 
 /// One exercise (or the run) of a completed session.

@@ -1,5 +1,7 @@
 package app.milestone
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -51,8 +53,8 @@ class DialogA11yTest {
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h891dp-xhdpi")
     @Test
     fun aOneSetPrescriptionSpeaksTheSingular() {
-        rule.setContent { MilestoneTheme { SetSlotsRow(PrescriptionView(exercise = "Bench press", sets = 1)) } }
-        val cd = rule.onNodeWithTag("set-slots:Bench press").fetchSemanticsNode()
+        rule.setContent { MilestoneTheme { SessionTrace(listOf(TraceExercise("Bench press", sets = 1, done = 0)), Modifier.testTag("trace")) } }
+        val cd = rule.onNodeWithTag("trace").fetchSemanticsNode()
             .config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
         assertTrue("one planned set reads as singular, was \"$cd\"", !cd.contains("1 sets"))
     }

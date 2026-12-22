@@ -303,15 +303,17 @@ class AdaptiveLayoutTest {
         seedSquatYesterday()
         rule.launchApp()
         rule.openLoopFor(SQUAT)
-        val label = hasText(str(R.string.log_field_rpe))
+        val effort = str(R.string.log_effort_after_set, 1)
+        val label = hasText(effort)
         rule.waitForNode(label)
         val hint = rule.onAllNodes(hasText(str(R.string.log_rpe_target_hint, ""), substring = true), useUnmergedTree = true).fetchSemanticsNodes()
         assertTrue("the coach's target hint is shown", hint.isNotEmpty())
         val n = rule.onNode(label, useUnmergedTree = true).fetchSemanticsNode()
         val layout = mutableListOf<TextLayoutResult>()
         n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-        assertEquals("\"${str(R.string.log_field_rpe)}\" lines", 1, layout.single().lineCount)
-        assertTrue("the hint ${hint[0].boundsInRoot} goes below the label ${n.boundsInRoot}", hint[0].boundsInRoot.top >= n.boundsInRoot.bottom - 1f)
+        assertEquals("\"$effort\" lines", 1, layout.single().lineCount)
+        val h = hint[0].boundsInRoot
+        assertTrue("the hint $h stands clear of the label ${n.boundsInRoot}", h.top >= n.boundsInRoot.bottom - 1f || h.left >= n.boundsInRoot.right)
     }
 
     /** Bug (e37 emulator, landscape, camera cutout on the left): the rail took the
