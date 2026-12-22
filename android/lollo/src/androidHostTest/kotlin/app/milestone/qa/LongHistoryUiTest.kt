@@ -157,8 +157,6 @@ class LongHistoryUiTest {
         val window = AppClock.nowSec() - 7L * 86_400L
         val weekSets = h.sets.filter { it.observedAt >= window }
         val weekRuns = h.runs.filter { it.observedAt >= window }
-        val sessions = weekSets.map { Math.floorDiv(it.observedAt, 86_400L) }.toSet().size + weekRuns.size
-        assertEquals("sessions tile", "$sessions", tileValue(plural(R.plurals.history_stat_sessions, sessions)))
         val tonnageKg = weekSets.filter { it.holdSec == null }.sumOf { it.weightKg * it.reps }
         assertEquals("tonnage tile", String.format(Locale.US, "%.1f", tonnageKg / 1000.0), tileValue(str(R.string.main_stat_tonnage)))
         val modelKm = m.runs.filter { it.observed_at >= window }.sumOf { it.distance_km }
@@ -166,12 +164,7 @@ class LongHistoryUiTest {
         assertEquals("running tile = model", String.format(Locale.US, "%.1f", modelKm), shownKm)
         assertEquals("running tile = seeded km", weekRuns.sumOf { it.km }, shownKm.toDouble(), 0.01 * modelKm + 0.11)
 
-        val heat = heatmapOracle(h, weeks = 12)
-        val heatDesc = contentDescription(hasContentDescription(strPrefix(R.string.history_heatmap_desc, 12), substring = true))
-        assertEquals(
-            str(R.string.history_heatmap_desc, 12, plural(R.plurals.history_active_days, heat.first, heat.first), plural(R.plurals.history_sessions, heat.second, heat.second)),
-            heatDesc,
-        )
+        assertBlockRows(h, m)
 
         // The segment opens on whichever type was logged last; pick Runs explicitly.
         timed("Runs segment") { rule.selectTab(str(R.string.main_segment_runs)) }
@@ -362,13 +355,12 @@ class LongHistoryUiTest {
         val days = h.sets.groupBy { Math.floorDiv(it.observedAt, 86_400L) }.toSortedMap(compareByDescending { it })
         assertTrue("duplicate entries after scrolling: ${walk.duplicates}", walk.duplicates.isEmpty())
         assertEquals("one card per lifting day (screen = seed)", days.size, cards.size)
-        val titleFmt = DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.US, "EEEMMMd"), Locale.US)
+        val now = AppClock.nowMillis()
         days.entries.zip(cards).forEachIndexed { i, (e, card) ->
-            val (day, sets) = e
-            val title = LocalDate.ofEpochDay(day).format(titleFmt)
-            val count = plural(R.plurals.history_exercise_count, sets.map { it.exercise }.distinct().size, sets.map { it.exercise }.distinct().size) +
-                " · " + plural(R.plurals.history_set_count, sets.size, sets.size)
-            assertTrue("card #$i should be $title ($count), newest first; was ${card.texts}", title in card.texts && count in card.texts)
+            val (_, sets) = e
+            val date = formatLogDate(sets.minOf { it.observedAt }, now)
+            val count = countLine(sets.map { it.exercise }.distinct().size, sets.size)
+            assertTrue("row #$i should be $date ($count), newest first; was ${card.texts}", date in card.texts && card.texts.any { it.startsWith(count) })
         }
         assertMonthHeaders(walk, days.values.map { it.minOf { s -> s.observedAt } })
         assertTrue("UX invariants along the Lifts list:\n" + walk.violations.joinToString("\n"), walk.violations.isEmpty())
@@ -378,15 +370,15 @@ class LongHistoryUiTest {
         historyList().performScrollToIndex(0)
         rule.waitForIdle()
         val bigSets = h.sets.filter { Math.floorDiv(it.observedAt, 86_400L) == h.bigSessionDay }
-        val countLine = plural(R.plurals.history_exercise_count, h.bigSessionExercises, h.bigSessionExercises) + " · " +
-            plural(R.plurals.history_set_count, h.bigSessionSets, h.bigSessionSets)
-        historyList().performScrollToNode(hasText(countLine))
+        val rowLine = countLine(h.bigSessionExercises, h.bigSessionSets)
+        val sheetLine = rowLine.replace(", ", " · ")
+        historyList().performScrollToNode(hasText(rowLine, substring = true))
         timed("open session sheet") {
-            rule.onNode(hasText(countLine) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+            rule.onNode(hasText(rowLine, substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
             rule.waitForIdle()
         }
         val volume = groupedFigure(Math.round(bigSets.filter { it.holdSec == null }.sumOf { it.weightKg * it.reps }))
-        rule.assertCountEventually(hasText("$countLine · ${str(R.string.history_session_volume, volume, "kg")}"), 1)
+        rule.assertCountEventually(hasText("$sheetLine · ${str(R.string.history_session_volume, volume, "kg")}"), 1)
         assertEquals("every set of the day has its row", h.bigSessionSets, rule.onAllNodesWithTag("lift-set-row").fetchSemanticsNodes().size)
         val sheet = topWindowTexts()
         bigSets.map { it.exercise }.distinct().forEach { ex ->
@@ -469,7 +461,7 @@ class LongHistoryUiTest {
         val window = AppClock.nowSec() - 7L * 86_400L
         val weekSets = h.sets.filter { it.observedAt >= window && it.holdSec == null }
         assertEquals("tonnage tile in klb", String.format(Locale.US, "%.1f", kgToLb(weekSets.sumOf { it.weightKg * it.reps }) / 1000.0), tileValue(str(R.string.main_stat_tonnage)))
-        rule.onAllNodes(hasText(" klb")).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+        rule.onAllNodes(hasText("klb", substring = true)).fetchSemanticsNodes().let { assertEquals(1, it.size) }
         val miles = m.runs.filter { it.observed_at >= window }.sumOf { it.distance_km } / 1.609344
         assertEquals("running tile in mi", String.format(Locale.US, "%.1f", miles), tileValue(str(R.string.main_stat_running)))
 
@@ -513,16 +505,16 @@ class LongHistoryUiTest {
         historyList().performScrollToIndex(0)
         rule.waitForIdle()
         val bigSets = h.sets.filter { Math.floorDiv(it.observedAt, 86_400L) == h.bigSessionDay }
-        val countLine = plural(R.plurals.history_exercise_count, h.bigSessionExercises, h.bigSessionExercises) + " · " +
-            plural(R.plurals.history_set_count, h.bigSessionSets, h.bigSessionSets)
-        historyList().performScrollToNode(hasText(countLine))
+        val rowLine = countLine(h.bigSessionExercises, h.bigSessionSets)
+        val sheetLine = rowLine.replace(", ", " · ")
+        historyList().performScrollToNode(hasText(rowLine, substring = true))
         assertNoUnitLeak("Lifts list", "kg")
-        rule.onNode(hasText(countLine) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNode(hasText(rowLine, substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         val lb = groupedFigure(Math.round(kgToLb(bigSets.sumOf { it.weightKg * it.reps })))
         rule.waitForIdle()
-        val header = topWindowTexts().firstOrNull { it.startsWith("$countLine · ") }
-        assertEquals("session volume in lb", "$countLine · ${str(R.string.history_session_volume, lb, "lb")}", header)
+        val header = topWindowTexts().firstOrNull { it.startsWith("$sheetLine · ") }
+        assertEquals("session volume in lb", "$sheetLine · ${str(R.string.history_session_volume, lb, "lb")}", header)
         scrollSheetChecking("session sheet in lb")
         assertNoUnitLeak("session sheet", "kg")
         assertBudget()
@@ -631,7 +623,7 @@ class LongHistoryUiTest {
 
     private fun historyList() = screenList()
 
-    /** The list's on-screen entries, top to bottom: month headers, run cards, lift session cards. */
+    /** The list's on-screen entries, top to bottom: month headers, run rows, lift session rows. */
     private fun visibleItems(): List<Item> {
         val list = historyList().fetchSemanticsNode()
         val out = ArrayList<Item>()
@@ -648,7 +640,7 @@ class LongHistoryUiTest {
                     }
                     val key = when (kind) {
                         Kind.Run -> texts.take(3).joinToString("|")
-                        Kind.Lift -> texts[0] + "|" + texts.first { LIFT_COUNT.matches(it) }
+                        Kind.Lift -> texts.take(3).joinToString("|")
                         else -> texts.joinToString("|")
                     }
                     out += Item(kind, key, texts, b.top, b.bottom)
@@ -748,6 +740,9 @@ class LongHistoryUiTest {
         rule.onAllNodesWithTag("history-record").fetchSemanticsNodes()
             .map { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
 
+    private fun countLine(exercises: Int, sets: Int): String =
+        str(R.string.history_row_join, plural(R.plurals.history_exercise_count, exercises, exercises), plural(R.plurals.history_set_count, sets, sets))
+
     private fun splitRows(): List<String> =
         rule.onAllNodes(SemanticsMatcher("a split row") { n ->
             n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("Split ") || it.startsWith("Last split,") }
@@ -757,28 +752,34 @@ class LongHistoryUiTest {
     private fun contentDescription(matcher: SemanticsMatcher): String =
         rule.onNode(matcher).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString(" ")
 
-    /** The figure of the History stat tile labelled [label] (the text right above it). */
+    /** The figure of the week's summary over [label], without its unit. */
     private fun tileValue(label: String): String {
-        val labelNode = rule.onNode(hasText(label) and SemanticsMatcher("not clickable") { it.config.getOrNull(SemanticsActions.OnClick) == null })
-            .fetchSemanticsNode().boundsInRoot
-        val candidates = rule.onAllNodes(SemanticsMatcher("a figure") { n ->
-            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex("""^[\d.,]+$|^—$""").matches(it.text) }
-        }).fetchSemanticsNodes().filter { it.boundsInRoot.bottom <= labelNode.top + 1f && Math.abs(it.boundsInRoot.left - labelNode.left) < 2f }
-        val v = candidates.maxByOrNull { it.boundsInRoot.bottom }
+        val labelNode = rule.onNode(hasText(label)).fetchSemanticsNode().boundsInRoot
+        val figure = Regex("""^([\d.]+)\u00A0\S+$|^(—)$""")
+        val above = rule.onAllNodes(SemanticsMatcher("a figure") { n ->
+            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { figure.matches(it.text) }
+        }).fetchSemanticsNodes().filter { it.boundsInRoot.bottom <= labelNode.top + 1f && it.boundsInRoot.left <= labelNode.left }
+        val v = above.maxByOrNull { it.boundsInRoot.left }
         assertNotNull("a figure above \"$label\"", v)
-        return v!!.config[SemanticsProperties.Text].first().text
+        return v!!.config[SemanticsProperties.Text].first().text.substringBefore('\u00A0')
     }
 
-    /** Heatmap oracle over the seed: (active days, busiest week sessions) in the last [weeks] Monday weeks. */
-    private fun heatmapOracle(h: LongHistory, weeks: Int): Pair<Int, Int> {
-        val thisMonday = h.today - Math.floorMod(h.today + 3, 7L)
-        val firstDay = thisMonday - (weeks - 1) * 7L
-        val perDay = HashMap<Long, Int>()
-        h.sets.map { Math.floorDiv(it.observedAt, 86_400L) }.toSet().forEach { perDay[it] = (perDay[it] ?: 0) + 1 }
-        h.runs.forEach { val d = Math.floorDiv(it.observedAt, 86_400L); perDay[d] = (perDay[d] ?: 0) + 1 }
-        val inWindow = perDay.filterKeys { it in firstDay..h.today }
-        val busiest = (0 until weeks).maxOf { w -> (0..6).sumOf { inWindow[firstDay + w * 7L + it] ?: 0 } }
-        return inWindow.size to busiest
+    /** Each row of the block says every day of that week with a seeded session, by kind,
+     *  and no other. */
+    private fun assertBlockRows(h: LongHistory, m: ViewModel) {
+        val rows = rule.onAllNodes(hasContentDescription("Week of ", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+        val weeks = checkNotNull(m.block) { "the seeded plan has a block" }.weeks
+        val fmt = DateTimeFormatter.ofPattern("MMM d", Locale.US)
+        assertTrue("the block shows its rows: $rows", rows.isNotEmpty())
+        for (row in rows) {
+            val week = weeks.single { row.startsWith("Week of ${LocalDate.ofEpochDay(it.monday_epoch_day).format(fmt)}:") }
+            val days = (week.monday_epoch_day..minOf(week.monday_epoch_day + 6, h.today)).toList()
+            val lifted = days.filter { d -> h.sets.any { Math.floorDiv(it.observedAt, 86_400L) == d } }
+            val ran = days.filter { d -> h.runs.any { Math.floorDiv(it.observedAt, 86_400L) == d } }
+            assertEquals("lift days of \"$row\"", lifted.size, Regex(""" Lift \d""").findAll(row).count())
+            assertEquals("run days of \"$row\"", ran.size, Regex(""" Run \d""").findAll(row).count())
+        }
     }
 
     private fun sheetChecks(where: String) {
@@ -889,8 +890,8 @@ class LongHistoryUiTest {
         /** No seeded kilometre is faster than tempo at the end of the span with its ±4 % wobble. */
         private const val FASTEST_SEEDED_SEC_PER_KM = 275.0 * 0.94 * 0.96 - 5.0
 
-        private val RUN_FACE = Regex("""^(\d+\.\d\d) (km|mi) · """)
-        private val LIFT_COUNT = Regex("""^\d+ exercises? · \d+ sets?$""")
+        private val RUN_FACE = Regex("""^(\d+\.\d\d) (km|mi), """)
+        private val LIFT_COUNT = Regex("""^\d+ exercises?, \d+ sets?(, [\d\u202F]+ (kg|lb))?$""")
         private val MONTH = Regex("""^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$""")
     }
 }

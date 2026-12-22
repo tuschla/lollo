@@ -63,6 +63,7 @@ mod format;
 mod guidance;
 mod ingest;
 mod lift_audit;
+mod lift_records;
 mod logged_days;
 mod model;
 mod plan_views;
@@ -83,8 +84,8 @@ mod youth_activity;
 pub use model::{HrZoneInputView, HypertrophyInputView, Model, ProteinInputView};
 pub use view_types::{
     ActivityResultView, AdjustmentView, BaselineStatusView, BestKind, BestView, E1rmRangeView,
-    FeedbackView, GradeDefView, GuidanceView, HrMaxView, IntervalVerdictView, LiftResultView,
-    PrescriptionView, ProgramSummaryView, ProteinFigureView, RacePredictionView,
+    FeedbackView, GradeDefView, GuidanceView, HrMaxView, IntervalVerdictView, LiftRecordView,
+    LiftResultView, PrescriptionView, ProgramSummaryView, ProteinFigureView, RacePredictionView,
     ReadinessSignalView, RunResultView, RunSplitView, SessionPlanView, SignalGroupView,
     SplitVerdictView, TodayHeadlineView, TrainingLoadView, TrainsView, ViewModel, WhyView,
     YouthActivityView,
@@ -212,6 +213,7 @@ impl App for Engine {
         });
         let HistorySection {
             lifts,
+            lift_records,
             runs,
             run_progress,
             training_load,
@@ -318,6 +320,7 @@ impl App for Engine {
             this_week,
             block,
             lift_sessions: trace::lift_sessions(&cx, weight_lb),
+            lift_records,
             calisthenics_ladders,
             hold_resolutions,
             illness_check_prompt,
@@ -821,6 +824,7 @@ fn feedback_section(
 /// activity views built on them.
 struct HistorySection {
     lifts: Vec<LiftResultView>,
+    lift_records: Vec<LiftRecordView>,
     runs: Vec<RunResultView>,
     run_progress: Option<RunProgressView>,
     training_load: Option<TrainingLoadView>,
@@ -850,6 +854,16 @@ fn shown_lifts(cx: &ViewCtx, held: bool, weight_lb: bool) -> Vec<LiftResultView>
     lifts
 }
 
+/// The exercise records under the rule of [`shown_lifts`].
+fn shown_records(cx: &ViewCtx, held: bool, weight_lb: bool) -> Vec<LiftRecordView> {
+    let model = cx.model;
+    if model.profile().is_some_and(|p| p.health.youth) {
+        return Vec::new();
+    }
+    let held_day = model.today_epoch_day.filter(|_| held);
+    lift_records::lift_records(cx, held_day, weight_lb)
+}
+
 /// The run history views in chronological (observed_at) order, stable for
 /// ties and undated (0) legacy entries, so a backdated log slots into its true
 /// position and the shells' oldest→newest rendering follows log TIME, not
@@ -869,6 +883,7 @@ fn history_section(
     crate::memo::retain_runs(&cx.runs.keys);
     HistorySection {
         lifts: shown_lifts(cx, held, weight_lb),
+        lift_records: shown_records(cx, held, weight_lb),
         runs,
         training_load: build_training_load(model, &cx.runs),
         srpe_load: progress.as_ref().and_then(build_srpe_load),

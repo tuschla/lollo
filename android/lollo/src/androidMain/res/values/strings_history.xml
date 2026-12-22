@@ -110,15 +110,59 @@
         <item quantity="other">Trend, %1$d points, flat from %2$s to %3$s</item>
     </plurals>
 
-    <!-- Activity heatmap: tint legend, a logged day spoken ("Monday, September 21: Lift, 1 run"). -->
-    <string name="history_heatmap_lift">Lift</string>
-    <string name="history_heatmap_run">Run</string>
-    <string name="history_heatmap_both">Both</string>
-    <string name="history_heatmap_open_day">Open this day</string>
-    <plurals name="history_heatmap_runs">
-        <item quantity="one">%d run</item>
-        <item quantity="other">%d runs</item>
+    <!-- The training block over the list, or the last weeks without a plan. -->
+    <string name="history_block_title">This block</string>
+    <!-- %1$d = the week of the block today is in, %2$d = its length. -->
+    <string name="history_block_week">week %1$d of %2$d</string>
+    <!-- %1$d = how many weeks the rows show. -->
+    <string name="history_weeks_title">Last %1$d weeks</string>
+    <!-- A row's label: %1$d = its place in the block; a planned lighter week carries the word. -->
+    <string name="history_block_row">Wk %1$d</string>
+    <string name="history_block_lighter">Lighter</string>
+    <string name="history_block_show_all">Show all %1$d weeks</string>
+    <string name="history_block_show_fewer">Show fewer weeks</string>
+    <!-- A row, spoken: %1$s = its Monday ("Dec 21"), %2$s = its days ("Monday Run 8 kilometers, Friday Lift planned"). -->
+    <string name="history_block_row_cd">Week of %1$s: %2$s</string>
+    <string name="history_block_row_empty_cd">nothing logged</string>
+    <!-- %1$d = sessions done, %2$d = sessions planned that week. -->
+    <string name="history_block_done_cd">%1$d of %2$d sessions done</string>
+    <!-- One day of that row: %1$s = the weekday, %2$s = Lift or Run, %3$s = its size ("8 sets"). -->
+    <string name="history_block_day_cd">%1$s %2$s %3$s</string>
+    <string name="history_block_planned_cd">planned</string>
+
+    <!-- A row of the list. %1$s, %2$s = facts of the session ("3 exercises, 8 sets"). -->
+    <string name="history_row_join">%1$s, %2$s</string>
+    <!-- %1$s = the exercise, %2$s = what is measured ("estimated max"), %3$s = the figure ("128.3 kg"). -->
+    <string name="history_row_best">New best: %1$s, %2$s %3$s</string>
+    <plurals name="history_row_more_bests">
+        <item quantity="one">%1$d more new best</item>
+        <item quantity="other">%1$d more new bests</item>
     </plurals>
+
+    <!-- The lift records. -->
+    <string name="history_records_show_all">Show all %1$d exercises</string>
+    <string name="history_exercise_open">Open this exercise</string>
+
+    <!-- The page of one exercise. -->
+    <string name="history_exercise_max">Estimated max</string>
+    <string name="history_exercise_weight">Heaviest weight</string>
+    <string name="history_exercise_reps">Most reps</string>
+    <string name="history_exercise_hold">Longest hold</string>
+    <!-- The chart's title: %1$s = one of the four above, %2$s = the unit. -->
+    <string name="history_exercise_chart">%1$s per training day, %2$s</string>
+    <!-- The chart's period: its first and last day ("Sep 21 – Dec 21"). -->
+    <string name="history_exercise_period">%1$s – %2$s</string>
+    <string name="history_exercise_chart_wait">The chart starts with the second training day.</string>
+    <!-- The chart, spoken: %1$s = its title, %2$s = its period, %3$s, %4$s, %5$s = figures with their unit, %6$s = the day of the best. -->
+    <string name="history_exercise_chart_cd">%1$s, %2$s: first %3$s, last %4$s, best %5$s on %6$s</string>
+    <!-- A tapped point: %1$s = the day, %2$s = the figure. -->
+    <string name="history_exercise_point">%1$s · %2$s</string>
+    <string name="history_exercise_sessions">Sessions</string>
+    <string name="history_open_session">Open this session</string>
+
+    <!-- What one bar of the distance chart is. -->
+    <string name="history_bar_is_week">One bar is one week</string>
+    <string name="history_bar_is_day">One bar is one day</string>
     <!-- Weekly distance chart, a week's bar: the tap readout ("16 km") and its TalkBack node ("16 kilometers"). %1$s week's Monday ("Sep 21"), %2$s distance with its unit. -->
     <string name="history_weekly_bar_value">Week of %1$s · %2$s</string>
 

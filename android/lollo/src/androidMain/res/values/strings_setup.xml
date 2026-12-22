@@ -427,7 +427,7 @@
 
     <!-- ===================== ui_ : shared shell widgets ===================== -->
 
-    <!-- Widgets.kt content descriptions + keypad range hint + heatmap legend -->
+    <!-- Widgets.kt content descriptions + keypad range hint -->
     <string name="ui_cd_expanded">Expanded</string>
     <string name="ui_cd_collapsed">Collapsed</string>
     <string name="ui_cd_delete_digit">Delete digit</string>

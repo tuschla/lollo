@@ -8,12 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,7 +41,6 @@ import app.milestone.resources.main_delete_set_title
 import app.milestone.resources.main_set
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-
 
 /**
  * The row an edit [saved] from the edit sheet replaces, for its "Undo"
@@ -204,7 +202,7 @@ private fun EntryDetailContent(
             Box(Modifier.weight(1f)) {
                 TileOverline(if (date.isBlank()) exercise else stringResource(Res.string.history_detail_with_date, exercise, date))
             }
-            if (v.e1rm_pr) NewBestChip(v.exercise)
+            v.best?.let { NewBestTag(it) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
             Text(
@@ -248,7 +246,6 @@ private fun EntryDetailContent(
                     weightSuffix(weightUnit), cc.formulas,
                 ),
                 cc.evidence,
-                border = if (cc.safety_critical) null else SheetCardBorder,
             )
         }
         // Session-level audit + longitudinal trend live on the lift SESSION sheet

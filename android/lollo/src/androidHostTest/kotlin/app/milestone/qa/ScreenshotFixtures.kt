@@ -65,7 +65,7 @@ internal fun ComposeTestRule.openRunsHistory(ctx: Context, halfMarathon: Boolean
     QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()) + manual + QaHarness.gpsTenK(thisMorning, sessionRpe = 7))
     launchApp()
     selectTab(str(R.string.main_dest_history))
-    waitForText(str(R.string.main_overline_last_7_days))
+    waitForText(str(R.string.main_stat_running))
 }
 
 /** Wait until a node matches [matcher], then until the UI is idle. */

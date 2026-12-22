@@ -232,3 +232,115 @@ fn a_best_reads_in_pounds() {
     assert_eq!(b.value.unit, "lb");
     assert_eq!(b.set, "242.5 lb × 5, 2 reps left");
 }
+
+/// The records as `(exercise, kind, value with its unit, day, points)`.
+fn records(app: &Engine, model: &Model) -> Vec<(String, BestKind, String, i64, Vec<f64>)> {
+    app.view(model)
+        .lift_records
+        .into_iter()
+        .map(|r| {
+            (
+                r.exercise,
+                r.kind,
+                format!("{} {}", r.value.text, r.value.unit),
+                r.observed_at.div_euclid(DAY_SEC),
+                r.series.iter().map(|p| p.value).collect(),
+            )
+        })
+        .collect()
+}
+
+/// Every exercise has one record in the figure it can be compared by, dated by
+/// the set that reached it first, with one point per day. Spellings of one name
+/// are one exercise, and one left behind for 12 weeks comes last.
+#[test]
+fn each_exercise_has_its_record_and_a_point_per_day() {
+    let (app, model) = logged(&[
+        ("Overhead press", 60.0, 5, None, 400),
+        ("Overhead press", 60.0, 5, None, 401),
+        ("Overhead press", 60.0, 5, None, 402),
+        ("Back squat", 60.0, 5, None, 590),
+        ("Back squat", 110.0, 5, None, 590),
+        ("Lateral raise", 10.0, 12, None, 590),
+        ("Lateral raise", 12.0, 10, None, 595),
+        ("Dip", 0.0, 9, None, 590),
+        ("Plank", 0.0, 0, Some(45), 595),
+        ("Plank", 0.0, 0, Some(40), 600),
+        ("back squat", 110.0, 5, None, 600),
+        ("back squat", 100.0, 5, None, 600),
+    ]);
+    let squat = 135.7;
+    assert_eq!(
+        records(&app, &model),
+        [
+            (
+                "back squat".to_string(),
+                BestKind::EstimatedMax,
+                "135.7 kg".to_string(),
+                590,
+                vec![squat, squat]
+            ),
+            (
+                "Lateral raise".to_string(),
+                BestKind::Weight,
+                "12 kg".to_string(),
+                595,
+                vec![10.0, 12.0]
+            ),
+            (
+                "Plank".to_string(),
+                BestKind::Hold,
+                "45 s".to_string(),
+                595,
+                vec![45.0, 40.0]
+            ),
+            (
+                "Dip".to_string(),
+                BestKind::Reps,
+                "9 reps".to_string(),
+                590,
+                vec![9.0]
+            ),
+            (
+                "Overhead press".to_string(),
+                BestKind::EstimatedMax,
+                "74 kg".to_string(),
+                400,
+                vec![74.0; 3]
+            ),
+        ]
+    );
+}
+
+/// The records follow the rule of the bests: today's sets don't count while
+/// training is held, and an athlete under 18 has none.
+#[test]
+fn a_held_day_sets_no_record_and_under_18_there_is_none() {
+    let sets = [
+        ("Back squat", 100.0, 5, None, 590),
+        ("Back squat", 120.0, 5, None, 600),
+    ];
+    let (app, mut model) = logged(&sets);
+    assert_eq!(records(&app, &model)[0].3, 600);
+    app.update(
+        Event::SubmitReadiness(ReadinessInput {
+            observed_at: local_at(600, 19, 0, 0),
+            ..input(ReadinessSignal::Illness, 2.0)
+        }),
+        &mut model,
+    )
+    .expect_only_render();
+    let held = records(&app, &model);
+    assert_eq!((held[0].3, held[0].4.len()), (590, 1));
+
+    let (app, mut model) = logged(&sets);
+    app.update(
+        Event::SetProfile(Profile {
+            age_years: Some(16.0),
+            ..strength_profile()
+        }),
+        &mut model,
+    )
+    .expect_only_render();
+    assert!(app.view(&model).lift_records.is_empty());
+}

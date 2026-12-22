@@ -54,64 +54,14 @@ import app.milestone.resources.track_cd_pace_mi
 import kotlin.math.abs
 import org.jetbrains.compose.resources.stringResource
 
-
 /** The distance unit of the published model ([distanceUnit]), collected reactively. */
 @Composable
 internal fun rememberDistanceUnit(): DistanceUnit = EventDispatcher.model.collectAsState().value.distanceUnit()
 
 /**
- * Run entry card (03-history §4): title (the user's run-type tag, else the weekday)
- * + date badge; distance · pace · duration line; "Effort 7/10" once rated; the HR
- * zone row with a three-segment zone legend ONLY when HR was measured; then only the
- * findings that ask for a change or are SAFETY (with their one "?") and the run's
- * top record. No type icon: the Runs list holds nothing but runs. [selected]: see
- * [PlainCard] (History's list beside the detail pane).
- */
-@Composable
-internal fun RunCard(r: RunResultView, nowMillis: Long, selected: Boolean = false, onClick: () -> Unit) {
-    val unit = rememberDistanceUnit()
-    PlainCard(onClick = onClick, selected = selected) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.Md.dp + Space.Xs.dp),
-        ) {
-            Text(
-                runTitle(r),
-                style = Type.CardTitle,
-                color = OnBgBody,
-                modifier = Modifier.weight(1f),
-            )
-            DateBadge(runDateChip(r, nowMillis))
-        }
-        // A GPS run with no usable fixes has no measurable zone/pace/distance:
-        // show the core's plain-language reason instead of an empty structure.
-        if (r.distance_km <= 0.0) {
-            if (r.summary.isNotBlank()) Text(r.summary, color = OnBgBody, style = Type.Body)
-            if (r.citation.isNotBlank()) Text(citationLabel(r.citation), color = OnBgFaint, style = Type.Caption)
-            return@PlainCard
-        }
-        Text(
-            runFaceLine(r, unit),
-            color = OnBgBody,
-            style = Type.Body.merge(TabularFigures),
-        )
-        RunEffortLine(r)
-        // No "?" here: the card's one disclosure is its findings "?" (the detail
-        // sheet explains HR zones).
-        RunHrRow(r, explain = false)
-        RunFindings(r, face = true)
-        // The run's single most significant record ("Fastest 10K"): the core orders
-        // the labels by distance.
-        r.best_effort_labels.lastOrNull()?.let { RecordChip(it) }
-    }
-}
-
-/**
  * The run's HR readout: the core's label ("HR 82% · Z2", never invented) and the
- * [HrZoneBar], identical on the History card and the run detail; [explain] adds the
- * HR-zones "?" (the detail sheet). Nothing when no HR was measured, never a dead
- * "HR -" row.
+ * [HrZoneBar]; [explain] adds the HR-zones "?" (the detail sheet). Nothing when no HR
+ * was measured, never a dead "HR -" row.
  */
 @Composable
 internal fun RunHrRow(r: RunResultView, explain: Boolean) {
@@ -130,7 +80,7 @@ internal fun RunHrRow(r: RunResultView, explain: Boolean) {
     }
 }
 
-/** The three HR zones as one bar, the run's [zone] at full strength (History card and run detail). */
+/** The three HR zones as one bar, the run's [zone] at full strength (the run detail). */
 @Composable
 internal fun HrZoneBar(zone: ThreeZone?, modifier: Modifier = Modifier) {
     val status = LocalStatusColors.current
@@ -151,11 +101,10 @@ internal fun HrZoneBar(zone: ThreeZone?, modifier: Modifier = Modifier) {
  * The run's derived findings (core-judged): SPIKE/BASELINE, the split verdict +
  * SAFETY, INTERVAL·VI, with the core's verbatim notes, and ONE "?" holding the
  * grade badges, CONTESTED marker and citations of exactly the findings shown. On
- * the card [face] only findings that ask for a change or are safety-critical
- * render (a real distance spike, a fading split, a SAFETY split); neutral or
- * praising notes (an even split, a first-run baseline, the interval descriptor)
- * live in the detail sheet, which shows every finding, so the detail never shows
- * less than the face. SAFETY chip visibility is a hard rule on both. [showSplit]
+ * a row's [face] only safety findings render (a real distance spike, a SAFETY
+ * split); the rest (how the run was paced, a first-run baseline, the interval
+ * descriptor) lives in the detail sheet, which shows every finding, so the detail
+ * never shows less than the face. SAFETY chip visibility is a hard rule on both. [showSplit]
  * false leaves the split verdict to the detail sheet's SPLITS section
  * ([RunSplitsSection]). The user's own run-type tag is the run's TITLE
  * ([runTitle]), not a chip. Renders nothing when no finding applies.
@@ -172,7 +121,7 @@ internal fun RunFindings(r: RunResultView, face: Boolean, showSplit: Boolean = t
     val isBaseline = r.spike_flag && !r.spike_has_baseline
     val showSpike = r.spike_flag && (r.spike_has_baseline || !face)
     val splitSafety = split?.safety_critical == true
-    val shownSplit = split?.takeIf { showSplit && (!face || splitSafety || it.verdict == SplitVerdict.Fade) }
+    val shownSplit = split?.takeIf { showSplit && (!face || splitSafety) }
     // Only the interval-LIKE case is a finding; a steady run is the default
     // expectation, so labelling it adds noise.
     val shownInterval = interval?.takeIf { !face && it.kind == PaceVariability.Interval }

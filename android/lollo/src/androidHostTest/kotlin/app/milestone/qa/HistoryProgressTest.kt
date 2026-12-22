@@ -36,7 +36,7 @@ import org.robolectric.RuntimeEnvironment
 /**
  * The Runs segment shows progress over time and lets a run be rated in place:
  * the 16-week weekly-distance chart (spoken in the user's unit), best efforts
- * with the run card's top record chip ("Fastest 10K"), the CR-10 rating that sends
+ * with the run row's top record ("Fastest 10K"), the CR-10 rating that sends
  * AmendRunMeta, and the lift "New best" marker. Real app over the real core.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -90,7 +90,7 @@ class HistoryProgressTest {
         assertEquals(cells[0].width, cells[1].width, 1.5f)
         cells.forEach { assertTrue("record cell ≥48dp", it.height >= with(rule.density) { UxInvariants.MIN_TOUCH.toPx() } - 0.5f) }
 
-        // The run card carries only its most significant record as a chip.
+        // The run row names only its most significant best effort.
         rule.scrollToText("Fastest 10K")
         rule.onAllNodesWithText("Fastest 10K").assertCountEquals(1)
         rule.onAllNodesWithText("Fastest 5K").assertCountEquals(0)
@@ -197,11 +197,10 @@ class HistoryProgressTest {
         )
         rule.launchApp()
         rule.selectTab(str(R.string.main_dest_history))
-        rule.scrollToText("110 kg")
-
-        // Only the session that beat the earlier e1RM is marked; a first set never is.
-        // The chip is read as its description ("New best estimated max for …").
-        rule.onAllNodesWithText(str(R.string.history_new_best), useUnmergedTree = true).assertCountEquals(0)
-        rule.onAllNodes(hasContentDescription(str(R.string.history_new_best_cd, "").trim(), substring = true)).assertCountEquals(1)
+        // Only the session that beat the earlier estimate names a best; a first set never does.
+        val best = str(R.string.history_row_best, "Back Squat", "estimated max", "135.7 kg")
+        rule.scrollToText(best)
+        rule.onAllNodesWithText(best).assertCountEquals(1)
+        rule.onAllNodesWithText(strPrefix(R.string.history_row_best), substring = true).assertCountEquals(1)
     }
 }

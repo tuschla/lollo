@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.AppClock
 import app.milestone.DistanceUnit
+import app.milestone.R
 import app.milestone.RunResultView
 import app.milestone.HistoryDestination
 import app.milestone.MilestoneTheme
@@ -15,7 +16,7 @@ import app.milestone.buildCoachSummary
 import app.milestone.DayFormatter
 import app.milestone.buildMonthNav
 import app.milestone.formatLogDate
-import app.milestone.historyActivityDays
+import app.milestone.loggedWeeks
 import app.milestone.historyRunStream
 import app.milestone.latestRunOnDay
 import app.milestone.planDateLabel
@@ -47,7 +48,7 @@ import org.robolectric.annotation.Config
 /**
  * One rule for a run's day: a run belongs to the local day it STARTED (the core's
  * `started_at`), the day its title and date chip name. History's month headers and
- * stream order, the heatmap (and its tap), the daily distance chart, the records'
+ * stream order, the week rows (and their tap), the daily distance chart, the records'
  * dates and the coach summary all file a run there, never under the day it ended
  * (`observed_at`, a tracked run's last fix). Each assertion fails if that place
  * buckets by `observed_at`.
@@ -114,9 +115,8 @@ class RunDayGroupingTest {
         val nav = buildMonthNav(stream.map(::runDaySec), base = 0, zone = utc, fmt = fmt)
         assertEquals(mapOf(0 to "October 2026"), nav.headerBefore)
 
-        val days = historyActivityDays(emptyList(), runs, utc)
-        assertEquals(setOf(day(2026, 10, 18), day(2026, 10, 31)), days.keys)
-        assertTrue(days.values.all { it.runs == 1 && !it.lifted })
+        val days = loggedWeeks(emptyList(), runs, day(2026, 11, 2), utc, DistanceUnit.Km).flatMap { it.days }.filter { it.done.isNotEmpty() }
+        assertEquals(listOf(day(2026, 10, 18), day(2026, 10, 31)), days.map { it.epoch_day })
         assertSame(acrossMidnight, latestRunOnDay(runs, day(2026, 10, 18), utc))
         assertSame(acrossMonth, latestRunOnDay(runs, day(2026, 10, 31), utc))
         assertNull(latestRunOnDay(runs, day(2026, 10, 19), utc))
@@ -175,7 +175,7 @@ class RunDayGroupingTest {
         rule.setContent { MilestoneTheme { HistoryDestination(model = ViewModel(runs = listOf(unmeasurable))) } }
         rule.waitForIdle()
         assertEquals(1, rule.onAllNodesWithText(unmeasurable.summary).fetchSemanticsNodes().size)
-        assertEquals(0, rule.onAllNodesWithText("Progress").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText(str(R.string.history_progress_overline)).fetchSemanticsNodes().size)
     }
 
     /** Overlapping runs (a long run with a short one logged inside it) end in the

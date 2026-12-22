@@ -1,22 +1,16 @@
 package app.milestone
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,38 +20,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
-import app.milestone.resources.history_active_days
 import app.milestone.resources.history_bars_desc
 import app.milestone.resources.history_bars_desc_empty
 import app.milestone.resources.history_bars_total
 import app.milestone.resources.history_days
-import app.milestone.resources.history_heatmap_both
-import app.milestone.resources.history_heatmap_desc
-import app.milestone.resources.history_heatmap_lift
-import app.milestone.resources.history_heatmap_open_day
-import app.milestone.resources.history_heatmap_run
-import app.milestone.resources.history_heatmap_runs
-import app.milestone.resources.history_sessions
+import app.milestone.resources.history_exercise_chart_cd
+import app.milestone.resources.history_exercise_period
+import app.milestone.resources.history_exercise_point
 import app.milestone.resources.history_weekly_bar_value
 import app.milestone.resources.history_weekly_desc
 import app.milestone.resources.history_weekly_desc_empty
@@ -65,11 +57,14 @@ import app.milestone.resources.history_weekly_desc_plan
 import app.milestone.resources.history_weekly_plan_legend
 import app.milestone.resources.history_weekly_this_week
 import app.milestone.resources.main_today_axis
-import app.milestone.resources.ui_label_value
 import app.milestone.resources.ui_sparkline_cd_down
 import app.milestone.resources.ui_sparkline_cd_flat
 import app.milestone.resources.ui_sparkline_cd_up
-import kotlinx.datetime.DayOfWeek
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -114,291 +109,13 @@ fun Sparkline(values: List<Float>, modifier: Modifier = Modifier) {
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.stroke(dp: Float): Float = dp * density
-
-/** One local day's logged activity on the heatmap: whether any set was lifted that
- *  day, and how many runs were logged. */
-internal data class DayActivity(val lifted: Boolean, val runs: Int) {
-    val sessions: Int get() = (if (lifted) 1 else 0) + runs
-}
-
-/**
- * GitHub-style activity heatmap over the last [weeks] weeks (columns = weeks, Monday
- * top), tinted by discipline per local day in [days]; future cells are blank. A
- * logged day is tappable when [onDayClick] is given.
- */
-@Composable
-internal fun ContributionHeatmap(
-    days: Map<Long, DayActivity>,
-    todayLocalDay: Long,
-    weeks: Int,
-    onDayClick: ((Long) -> Unit)? = null,
-) {
-    val palette = LocalPalette.current
-    val track = palette.onBgBody.copy(alpha = HairlineAlpha.Card)
-    val runTint = palette.accent
-    // Two inks in one small square would read as one: Paper's lift gives way to a grey.
-    val liftTint = if (palette.liftByShape) palette.onBgMuted else palette.lift
-    val diagonalBoth = runTint.isAchromatic()
-    val thisWeekStart = mondayOf(todayLocalDay)
-    val firstWeekStart = thisWeekStart - (weeks - 1) * 7L
-
-    // TalkBack summary of the window (active-day count + busiest week); each logged
-    // cell also speaks its own date and activity.
-    var activeDays = 0
-    var busiestWeek = 0
-    for (col in 0 until weeks) {
-        var weekSessions = 0
-        for (row in 0..6) {
-            val day = firstWeekStart + col * 7L + row
-            if (day > todayLocalDay) continue
-            val c = days[day]?.sessions ?: 0
-            if (c > 0) activeDays++
-            weekSessions += c
-        }
-        if (weekSessions > busiestWeek) busiestWeek = weekSessions
-    }
-    val heatmapDesc = stringResource(
-        Res.string.history_heatmap_desc,
-        weeks,
-        pluralStringResource(Res.plurals.history_active_days, activeDays, activeDays),
-        pluralStringResource(Res.plurals.history_sessions, busiestWeek, busiestWeek),
-    )
-
-    val locale = currentAppLocale()
-    val weekdayInitials = remember(locale) { (0..6).map { weekdayName(DayOfWeek(it + 1), WeekdayWidth.Narrow, locale) } }
-    val monthFmt = remember(locale) { localizedDayFormatter("MMM", locale) }
-    val cellDateFmt = remember(locale) { localizedDayFormatter("EEEEMMMMd", locale) }
-    val rawTicks = (0 until weeks).map { col ->
-        val colMonth = monthFmt.formatEpochDay(firstWeekStart + col * 7L)
-        val prevMonth = if (col == 0) "" else monthFmt.formatEpochDay(firstWeekStart + (col - 1) * 7L)
-        if (colMonth != prevMonth) colMonth else ""
-    }
-    val liftLabel = stringResource(Res.string.history_heatmap_lift)
-    val openLabel = stringResource(Res.string.history_heatmap_open_day)
-    val res = currentResources()
-
-    val gap = Space.Xs.dp
-    val density = LocalDensity.current
-    // Weekday gutter as wide as its widest labelled initial at the current font
-    // scale, so a large font never clips "M"/"W" against the first column.
-    val measurer = rememberTextMeasurer()
-    val gutterPx = LabelledWeekdayRows.maxOf { measurer.measure(weekdayInitials[it], style = Type.Chip).size.width }
-    val gutter = with(density) { gutterPx.toDp() }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // Square cells sized from the width left after the gutter + inter-column
-        // gaps, so the grid always spans the full content width. Whole pixels, so
-        // per-column rounding never pushes the last week past the edge.
-        val cell = with(density) {
-            ((constraints.maxWidth - gutterPx - gap.roundToPx() * weeks) / weeks).coerceAtLeast(1).toDp()
-        }
-        // A leading partial month one column before the next month's tick ("Jul" over
-        // the last days of July) can't keep a word space before it at a large font: it
-        // gives way.
-        val monthTicks = with(density) {
-            spacedMonthTicks(
-                rawTicks,
-                rawTicks.map { if (it.isEmpty()) 0 else measurer.measure(it, style = Type.Chip).size.width },
-                pitchPx = cell.roundToPx() + gap.roundToPx(),
-                minGapPx = Space.Md.dp.roundToPx(),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                modifier = Modifier.semantics { contentDescription = heatmapDesc },
-            ) {
-                // Weekday gutter (decorative: each cell names its own day).
-                Column(
-                    modifier = Modifier.width(gutter).clearAndSetSemantics { },
-                    verticalArrangement = Arrangement.spacedBy(gap),
-                ) {
-                    for (row in 0..6) {
-                        Box(Modifier.height(cell), contentAlignment = Alignment.CenterEnd) {
-                            // Label alternate rows (Mon/Wed/Fri) to avoid crowding.
-                            if (row in LabelledWeekdayRows) {
-                                Text(
-                                    weekdayInitials[row],
-                                    color = OnBgFaint,
-                                    style = Type.Chip,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    // A tall line at a large font scale spills into the
-                                    // unlabelled neighbour rows rather than clipping.
-                                    modifier = Modifier.wrapContentHeight(unbounded = true),
-                                )
-                            }
-                        }
-                    }
-                }
-                // One tap surface over the whole grid, split into exactly one zone per
-                // day (the cell plus half the gap on each side), so a tap opens the
-                // day under the finger and never a neighbour; a 48dp target per ~20dp
-                // cell could only overlap its neighbours. The cells carry no click
-                // semantics of their own: each logged cell speaks its day and offers
-                // "Open this day" as an accessibility action.
-                val pitchPx = with(density) { cell.roundToPx() + gap.roundToPx() }.toFloat()
-                val halfGapPx = with(density) { gap.roundToPx() } / 2f
-                // Pointer x is physical; the Row places week 0 at the start edge.
-                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    modifier = if (onDayClick != null) {
-                        Modifier.pointerInput(onDayClick, days, firstWeekStart, todayLocalDay, pitchPx, rtl) {
-                            detectTapGestures { at ->
-                                val x = if (rtl) size.width - at.x else at.x
-                                val col = ((x + halfGapPx) / pitchPx).toInt().coerceIn(0, weeks - 1)
-                                val row = ((at.y + halfGapPx) / pitchPx).toInt().coerceIn(0, 6)
-                                val day = firstWeekStart + col * 7L + row
-                                if (day <= todayLocalDay && (days[day]?.sessions ?: 0) > 0) onDayClick(day)
-                            }
-                        }
-                    } else {
-                        Modifier
-                    },
-                ) {
-                    for (col in 0 until weeks) {
-                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                            for (row in 0..6) {
-                                val day = firstWeekStart + col * 7L + row
-                                val cellMod = Modifier
-                                    .size(cell)
-                                    .clip(RoundedCornerShape(2.dp))
-                                val activity = days[day]?.takeIf { it.sessions > 0 }
-                                if (day > todayLocalDay) {
-                                    Box(cellMod)
-                                } else if (activity == null) {
-                                    Box(cellMod.background(track))
-                                } else {
-                                    val what = listOfNotNull(
-                                        liftLabel.takeIf { activity.lifted },
-                                        activity.runs.takeIf { it > 0 }
-                                            ?.let { res.getQuantityString(Res.plurals.history_heatmap_runs, it, it) },
-                                    ).joinToString(", ")
-                                    val cellDesc = stringResource(Res.string.ui_label_value, cellDateFmt.formatEpochDay(day), what)
-                                    Box(
-                                        cellMod
-                                            .drawBehind { drawDayTint(activity, liftTint, runTint, diagonalBoth) }
-                                            .semantics {
-                                                contentDescription = cellDesc
-                                                if (onDayClick != null) {
-                                                    customActions = listOf(
-                                                        CustomAccessibilityAction(openLabel) { onDayClick(day); true },
-                                                    )
-                                                }
-                                            },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Box(Modifier.width(gutter))
-                for (col in 0 until weeks) {
-                    Box(Modifier.width(cell)) {
-                        if (monthTicks[col].isNotEmpty()) {
-                            // Overflows into the following (label-free) columns
-                            // rather than wrapping inside one narrow cell.
-                            Text(
-                                monthTicks[col],
-                                color = OnBgFaint,
-                                style = Type.Chip,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
-                            )
-                        }
-                    }
-                }
-            }
-            // Decorative for TalkBack: cells speak their own activity.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),
-                modifier = Modifier
-                    .padding(start = gutter + gap, top = Space.Xs.dp)
-                    .clearAndSetSemantics { },
-            ) {
-                HeatmapLegendItem(DayActivity(lifted = true, runs = 0), liftTint, runTint, diagonalBoth, liftLabel)
-                HeatmapLegendItem(DayActivity(lifted = false, runs = 1), liftTint, runTint, diagonalBoth, stringResource(Res.string.history_heatmap_run))
-                HeatmapLegendItem(DayActivity(lifted = true, runs = 1), liftTint, runTint, diagonalBoth, stringResource(Res.string.history_heatmap_both))
-            }
-        }
-    }
-}
-
-/** Month tick labels with every collision resolved: a label (width [widthsPx]) that
- *  would run into the next kept label, [minGapPx] apart at a column [pitchPx], is
- *  dropped, so the later label (a month's first full week) wins over a leading partial
- *  month. Blank entries are columns without a tick. */
-internal fun spacedMonthTicks(ticks: List<String>, widthsPx: List<Int>, pitchPx: Int, minGapPx: Int): List<String> {
-    val out = ticks.toMutableList()
-    var nextCol = -1
-    for (col in ticks.indices.reversed()) {
-        if (ticks[col].isEmpty()) continue
-        if (nextCol != -1 && widthsPx[col] + minGapPx > (nextCol - col) * pitchPx) {
-            out[col] = ""
-        } else {
-            nextCol = col
-        }
-    }
-    return out
-}
-
-@Composable
-private fun HeatmapLegendItem(sample: DayActivity, liftTint: Color, runTint: Color, diagonal: Boolean, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
-        Box(
-            Modifier
-                .size(12.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .drawBehind { drawDayTint(sample, liftTint, runTint, diagonal) },
-        )
-        Text(label, color = OnBgFaint, style = Type.Chip)
-    }
-}
-
-/** A heatmap cell's discipline tint: the run accent, the lift ink, or half of each:
- *  side by side, or split on the diagonal ([diagonal]: lift upper-left, run
- *  lower-right) so two close greys still read as two tones. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDayTint(
-    a: DayActivity,
-    liftTint: Color,
-    runTint: Color,
-    diagonal: Boolean,
-) {
-    when {
-        a.lifted && a.runs > 0 && diagonal -> {
-            drawRect(runTint)
-            drawPath(
-                androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(0f, size.height)
-                    close()
-                },
-                liftTint,
-            )
-        }
-        a.lifted && a.runs > 0 -> {
-            drawRect(liftTint, size = Size(size.width / 2f, size.height))
-            drawRect(runTint, topLeft = Offset(size.width / 2f, 0f), size = Size(size.width / 2f, size.height))
-        }
-        a.lifted -> drawRect(liftTint)
-        else -> drawRect(runTint)
-    }
-}
-
-/** Heatmap rows that carry a weekday initial (Mon / Wed / Fri, Monday-top). */
-private val LabelledWeekdayRows = listOf(0, 2, 4)
+private fun DrawScope.stroke(dp: Float): Float = dp * density
 
 /**
  * Per-day running-distance bars: one accent bar per local day over the last [days]
  * days, height ∝ that day's summed distance ([kmByDay], km, keyed by local-day
  * index), every figure in the user's distance [unit]. Empty days read as the faint
- * baseline; today's bar carries the accent underline.
+ * baseline.
  */
 @Composable
 fun RunDistanceBars(
@@ -453,21 +170,19 @@ fun RunDistanceBars(
                 .height(chartHeight)
                 .semantics { contentDescription = barsDesc },
         ) {
-            drawDistanceBars(vals, yMax, barFrac = 0.58f, bars, currentIndex = days - 1) { accent }
+            drawDistanceBars(vals, yMax, bars) { accent }
         }
         AxisTicks(dayLabel(firstDay), stringResource(Res.string.main_today_axis))
     }
 }
 
-private const val CurrentPeriodTickAlpha = 0.55f
-
 /** A round y-axis ceiling at or above [peak] (e.g. 8 / 10 / 15), 0 for none, so a
  *  chart's axis label reads cleanly. */
 private fun niceAxisCeiling(peak: Double): Double = when {
     peak <= 0.0 -> 0.0
-    peak <= 5.0 -> kotlin.math.ceil(peak)
-    peak <= 20.0 -> kotlin.math.ceil(peak / 2.0) * 2.0
-    else -> kotlin.math.ceil(peak / 5.0) * 5.0
+    peak <= 5.0 -> ceil(peak)
+    peak <= 20.0 -> ceil(peak / 2.0) * 2.0
+    else -> ceil(peak / 5.0) * 5.0
 }
 
 @Composable
@@ -495,80 +210,64 @@ private fun AxisTicks(start: String, end: String) {
     }
 }
 
-private class BarColors(val baseline: Color, val currentTick: Color, val gridline: Color)
+private class BarColors(val baseline: Color, val gridline: Color)
 
 @Composable
 private fun rememberBarColors(): BarColors {
     val baseline = OnBgBody.copy(alpha = HairlineAlpha.Card)
-    val currentTick = Accent.copy(alpha = CurrentPeriodTickAlpha)
     val gridline = HairlineStrong
-    return remember(baseline, currentTick, gridline) { BarColors(baseline, currentTick, gridline) }
+    return remember(baseline, gridline) { BarColors(baseline, gridline) }
 }
 
-/**
- * One bar per value, [barFrac] of each slot wide. Returns the plot height (the
- * bars' bottom edge).
- */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDistanceBars(
-    vals: List<Double>,
-    yMax: Double,
-    barFrac: Float,
-    colors: BarColors,
-    currentIndex: Int,
-    colorAt: (Int) -> Color,
-): Float {
-    val slot = size.width / vals.size
-    val barW = slot * barFrac
-    val corner = CornerRadius(stroke(2f), stroke(2f))
-    val underline = stroke(2.5f)
-    val usableH = (size.height - underline - stroke(2f)).coerceAtLeast(1f)
+/** A distance bar's width in its slot, and the radius of its top. */
+private const val BarShare = 0.68f
+private const val BarRadius = 5f
+
+private fun DrawScope.barPath(i: Int, slots: Int, share: Float): Path {
+    val slot = size.width / slots
+    val w = slot * BarShare
+    val left = slot * i + (slot - w) / 2f
+    val r = CornerRadius(minOf(stroke(BarRadius), w / 2))
+    return Path().apply { addRoundRect(RoundRect(left, size.height * (1 - share), left + w, size.height, r, r)) }
+}
+
+/** One bar per value from the plot's bottom edge, round at the top; an empty period is
+ *  a short baseline. */
+private fun DrawScope.drawDistanceBars(vals: List<Double>, yMax: Double, colors: BarColors, colorAt: (Int) -> Color) {
     if (yMax > 0.0) drawAxisCeiling(colors.gridline)
-    for (i in vals.indices) {
-        val v = vals[i]
-        val left = slot * i + (slot - barW) / 2f
-        val barTop = if (yMax > 0.0) usableH - (v / yMax).toFloat().coerceIn(0f, 1f) * usableH else usableH
+    vals.forEachIndexed { i, v ->
         if (v > 0.0) {
-            drawRoundRect(colorAt(i), topLeft = Offset(left, barTop), size = Size(barW, usableH - barTop), cornerRadius = corner)
+            drawPath(barPath(i, vals.size, (v / yMax).toFloat().coerceIn(0f, 1f)), colorAt(i))
         } else {
-            drawRoundRect(
-                colors.baseline,
-                topLeft = Offset(left, usableH - stroke(2f)),
-                size = Size(barW, stroke(2f)),
-                cornerRadius = corner,
-            )
-        }
-        if (i == currentIndex) {
-            drawRoundRect(
-                colors.currentTick,
-                topLeft = Offset(left, usableH + stroke(1.5f)),
-                size = Size(barW, underline),
-                cornerRadius = corner,
-            )
+            val slot = size.width / vals.size
+            drawRect(colors.baseline, Offset(slot * (i + (1 - BarShare) / 2), size.height - stroke(2f)), Size(slot * BarShare, stroke(2f)))
         }
     }
-    return usableH
 }
 
 /** The y-max gridline of a bar chart: a dashed hairline across the top of the
  *  plot (where a full-scale bar ends), so the y-max label reads as the scale
  *  ceiling, not a value. Drawn before the bars so they sit over it. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAxisCeiling(color: Color) {
+private fun DrawScope.drawAxisCeiling(color: Color) {
     val y = stroke(0.5f)
     drawLine(
         color = color,
         start = Offset(0f, y),
         end = Offset(size.width, y),
         strokeWidth = stroke(1f),
-        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(stroke(2f), stroke(3f))),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(stroke(2f), stroke(3f))),
     )
 }
+
+/** Line width of the planned week's outline, dp. */
+private const val PlanOutline = 2f
 
 /**
  * Weekly running distance: one accent bar per Monday-start local week of
  * [kmByWeek] (km keyed by the week's Monday epoch day; oldest left, this week
  * right), every figure in the user's distance [unit]. When the plan prescribes
- * running this week ([plannedKm], canonical km, 0 = none) a dashed mark over this
- * week's bar shows it. Tapping a bar reads out its week and distance ("Week of
+ * running this week ([plannedKm], canonical km, 0 = none) an outlined bar around this
+ * week's shows it. Tapping a bar reads out its week and distance ("Week of
  * Sep 21 · 16 mi"); tapping it again clears it. TalkBack reads a summary (total,
  * busiest week, this week, plan), then each week's figure from a node over its
  * bar, so no week needs the tap readout.
@@ -591,7 +290,7 @@ fun WeeklyDistanceChart(
 
     val accent = Accent
     val accentDimmed = Accent.copy(alpha = 0.45f)
-    val planColor = OnBgMuted
+    val planColor = NodeLine
 
     val weekFmt = remember { localizedDayFormatter("MMMd") }
     fun weekLabel(day: Long): String = weekFmt.formatEpochDay(day)
@@ -628,16 +327,9 @@ fun WeeklyDistanceChart(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.Md.dp, Alignment.End),
                 ) {
-                    Canvas(Modifier.width(16.dp).height(8.dp)) {
-                        drawLine(
-                            color = planColor,
-                            start = Offset(0f, size.height / 2f),
-                            end = Offset(size.width, size.height / 2f),
-                            strokeWidth = stroke(1.5f),
-                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                                floatArrayOf(stroke(3f), stroke(2f)),
-                            ),
-                        )
+                    Canvas(Modifier.size(12.dp)) {
+                        val w = stroke(PlanOutline)
+                        drawRoundRect(planColor, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(stroke(3f)), Stroke(w))
                     }
                     Text(
                         stringResource(Res.string.history_weekly_plan_legend, trimDecimal(planned), unit.distanceLabel),
@@ -666,22 +358,10 @@ fun WeeklyDistanceChart(
         ) {
             Canvas(Modifier.matchParentSize()) {
                 val picked = selected
-                val usableH = drawDistanceBars(vals, yMax, barFrac = 0.62f, bars, currentIndex = n - 1) { i ->
-                    if (picked == null || picked == i) accent else accentDimmed
-                }
-                // This week's planned distance as a dashed mark over its bar only:
-                // earlier plan weeks had their own targets.
-                if (planned > 0.0 && yMax > 0.0) {
-                    val y = usableH - (planned / yMax).toFloat().coerceIn(0f, 1f) * usableH
-                    drawLine(
-                        color = planColor,
-                        start = Offset(size.width / n * (n - 1), y),
-                        end = Offset(size.width, y),
-                        strokeWidth = stroke(1.5f),
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                            floatArrayOf(stroke(5f), stroke(4f)),
-                        ),
-                    )
+                drawDistanceBars(vals, yMax, bars) { i -> if (picked == null || picked == i) accent else accentDimmed }
+                // Around this week's bar only: earlier plan weeks had their own targets.
+                if (planned > 0.0) {
+                    drawPath(barPath(n - 1, n, (planned / yMax).toFloat().coerceIn(0f, 1f)), planColor, style = Stroke(stroke(PlanOutline)))
                 }
             }
             // One node per week over its bar; the bars run oldest-left in every
@@ -707,3 +387,110 @@ fun WeeklyDistanceChart(
         }
     }
 }
+
+/** Bounds of a value axis around [lo]..[hi], on a step of 1, 2 or 5 of a power of ten,
+ *  and that step: two to four grid lines apart. */
+internal fun valueAxis(lo: Double, hi: Double): Triple<Double, Double, Double> {
+    val span = (hi - lo).takeIf { it > 0.0 } ?: maxOf(hi * 0.1, 1.0)
+    val power = 10.0.pow(floor(log10(span / 2)))
+    val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * power }.first { span / it <= 3.0 }
+    val from = (floor(lo / step) * step).coerceAtLeast(0.0)
+    val to = ceil(hi / step - 1e-9) * step
+    return Triple(from, if (to > from) to else from + step, step)
+}
+
+/** Points closer than this have no dots of their own, only the line. */
+private const val LeastDotGap = 9f
+private val RecordPlotHeight = 150.dp
+
+/**
+ * One exercise's figure per training day ([points], oldest first, at least two), on a
+ * time axis with a labelled value axis. The first day with the highest value is the
+ * large mark and carries its figure. Tapping reads out the nearest day; TalkBack reads
+ * [title], the period, the first, the last and the best figure. Oldest left in every
+ * layout direction, as every chart here.
+ */
+@Composable
+internal fun RecordChart(title: String, points: List<BestPointView>, figure: (Double) -> String, today: Long) {
+    if (points.size < 2) return
+    val lift = Lift
+    val best = Accent
+    val ground = BgElevated
+    val grid = Hairline
+    val axisColor = OnBgMuted
+    val top = remember(points) { points.maxBy { it.value } }
+    val axis = remember(points) { valueAxis(points.minOf { it.value }, top.value) }
+    val locale = currentAppLocale()
+    val first = epochDayShortLabel(points.first().epoch_day, today, locale)
+    val last = epochDayShortLabel(points.last().epoch_day, today, locale)
+    val period = stringResource(Res.string.history_exercise_period, first, last)
+    val spoken = stringResource(
+        Res.string.history_exercise_chart_cd, title, period,
+        figure(points.first().value), figure(points.last().value), figure(top.value), epochDayShortLabel(top.epoch_day, today, locale),
+    )
+    var picked by remember(points) { mutableStateOf<BestPointView?>(null) }
+    val measurer = rememberTextMeasurer()
+    val axisStyle = Type.ChipRegular.copy(color = axisColor)
+    val bestStyle = Type.Chip.copy(color = OnBgBody)
+    val density = LocalDensity.current
+    val labels = remember(axis, axisStyle, density) {
+        val (from, to, step) = axis
+        generateSequence(from) { it + step }.takeWhile { it <= to + step / 2 }.map { it to measurer.measure(trimDecimal(it), axisStyle, maxLines = 1) }.toList()
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
+        Text(title, color = OnBgBody, style = Type.BodyBold)
+        val gutter = labels.maxOf { it.second.size.width } + with(density) { Space.Md.dp.roundToPx() }
+        fun x(day: Long, width: Float): Float {
+            val inset = gutter + BestRadius * density.density
+            val span = (points.last().epoch_day - points.first().epoch_day).coerceAtLeast(1)
+            return inset + (width - inset - BestRadius * density.density) * (day - points.first().epoch_day) / span
+        }
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(RecordPlotHeight)
+                .semantics { contentDescription = spoken }
+                .pointerInput(points) {
+                    detectTapGestures { tap ->
+                        val near = points.minBy { abs(x(it.epoch_day, size.width.toFloat()) - tap.x) }
+                        picked = near.takeIf { it != picked }
+                    }
+                },
+        ) {
+            val bestLabel = measurer.measure(figure(top.value), bestStyle, maxLines = 1)
+            // Room over the highest mark for its figure.
+            val head = bestLabel.size.height + stroke(BestRadius + 4)
+            val foot = labels.first().second.size.height / 2f
+            val (from, to) = axis
+            fun y(v: Double) = head + (size.height - head - foot) * (1 - ((v - from) / (to - from)).toFloat())
+            // A large font leaves room for every second figure, or fewer.
+            val every = ceil(labels.first().second.size.height * 1.1f / (y(from) - y(from + axis.third))).toInt().coerceAtLeast(1)
+            labels.forEachIndexed { i, (v, text) ->
+                drawLine(grid, Offset(gutter.toFloat(), y(v)), Offset(size.width, y(v)), stroke(1f))
+                if (i % every == 0) drawText(text, topLeft = Offset(0f, y(v) - text.size.height / 2f))
+            }
+            val at = points.map { Offset(x(it.epoch_day, size.width), y(it.value)) }
+            val line = Path().apply { at.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
+            drawPath(line, lift, style = Stroke(stroke(2.5f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val dots = at.zipWithNext().all { (a, b) -> b.x - a.x >= stroke(LeastDotGap) }
+            points.forEachIndexed { i, p ->
+                if (dots || p == picked) drawDisc(at[i], stroke(if (p == picked) BestRadius else 4f), stroke(1.5f), lift, ground)
+            }
+            val mark = at[points.indexOf(top)]
+            drawDisc(mark, stroke(BestRadius), stroke(2f), best, ground)
+            val labelX = (mark.x - bestLabel.size.width / 2f).coerceIn(gutter.toFloat(), size.width - bestLabel.size.width)
+            drawText(bestLabel, topLeft = Offset(labelX, mark.y - stroke(BestRadius + 2) - bestLabel.size.height))
+        }
+        AxisTicks(first, last)
+        picked?.let {
+            Text(
+                stringResource(Res.string.history_exercise_point, epochDayShortLabel(it.epoch_day, today, locale), figure(it.value)),
+                color = OnBgBody,
+                style = Type.Caption,
+            )
+        }
+    }
+}
+
+/** Radius of the best day's mark, dp. */
+private const val BestRadius = 6f

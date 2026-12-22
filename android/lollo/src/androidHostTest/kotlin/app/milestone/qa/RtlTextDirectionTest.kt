@@ -115,7 +115,7 @@ class RtlTextDirectionTest {
                     Text(plan, style = Type.Body, onTextLayout = { layouts["plan"] = it })
                     Text(note, style = Type.Body, onTextLayout = { layouts["note"] = it })
                     // A neutral-only figure (no letter to take a direction from).
-                    Text(delta, style = app.milestone.StatValueStyle, onTextLayout = { layouts["delta"] = it })
+                    Text(delta, style = Type.FigureMd, onTextLayout = { layouts["delta"] = it })
                     // A tabular caption (the FieldLabel hint style).
                     Text(plan, style = Type.Caption.merge(TabularFigures), onTextLayout = { layouts["caption"] = it })
                     // No explicit style: Material's LocalTextStyle from the theme.
@@ -150,7 +150,6 @@ class RtlTextDirectionTest {
         val styles: Map<String, TextStyle> = typeStyles() + mapOf(
             "BannerTitle" to app.milestone.BannerTitleStyle,
             "Countdown" to app.milestone.CountdownStyle,
-            "StatValue" to app.milestone.StatValueStyle,
             "TabularFigures" to TabularFigures,
         )
         val layouts = mutableMapOf<String, TextLayoutResult>()

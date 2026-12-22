@@ -46,9 +46,9 @@ import org.robolectric.Shadows.shadowOf
  * dark, captured from the REAL app over the real core (see [ScreenshotTest]):
  *
  *  - `runs-*`: History Runs (progress section: 16-week chart with the plan line,
- *    longest run, best efforts; a run card with its top record chip and effort),
+ *    longest run, best efforts; a run row with its records and effort),
  *    the run detail sheet (the EFFORT scale, run type, the rated state with its
- *    training load), History Lifts ("New best" session card + session sheet) and
+ *    training load), History Lifts ("New best" session row + session sheet) and
  *    the manual run editor (h:mm:ss, bpm, effort).
  *  - `track-*`: the GPS tracker before Start (today's plan preview + "Follow
  *    today's plan"), recording a followed plan (step guide, Pace now / Avg), and
@@ -99,8 +99,7 @@ class ScreenshotRunsTest {
     private val records get() = str(R.string.history_records)
 
     private fun sessionHeader(exercises: Int, sets: Int) =
-        plural(R.plurals.history_exercise_count, exercises, exercises) + " · " +
-            plural(R.plurals.history_set_count, sets, sets)
+        str(R.string.history_row_join, plural(R.plurals.history_exercise_count, exercises, exercises), plural(R.plurals.history_set_count, sets, sets))
 
     private fun key(k: String) =
         rule.onNode(hasText(k) and hasAnyAncestor(hasTestTag("numeric-keypad"))).scrollClearOfChrome().performClick()
@@ -177,7 +176,7 @@ class ScreenshotRunsTest {
         useDarkMode(mode)
         seedRunsHistory()
         val s = mode.suffix
-        // Top of the Runs tab: the 7-day strip and the 12-week heatmap (all
+        // Top of the Runs tab: the 7-day figures and the block (all
         // activity), then the Lifts | Runs segment (Runs picked) and Progress.
         rule.shot("runs-progress-top-$s")
         // The progress block switched to the 14-day daily chart.
@@ -280,8 +279,7 @@ class ScreenshotRunsTest {
         seedLiftHistory()
         val s = mode.suffix
         rule.shot("runs-lifts-card-$s")
-        // The card's own click action: a tap at its center can land on the estimated-max "?".
-        rule.onNodeWithText(sessionHeader(3, 8)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText(sessionHeader(3, 8), substring = true).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForText(str(R.string.history_delete_session))
         expandSheetFrom(hasTestTag("lift-set-row"))
         // Per-exercise set rows; "New best" once beside each record exercise's name.
