@@ -40,8 +40,9 @@ use crate::app::run_metrics::longest_logged_run_km;
 use crate::app::run_views::{annotate_run_views, build_run_progress, run_views};
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
-    CalisLadderView, HoldReason, HoldResolutionView, HrZoneBandView, HypertrophyFiguresView,
-    RunProgressView, SessionDoneView, SessionStatus, SrpeLoadView, TodaySurfaceView,
+    BlockView, CalisLadderView, HoldReason, HoldResolutionView, HrZoneBandView,
+    HypertrophyFiguresView, RunProgressView, SessionDoneView, SessionStatus, SrpeLoadView,
+    TodaySurfaceView, WeekTraceView,
 };
 use crate::app::youth_activity::{activity_views, build_youth_activity};
 use crate::day::{is_undated, local_day};
@@ -74,6 +75,7 @@ mod run_views;
 mod set_index;
 mod text_parts;
 mod today_surface;
+mod trace;
 mod view_ctx;
 mod view_types;
 mod youth_activity;
@@ -166,6 +168,8 @@ impl App for Engine {
             adjustments,
             derived_exec,
             session_done,
+            mut this_week,
+            mut block,
         } = plan_section(&cx, &v, weight_lb);
 
         let FeedbackSection {
@@ -251,6 +255,14 @@ impl App for Engine {
         // moves into the view.
         let consistency = build_consistency(model, &cx.days, &week_plan, train_blocked);
 
+        // The week's count is the consistency card's.
+        if let Some(c) = &consistency {
+            let weeks = block.iter_mut().flat_map(|b| &mut b.weeks);
+            for w in weeks.chain(&mut this_week).filter(|w| w.current) {
+                (w.sessions_done, w.sessions_planned) = (c.this_week_done, c.this_week_planned);
+            }
+        }
+
         let mut vm = ViewModel {
             safety_tier,
             hold_reason,
@@ -303,6 +315,9 @@ impl App for Engine {
             hypertrophy_figures,
             today_epoch_day: model.today_epoch_day,
             session_done,
+            this_week,
+            block,
+            lift_sessions: trace::lift_sessions(&cx, weight_lb),
             calisthenics_ladders,
             hold_resolutions,
             illness_check_prompt,
@@ -510,6 +525,8 @@ struct PlanSection {
     /// The latest completed plan day this week, judged from the logs.
     derived_exec: Option<DerivedExec>,
     session_done: Option<SessionDoneView>,
+    this_week: Option<WeekTraceView>,
+    block: Option<BlockView>,
 }
 
 /// Coach-as-planner: synthesize + date the week, then apply readiness/safety
@@ -521,7 +538,11 @@ fn plan_section(cx: &ViewCtx, v: &Verdicts, weight_lb: bool) -> PlanSection {
     let today = cx.model.today_epoch_day;
     let (plan, adjustments) = working_plan_section(cx, v, weight_lb);
     let derived_exec = today.and_then(|t| derive_session_exec(&plan.week_plan, t));
-    let session_done = build_session_done(&plan.week_plan, today);
+    let mut session_done = build_session_done(&plan.week_plan, today);
+    if let Some(done) = &mut session_done {
+        trace::complete_session_done(cx, done, weight_lb);
+    }
+    let (this_week, block) = trace::build_trace(cx, &plan);
     let next_session = plan
         .hero_day
         .and_then(|d| plan.row(d))
@@ -540,6 +561,8 @@ fn plan_section(cx: &ViewCtx, v: &Verdicts, weight_lb: bool) -> PlanSection {
         adjustments,
         derived_exec,
         session_done,
+        this_week,
+        block,
     }
 }
 

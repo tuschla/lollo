@@ -106,6 +106,7 @@ mod strength_coaching;
 mod strength_plan;
 mod text_parts;
 mod today_surface;
+mod trace;
 mod track_figures_consistency;
 mod training_load;
 mod view_equivalence;

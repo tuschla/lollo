@@ -2,6 +2,7 @@ mod card;
 #[cfg(any(ffi_surface, test))]
 mod gpx;
 mod progress;
+mod route;
 
 #[cfg(test)]
 pub(super) use card::split_verdict_view;

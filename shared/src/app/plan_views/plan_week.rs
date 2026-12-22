@@ -12,6 +12,9 @@ use crate::app::plan_views::adjustments::{
     PastReadiness, ReviewWindow, annotate_adjustments, annotate_and_rejudge,
     completion_recs_for_day, review_windows,
 };
+use crate::app::plan_views::block::{
+    BlockPlan, BlockWeek, Position, WeekCount, build_block, weeks_ahead,
+};
 use crate::app::plan_views::completion::{DayJudge, FlattenCtx, flatten_session};
 use crate::app::plan_views::consistency::{CREDIT_WINDOW_DAYS, Discipline, discipline};
 use crate::app::plan_views::plan_item::PlanRow;
@@ -53,6 +56,9 @@ struct WeekSnapshots {
 struct PlanSnapshots {
     this: WeekSnapshots,
     next: Option<WeekSnapshots>,
+    /// Where this week stands in the block, and the block's weeks after it.
+    position: Position,
+    ahead: Vec<BlockWeek>,
 }
 
 /// Everything [`PlanSnapshots`] is a pure function of: the logged-set and
@@ -64,7 +70,8 @@ struct PlanSnapshots {
 /// history (each past day's off-day flag) and the calisthenics placements. Its [`fingerprint`] keys
 /// [`MemoId::PlanSnapshots`], so an unrelated event reuses the snapshots:
 /// synthesizing costs one `plan::synthesize` pass per past/today day of this
-/// week, one for today and two for next week, and judging each past day reruns
+/// week, one for today, two for next week and one per week the block has left,
+/// and judging each past day reruns
 /// the readiness pipeline over the whole history. The adjustment folding still
 /// runs every view.
 #[derive(serde::Serialize)]
@@ -235,6 +242,8 @@ pub(in crate::app) struct PlanViews {
     pub(in crate::app) next_week_plan: Vec<PlanRow>,
     pub(in crate::app) program: Option<ProgramSummaryView>,
     pub(in crate::app) planned_run_km: f64,
+    /// The training block around this week.
+    pub(in crate::app) block: Option<BlockPlan>,
 }
 
 impl PlanViews {
@@ -387,12 +396,22 @@ pub(in crate::app) fn build_plan_views(
     }
 
     let (cur_anchors, cur_program) = &snapshots.this.current;
+    let position = &snapshots.position;
     let program_view = Some(build_program_summary(
         &PlanProfile::new(f.today_profile),
         cur_program,
-        program_week(&f, cur_anchors, &cur_program.mesocycle),
+        (position.week, position.weeks_total),
         f.week_index,
     ));
+    let block = build_block(
+        model,
+        &cx.days,
+        f.today_profile,
+        position,
+        &snapshots.ahead,
+        recs.illness_stop || defer_hold,
+        snapshots.next.as_ref().map(|n| n.week_index),
+    );
     let run_walk = cur_program
         .mesocycle
         .sessions
@@ -413,6 +432,7 @@ pub(in crate::app) fn build_plan_views(
         next_week_plan: next_week,
         program: program_view,
         planned_run_km,
+        block: Some(block),
     }
 }
 
@@ -460,7 +480,15 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
             next_monday,
             plan_week_index(model, &cx.days, next_monday).unwrap_or(0),
         );
-        Some(Rc::new(PlanSnapshots { this, next }))
+        let (anchors, program) = &this.current;
+        let position = block_position(f, anchors, &program.mesocycle);
+        let ahead = weeks_ahead(model, today_profile, anchors, &position);
+        Some(Rc::new(PlanSnapshots {
+            this,
+            next,
+            position,
+            ahead,
+        }))
     })?;
     // The past-day readiness also reads the check-ins and the HRV-baseline
     // restart.
@@ -647,7 +675,7 @@ fn blank_row(row: &mut PlanRow) {
     row.move_blocked_reason = None;
 }
 
-/// The current program week as `(week, weeks_total)`, 1-based. The program
+/// The current program week and the block's length, 1-based. The program
 /// week ADVANCES with completed weeks (ADH-PROGRESS-001), cycling
 /// 1..=weeks_total as the block repeats; a recovery week is the last position.
 /// `meso.weeks` is the cycle length the synthesizer periodized on. A dated race
@@ -655,7 +683,7 @@ fn blank_row(row: &mut PlanRow) {
 /// week (RUN-PERIOD-001: its cycles are aligned backward from the race, so a
 /// 4-week block position would not match the weeks). Couch to 5K alone counts
 /// its programme weeks and stays on the last one once the programme is done.
-fn program_week(f: &PlanFrame, anchors: &crate::plan::Anchors, meso: &Mesocycle) -> (u8, u8) {
+fn block_position(f: &PlanFrame, anchors: &crate::plan::Anchors, meso: &Mesocycle) -> Position {
     let PlanFrame {
         today_profile,
         start,
@@ -669,20 +697,39 @@ fn program_week(f: &PlanFrame, anchors: &crate::plan::Anchors, meso: &Mesocycle)
             *race >= week_monday && crate::running::taper_weeks(today_profile.goal_distance) > 0
         })
         .map(|race| race.saturating_sub(week_monday) / 7);
-    match race_weeks_out {
+    let (count, week, weeks_total) = match race_weeks_out {
         Some(out) => {
             let start_monday = monday_of(start);
             let week = (week_monday.saturating_sub(start_monday) / 7).max(0) + 1;
             let clamp = |w: i64| w.clamp(1, i64::from(u8::MAX)) as u8;
-            (clamp(week), clamp(week.saturating_add(out)))
+            (
+                WeekCount::Calendar,
+                clamp(week),
+                clamp(week.saturating_add(out)),
+            )
         }
         None if PlanProfile::new(today_profile).is_c25k_alone() => {
             let week = anchors.c25k_weeks_done.saturating_add(1);
-            (week.min(u32::from(meso.weeks)) as u8, meso.weeks)
+            (
+                WeekCount::C25k,
+                week.min(u32::from(meso.weeks)) as u8,
+                meso.weeks,
+            )
         }
         None => {
             let cycle_len = (meso.weeks as i64).max(1);
-            ((week_index as i64 % cycle_len) as u8 + 1, meso.weeks)
+            (
+                WeekCount::Finished,
+                (week_index as i64 % cycle_len) as u8 + 1,
+                meso.weeks,
+            )
         }
+    };
+    Position {
+        count,
+        week,
+        weeks_total,
+        week_index,
+        monday: week_monday,
     }
 }

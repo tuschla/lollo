@@ -24,6 +24,9 @@ use serde::ser::{self, Serialize};
 pub(crate) enum MemoId {
     /// The finished lift list, per set-history fingerprint and display unit.
     LiftViews,
+    /// The lift sessions of the history, per set-history fingerprint, clock
+    /// offset and display unit.
+    LiftSessions,
     /// The finished ordered run list, per fingerprint of the run keys.
     RunViews,
     /// One run's card, per run key.
@@ -64,7 +67,7 @@ impl MemoId {
             // entries for an unchanged set log warm at once (the key carries
             // the unit). Each entry is a whole-history list, so the cap bounds
             // the worst-case memory directly.
-            MemoId::LiftViews | MemoId::RunViews => 8,
+            MemoId::LiftViews | MemoId::LiftSessions | MemoId::RunViews => 8,
             // Consecutive views share their inputs: the last result is the
             // only one worth keeping.
             MemoId::SetIndex

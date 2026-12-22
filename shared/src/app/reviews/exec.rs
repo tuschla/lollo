@@ -187,6 +187,7 @@ pub(in crate::app) fn build_session_done(
                     run_min: Some(it.run_logged_min),
                     run_planned_km: planned_km,
                     run_planned_min: planned_min,
+                    ..SessionDoneItemView::default()
                 }
             }
             ItemKind::ReturnCheck => SessionDoneItemView {
@@ -209,15 +210,21 @@ pub(in crate::app) fn build_session_done(
                     exercise: it.exercise.clone(),
                     summary,
                     status: it.status,
+                    sets_done: o.sets_done,
+                    sets_planned: o.sets_planned,
                     ..SessionDoneItemView::default()
                 }
             }
         })
-        .collect();
+        .collect::<Vec<SessionDoneItemView>>();
+    let total = |of: fn(&SessionDoneItemView) -> u8| items.iter().map(|it| u16::from(of(it))).sum();
     Some(SessionDoneView {
         epoch_day: day.epoch_day,
         title: day.title.clone(),
+        sets_done: total(|it| it.sets_done),
+        sets_planned: total(|it| it.sets_planned),
         items,
+        ..SessionDoneView::default()
     })
 }
 

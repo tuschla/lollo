@@ -187,6 +187,15 @@ pub fn lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool
         || run::rolling_recovery_week(pp, week_index, Some(week_monday))
 }
 
+/// Whether the program calls plan week `week_index` a lighter one: the lifting
+/// block's deload, or the run cycle's recovery week unless lifting leads, whose
+/// lifts keep their full sets that week (`program_phase_weeks`).
+pub fn named_lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool {
+    (pp.lifts() && lift_block_position(pp, week_index).recovery)
+        || (pp.hybrid_lead() != Some(HybridLead::Lifting)
+            && run::rolling_recovery_week(pp, week_index, Some(week_monday)))
+}
+
 /// The lift and run days laid out in plan week `week_index` (Monday
 /// `week_monday`) of the plan started on `plan_start`: the profile's week shape,
 /// except that the days before the plan's start hold nothing and that a race week
