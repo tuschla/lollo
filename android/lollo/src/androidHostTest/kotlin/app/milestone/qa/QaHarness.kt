@@ -2,6 +2,7 @@ package app.milestone.qa
 
 import android.content.Context
 import android.os.Looper
+import app.milestone.ActiveRunStore
 import app.milestone.AppClock
 import app.milestone.AppFileNames
 import app.milestone.AppProcess
@@ -99,7 +100,7 @@ object QaHarness {
      *  every file and preference stays. */
     fun killProcess() {
         teardown()
-        app.milestone.ActiveRunStore.flush()
+        awaitRunFileWrites()
         freshProcess()
     }
 
@@ -345,3 +346,7 @@ internal fun ComposeTestRule.waitForBoot() {
     waitUntil(30_000) { AppRuntime.bootHandled && EventDispatcher.model.value != null }
     waitForIdle()
 }
+
+/** Wait until the run's file holds every fix appended so far. The app's own flush gives
+ *  up after 2 s, which thousands of queued fixes outlast on a busy machine. */
+internal fun awaitRunFileWrites() = ActiveRunStore.flush(timeoutMs = 60_000)

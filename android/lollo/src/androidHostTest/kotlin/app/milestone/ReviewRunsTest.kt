@@ -3,6 +3,7 @@ package app.milestone
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
+import app.milestone.qa.awaitRunFileWrites
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
@@ -72,7 +73,7 @@ class ReviewRunsTest {
         for (t in 0 until 20) fix(t)
         // 60 s without a fix (a gap over MAX_FIX_GAP_SEC), then 10 more.
         for (t in 80 until 90) fix(t)
-        ActiveRunStore.flush()
+        awaitRunFileWrites()
         AppFiles.append(ctx.appFile(AppFileNames.ACTIVE_RUN), "{\"lat\":0.0,\"lon\":0.1,\"obse") // torn final line
         val recovered = ActiveRunStore.recover()
         assertEquals(30, recovered.size)

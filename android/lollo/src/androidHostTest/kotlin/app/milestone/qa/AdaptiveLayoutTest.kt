@@ -22,7 +22,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,7 +74,7 @@ import org.robolectric.shadows.ShadowDialog
 class AdaptiveLayoutTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 

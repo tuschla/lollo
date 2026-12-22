@@ -3,7 +3,6 @@ package app.milestone.qa
 import android.Manifest
 import android.app.Application
 import android.content.Context
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -53,7 +52,7 @@ import org.robolectric.Shadows.shadowOf
 class RunFinishEffortTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 

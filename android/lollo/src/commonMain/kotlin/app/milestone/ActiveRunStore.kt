@@ -183,11 +183,11 @@ internal object ActiveRunStore : AppFeature {
 
     /** Best-effort: block until queued writes have flushed (onTaskRemoved), so a
      *  subsequent OS kill loses nothing already accepted. Bounded by
-     *  [FLUSH_TIMEOUT_MS]; on timeout it gives up rather than block the main thread
+     *  [timeoutMs]; on timeout it gives up rather than block the main thread
      *  (at most the last few fixes are unflushed, and the sidecar's already-written
      *  lines still allow recovery). */
-    fun flush() {
-        runCatching { store.io.drain(timeoutMs = FLUSH_TIMEOUT_MS) }
+    fun flush(timeoutMs: Long = FLUSH_TIMEOUT_MS) {
+        runCatching { store.io.drain(timeoutMs) }
             .onFailure { PlatformLog.w(TAG, "the run's sidecar writes did not flush", it) }
     }
 

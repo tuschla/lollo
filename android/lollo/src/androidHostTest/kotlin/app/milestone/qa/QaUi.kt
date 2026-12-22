@@ -1,7 +1,11 @@
 package app.milestone.qa
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -24,6 +28,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -45,6 +50,9 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.util.Timer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.schedule
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 /** The app's own copy for [id], so an assertion follows the string resource
  *  rather than pinning its English wording. Without [args] the resource is
@@ -76,12 +84,60 @@ internal var lastScenario: ActivityScenario<MainActivity>? = null
  *  far past [LongHistoryUiTest]'s boot budget, so only a stuck boot reaches it. */
 private const val SPLASH_WATCHDOG_MS = 120_000L
 
+/** The running test's effect clock, when its rule is [createAppComposeRule]'s. */
+private var effectScheduler: TestCoroutineScheduler? = null
+
+/**
+ * The rule for a test that launches the real Activity and opens a tracked run or the
+ * interrupted-run offer: an effect that waited on another thread resumes on the main
+ * thread, as in the app. The v1 rule resumes it on the thread it waited for, which can
+ * then compose the next frame, off the main thread.
+ */
+fun createAppComposeRule(): ComposeTestRule = AppComposeRule(createEmptyComposeRule())
+
+private class AppComposeRule(private val rule: ComposeTestRule) : ComposeTestRule by rule {
+    override fun apply(base: Statement, description: Description): Statement = rule.apply(
+        object : Statement() {
+            override fun evaluate() {
+                effectScheduler = rule.mainClock.scheduler
+                try {
+                    base.evaluate()
+                } finally {
+                    effectScheduler = null
+                }
+            }
+        },
+        description,
+    )
+}
+
+/** From an Activity's creation until boot ends, runs [scheduler]'s queued work on every
+ *  frame. Not sooner: a launch first waits for an idle main looper. */
+private class BootEffects(private val scheduler: TestCoroutineScheduler) : Application.ActivityLifecycleCallbacks, Choreographer.FrameCallback {
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Choreographer.getInstance().postFrameCallback(this)
+
+    override fun doFrame(frameTimeNanos: Long) {
+        scheduler.runCurrent()
+        if (EventDispatcher.model.value == null && !EventDispatcher.coreUnavailable.value) Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityResumed(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
+}
+
 /**
  * Run [launch] (an Activity start, which idles the main looper until no frame is
  * pending) under a watchdog. The splash cancels every frame while boot has
  * published no model, so a boot that never publishes would keep that idle
  * spinning forever; after [SPLASH_WATCHDOG_MS] the watchdog stands an empty model
  * in to release the splash, and the launch fails with the reason instead.
+ *
+ * Under [createAppComposeRule] the boot effect waits on the test clock, which nothing
+ * advances during a launch, so [BootEffects] runs its queued work.
  */
 internal fun <T> launchWithSplashWatchdog(launch: () -> T): T {
     val stalled = AtomicBoolean(false)
@@ -89,9 +145,13 @@ internal fun <T> launchWithSplashWatchdog(launch: () -> T): T {
     watchdog.schedule(SPLASH_WATCHDOG_MS) {
         if (EventDispatcher.model.compareAndSet(null, ViewModel())) stalled.set(true)
     }
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    val bootEffects = effectScheduler?.let(::BootEffects)
     val launched = try {
+        bootEffects?.let(app::registerActivityLifecycleCallbacks)
         launch()
     } finally {
+        bootEffects?.let(app::unregisterActivityLifecycleCallbacks)
         watchdog.cancel()
     }
     if (stalled.get()) {

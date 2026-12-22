@@ -10,7 +10,6 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.EspressoException
 import androidx.test.core.app.ApplicationProvider
@@ -38,7 +37,7 @@ import org.robolectric.RuntimeEnvironment
 abstract class UiProbeTest {
 
     @get:Rule
-    val rule = createEmptyComposeRule()
+    val rule = createAppComposeRule()
 
     protected val ctx: Context get() = ApplicationProvider.getApplicationContext()
     protected lateinit var originalQualifiers: String
