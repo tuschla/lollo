@@ -60,6 +60,16 @@ log_two_sets() {
   evidence old-sets
   close_editor
 }
+# The pain report on Today, which may be one of the notes folded under the session.
+pain_eases_today() {
+  local pain notes="${RX[main_coaching_notes.one]}|${RX[main_coaching_notes.other]}"
+  pain="$(fmt main_status_pain_area "${STR[log_pain_area_left_knee]}")"
+  if ! has_text eq "$pain"; then
+    scroll_to re "$notes" 6 && tap_node re "$notes"
+    scroll_to eq "$pain" 6 || return 1
+  fi
+  evidence new-02-today-pain
+}
 old_run() {
   start_feeder old-run
   start_run || return 1
@@ -184,7 +194,7 @@ launch
 expect $S "new build opens on Today (no guided setup)" "Today rendered" wait_text pre "$HERO" 40
 expect $S "no guided setup over the old data" "" lacks_text eq "${STR[setup_skip]}"
 evidence new-02-today
-expect $S "the old pain report still eases today" "ui/new-02-today.xml" q eq "PAIN · LEFT KNEE" <"$OUT/ui/new-02-today.xml"
+expect $S "the old pain report still eases today" "ui/new-02-today.xml ui/new-02-today-pain.xml" pain_eases_today
 pull_log "$OUT/logs/new.ndjson"
 observe $S "new log" "$(facts "$OUT/logs/new.ndjson")"
 EV canon "$OUT/logs/new.ndjson" >"$OUT/logs/new.canon"
