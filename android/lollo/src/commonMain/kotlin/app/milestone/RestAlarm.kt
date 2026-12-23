@@ -15,9 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
  * that reaches the user while the loop's readout is not on screen. The platform
  * shows them ([RestAlarmPlatform]: Android an AlarmManager alarm and two
  * notifications, iOS a time-interval notification and the rest's Live Activity);
- * this object decides when.
+ * this object decides when. A rest outlives the process that started it ([start]).
  */
-internal object RestAlarm {
+internal object RestAlarm : AppFeature {
     private class State {
         val running = MutableStateFlow<RestRun?>(null)
         val notice = MutableStateFlow<RestNotice?>(null)
@@ -50,6 +50,26 @@ internal object RestAlarm {
     /** The loop's rest readout is on a resumed screen: its own cue covers the rest end. */
     val inAppVisible: Boolean get() = state.inAppVisible
 
+    /** The process started while a rest runs (the app was swiped away, or killed): it is
+     *  shown again, in the app and outside, with its alarm at the same moment. The alarm is
+     *  set again in place of the pending one, as a restart of the device drops it. */
+    override fun start(ctx: PlatformContext) {
+        val saved = SavedRest.read(ctx) ?: return
+        val run = saved.run
+        val leftMs = run.endAtMillis - AppClock.nowMillis()
+        // Over (its late alarm still reads the saved rest), or the clock was set back.
+        if (leftMs <= 0 || leftMs > run.endAtMillis - run.startMillis) return
+        val s = state
+        s.running.value = run
+        s.pending = true
+        s.nextSet = saved.next
+        s.doneExercise = saved.nextExercise
+        s.dismissed = saved.dismissed
+        s.alarmInexact = RestAlarmPlatform.arm(ctx, run, leftMs)
+        s.notice.value = dueNotice(ctx, s.alarmInexact)
+        showCountdownAgain(ctx)
+    }
+
     /** Start (or restart) the rest that follows a set of [exerciseName]. A set with
      *  no prescribed rest leaves a running rest alone. */
     fun schedule(ctx: PlatformContext, restSec: Int, exerciseName: String) {
@@ -61,6 +81,7 @@ internal object RestAlarm {
         val run = RestRun(now, now + restMs, exerciseName)
         s.running.value = run
         s.pending = true
+        SavedRest.write(ctx, run)
         s.alarmInexact = RestAlarmPlatform.arm(ctx, run, restMs)
         when (RestAlarmPlatform.countdown) {
             RestCountdown.OffLoop -> {
@@ -98,6 +119,7 @@ internal object RestAlarm {
 
     private fun clear(ctx: PlatformContext, s: State) {
         RestAlarmPlatform.disarm(ctx)
+        SavedRest.clear(ctx)
         s.running.value = null
         s.pending = false
         s.nextSet = null
@@ -110,6 +132,7 @@ internal object RestAlarm {
     fun setNextSet(ctx: PlatformContext, next: RestNextSet?) {
         val s = state
         val run = s.running.value
+        if (run != null && s.pending && (next != s.nextSet || s.doneExercise == null)) SavedRest.writeNext(ctx, next)
         if (next != s.nextSet) {
             s.nextSet = next
             if (run != null && RestAlarmPlatform.countdown == RestCountdown.WholeRest) {
@@ -152,9 +175,13 @@ internal object RestAlarm {
 
     /** The countdown of the rest started at [startMillis] was swiped away: it is
      *  not shown again for that rest (the rest-done alert still comes). */
-    fun onCountdownDismissed(startMillis: Long) {
+    fun onCountdownDismissed(ctx: PlatformContext, startMillis: Long) {
         val s = state
-        if (s.running.value?.startMillis == startMillis) s.dismissed = true
+        if (s.running.value?.startMillis != startMillis) return
+        s.dismissed = true
+        SavedRest.writeDismissed(ctx)
+        // A process started for the swipe has just posted it again.
+        if (RestAlarmPlatform.countdown == RestCountdown.OffLoop) RestAlarmPlatform.hideCountdown(ctx)
     }
 
     /** The running rest's end alert went off in this process (Android's alarm;

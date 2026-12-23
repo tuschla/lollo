@@ -18,7 +18,7 @@ import androidx.core.app.NotificationCompat
  * The rest timer on Android. Off the loop's screen a silent ongoing countdown (a
  * promoted Live Update on Android 16+) shows the rest, and at zero an alerting
  * "rest done" notification replaces it. The rest end is an [AlarmManager]
- * broadcast to [RestEndReceiver] with the rest saved in prefs, so the alert posts
+ * broadcast to [RestEndReceiver], which reads the [SavedRest], so the alert posts
  * even from a fresh process. The alarm is exact while the user allows exact alarms
  * (always below Android 12), else inexact: the system may deliver it late.
  */
@@ -35,13 +35,7 @@ internal actual object RestAlarmPlatform {
     private const val DONE_TIMEOUT_MS = 10 * 60_000L
     internal const val EXTRA_REST_START = "app.milestone.extra.REST_START"
 
-    // The running rest, saved for a rest-end alarm delivered to a fresh process.
     private const val PREFS = "rest_alarm"
-    private const val KEY_START = "start_millis"
-    private const val KEY_EXERCISE = "exercise"
-    // The next set's exercise the loop reported; "" = it reported none (after the
-    // session's last set). Absent until the loop reports.
-    private const val KEY_NEXT_EXERCISE = "next_exercise"
     // The notice about each grant is done with: not shown again.
     private const val KEY_EXACT_NOTICE_DONE = "exact_alarm_prompt_done"
     private const val KEY_NOTIFICATIONS_NOTICE_DONE = "notifications_notice_done"
@@ -54,10 +48,6 @@ internal actual object RestAlarmPlatform {
 
     actual fun arm(ctx: PlatformContext, run: RestRun, delayMs: Long): Boolean {
         val app = ctx.applicationContext
-        prefs(app).edit {
-            putLong(KEY_START, run.startMillis)
-            putString(KEY_EXERCISE, run.exercise)
-        }
         val am = app.getSystemService(AlarmManager::class.java) ?: return false
         val at = SystemClock.elapsedRealtime() + delayMs
         val op = PendingIntent.getBroadcast(
@@ -74,9 +64,8 @@ internal actual object RestAlarmPlatform {
         return !exact
     }
 
-    actual fun renameDone(ctx: PlatformContext, run: RestRun, exercise: String) {
-        prefs(ctx.applicationContext).edit { putString(KEY_NEXT_EXERCISE, exercise) }
-    }
+    // The alert reads the name from the [SavedRest] when it is due.
+    actual fun renameDone(ctx: PlatformContext, run: RestRun, exercise: String) = Unit
 
     actual fun disarm(ctx: PlatformContext) {
         val app = ctx.applicationContext
@@ -84,7 +73,6 @@ internal actual object RestAlarmPlatform {
             app, AndroidIds.REST_END_ALARM_REQUEST, restEndIntent(app),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
         )?.let { app.getSystemService(AlarmManager::class.java)?.cancel(it) }
-        clearSavedRest(app)
         withdrawDone(app)
     }
 
@@ -138,11 +126,10 @@ internal actual object RestAlarmPlatform {
      *  of a cancelled or replaced rest does nothing. */
     internal fun onRestEnd(ctx: Context, startMillis: Long) {
         val app = ctx.applicationContext
-        val saved = prefs(app)
-        if (KEY_START !in saved || saved.getLong(KEY_START, 0L) != startMillis) return
+        val saved = SavedRest.read(app)?.takeIf { it.run.startMillis == startMillis } ?: return
         // Not reported yet: the rested exercise. Reported as none: no "next set" line.
-        val next = saved.getString(KEY_NEXT_EXERCISE, null) ?: saved.getString(KEY_EXERCISE, null).orEmpty()
-        clearSavedRest(app)
+        val next = saved.nextExercise ?: saved.run.exercise
+        SavedRest.clear(app)
         RestAlarm.ended(app)
         if (RestAlarm.inAppVisible || !canPostNotifications(app)) {
             withdrawDone(app)
@@ -179,14 +166,6 @@ internal actual object RestAlarmPlatform {
         )
 
     private fun prefs(app: Context): KeyValueStore = app.keyValueStore(PREFS)
-
-    private fun clearSavedRest(app: Context) {
-        prefs(app).edit {
-            remove(KEY_START)
-            remove(KEY_EXERCISE)
-            remove(KEY_NEXT_EXERCISE)
-        }
-    }
 
     // The countdown's channel shows on the lock screen without a sound
     // ([ensureLiveChannel]); the rest-done alert's is the one that alerts.
@@ -242,7 +221,7 @@ internal actual object RestAlarmPlatform {
 class RestDismissReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         AppRuntime.start(context)
-        RestAlarm.onCountdownDismissed(intent.getLongExtra(RestAlarmPlatform.EXTRA_REST_START, -1L))
+        RestAlarm.onCountdownDismissed(context, intent.getLongExtra(RestAlarmPlatform.EXTRA_REST_START, -1L))
     }
 }
 

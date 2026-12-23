@@ -28,7 +28,7 @@ internal object AppRuntime : BootLedger {
     @Volatile private var process = Process()
 
     /** Common features, in start order. */
-    private val commonFeatures: List<AppFeature> = listOf(ActiveRunStore, SessionReminder, WidgetSurfaces)
+    private val commonFeatures: List<AppFeature> = listOf(ActiveRunStore, RestAlarm, SessionReminder, WidgetSurfaces)
 
     private val features: List<AppFeature> get() = commonFeatures + platformFeatures()
 

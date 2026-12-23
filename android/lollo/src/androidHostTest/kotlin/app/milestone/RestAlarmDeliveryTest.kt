@@ -134,6 +134,63 @@ class RestAlarmDeliveryTest {
         }
     }
 
+    /** The app swiped away mid-rest and opened again: the rest runs on, in the app and
+     *  outside, with one alarm at the same moment, and its alert still names the next set. */
+    @Test
+    fun aRestartShowsTheRunningRestWithItsAlarm() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val before = SystemClock.elapsedRealtime()
+        RestAlarm.schedule(app, 90, "Back squat")
+        RestAlarm.setNextSet(app, RestNextSet("Bench press", "Set 1 of 3"))
+        val run = RestAlarm.running.value
+        nm.cancelAll()
+
+        restart()
+
+        assertEquals(run, RestAlarm.running.value)
+        assertTrue("same rest end", alarm().triggerAtTime in (before + 89_000L)..(SystemClock.elapsedRealtime() + 90_000L))
+        val n = posted()!!
+        assertEquals(resting, title(n))
+        assertEquals(
+            countdownText(app.resources, "Back squat", RestNextSet("Bench press", "Set 1 of 3")),
+            n.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+        )
+        fireRestEnd(app)
+        assertEquals(app.getString(R.string.log_rest_notif_done_body, "Bench press"), posted()!!.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    }
+
+    @Test
+    fun aRestartShowsNoRestThatIsOverOrCancelled() {
+        RestAlarm.schedule(app, 90, "Back squat")
+        TestClock.offsetMillis += 91_000L
+        try {
+            restart()
+            assertNull(RestAlarm.running.value)
+            RestAlarm.schedule(app, 90, "Back squat")
+            RestAlarm.cancel(app)
+            restart()
+            assertNull(RestAlarm.running.value)
+        } finally {
+            TestClock.offsetMillis -= 91_000L
+        }
+    }
+
+    /** A countdown the user swiped away does not come back with the app. */
+    @Test
+    fun aRestartLeavesADismissedCountdownAway() {
+        RestAlarm.schedule(app, 90, "Back squat")
+        RestDismissReceiver().onReceive(app, Intent().putExtra(RestAlarmPlatform.EXTRA_REST_START, RestAlarm.running.value!!.startMillis))
+        assertNull(posted())
+        restart()
+        assertNull(posted())
+        assertEquals("Back squat", RestAlarm.running.value?.exercise)
+    }
+
+    private fun restart() {
+        AppRuntime.resetForTest(clock = TestClock)
+        AppRuntime.start(app)
+    }
+
     /** After the session's last set the loop's primary is FinishSession, so it
      *  reports no next set: the rest-done alert names none. */
     @Test
