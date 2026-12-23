@@ -7,9 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.ActiveRunStore
 import app.milestone.AppClock
@@ -28,6 +30,7 @@ import app.milestone.core.CoreBridge
 import app.milestone.core.JniCore
 import app.milestone.exportDataTo
 import app.milestone.northFix
+import app.milestone.setupPrefs
 import app.milestone.toJson
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -162,6 +165,74 @@ class BootResilienceTest {
         rule.waitForState { EventDispatcher.model.value?.runs?.size == 1 && !RunSession.saving.value }
         assertEquals(1, logFile.readLines().count { "LogRunTrack" in it })
         assertFalse(RunSession.resumeAwaitingLocation.value)
+    }
+
+    private val panelRun = 21
+
+    /** A run whose recorder lost the location grant while the app lived on (iOS reports it
+     *  through the stream), with the tracker back in front after the settings. */
+    private fun recordingLostItsGrant() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()))
+        ctx.setupPrefs().edit().putBoolean("run_location_asked", true).commit()
+        QaHarness.seedRecordingRun()
+        ActiveRunStore.begin()
+        RunSession.points.value.forEach { ActiveRunStore.append(it, RunSession.isSegmentStart(it)) }
+        rule.launchOnTracker()
+        lastScenario!!.moveToState(Lifecycle.State.STARTED)
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        RunSession.markStopped()
+        lastScenario!!.moveToState(Lifecycle.State.RESUMED)
+        rule.waitForNode(hasText(str(R.string.track_btn_allow_location)) and hasClickAction())
+    }
+
+    private fun assertRunKept() {
+        rule.waitForIdle()
+        assertEquals("the recorded fixes", panelRun, RunSession.points.value.size)
+        awaitRunFileWrites()
+        assertTrue("the recovery file", File(ctx.filesDir, AppFileNames.ACTIVE_RUN).length() > 0)
+    }
+
+    @Test
+    fun aRunThatLostItsGrantIsNotDeletedByLogByHand() {
+        recordingLostItsGrant()
+        val byHand = hasText(str(R.string.track_btn_log_manually)) and hasClickAction()
+        if (rule.countOf(byHand) > 0) rule.onNode(byHand).performClick()
+        assertRunKept()
+        rule.onNode(hasText(str(R.string.track_btn_save_run)) and hasClickAction()).performClick()
+        rule.waitForState { EventDispatcher.model.value?.runs?.size == 1 && !RunSession.saving.value }
+    }
+
+    @Test
+    fun aRunThatLostItsGrantAsksBeforeTheCrossDeletesIt() {
+        recordingLostItsGrant()
+        val cross = hasContentDescription(str(R.string.track_cd_discard_run)) or hasContentDescription(str(R.string.main_close))
+        rule.onNode(cross and hasClickAction()).performClick()
+        assertRunKept()
+        rule.onNode(hasText(str(R.string.log_discard_confirm)) and hasClickAction()).performClick()
+        rule.waitForState { RunSession.points.value.isEmpty() }
+    }
+
+    @Test
+    fun aRunThatLostItsGrantSurvivesBackAndARestart() {
+        recordingLostItsGrant()
+        lastScenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForNode(hasText(str(R.string.main_dest_history)))
+        assertRunKept()
+        QaHarness.killProcess()
+        rule.launchApp()
+        rule.waitForNode(hasText(str(R.string.main_resume_run_title)))
+    }
+
+    /** Settings and back with the grant: the run records on. */
+    @Test
+    fun aRunThatLostItsGrantRecordsOnOnceItIsAllowedAgain() {
+        recordingLostItsGrant()
+        drainStartedServiceActions()
+        lastScenario!!.moveToState(Lifecycle.State.STARTED)
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        lastScenario!!.moveToState(Lifecycle.State.RESUMED)
+        rule.waitForState { "app.milestone.action.START" in drainStartedServiceActions() }
+        assertRunKept()
     }
 
     private val seeded = listOf(

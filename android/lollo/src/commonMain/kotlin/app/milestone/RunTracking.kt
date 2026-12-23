@@ -363,17 +363,32 @@ fun RunTrackingScreen(
         requestNotificationsOnce()
     }
 
-    // Leave the tracker with nothing to keep: stop the service, delete the
-    // crash-recovery sidecar, clear the session and close the screen. The one
-    // teardown every no-capture exit shares (Back, ✕ before Start, ✕ while armed,
-    // a denied location, a confirmed discard). `exiting` first, so the locate-restart
-    // effect can't re-launch the service into the disposing screen.
-    fun leaveTracker() {
+    // Asks before a recorded run is deleted outside the Finish review, which has its own
+    // confirm. Saveable so a rotation while it is up doesn't dismiss it silently.
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+
+    // Stop the service, delete the crash-recovery sidecar, clear the session and close
+    // the screen. `exiting` first, so the locate-restart effect can't re-launch the
+    // service into the disposing screen.
+    fun endSession() {
         exiting = true
         tracker.stop(ctx)
         tracker.discardInterruptedRun()
         RunSession.reset()
         onFinish()
+    }
+
+    // Leave the tracker with nothing to keep: Back, ✕ before Start or while armed, a
+    // denied location. A run that has fixes is never deleted by any of these (an armed
+    // one can start recording under the tap): it asks instead, and false says the
+    // tracker stays.
+    fun leaveTracker(): Boolean {
+        if (RunSession.hasPoints.value) {
+            confirmDiscard = true
+            return false
+        }
+        endSession()
+        return true
     }
 
     // Save/Discard/Stop are disabled while a save holds [RunSession.saving]
@@ -389,7 +404,7 @@ fun RunTrackingScreen(
     fun discardRun() {
         // Every save stops the recording first, so a run still recording is in no log.
         if (RunSession.tracking.value) {
-            if (!RunSession.saving.value) leaveTracker()
+            if (!RunSession.saving.value) endSession()
             return
         }
         if (!RunSession.claimSaving()) return
@@ -588,15 +603,15 @@ fun RunTrackingScreen(
     // rebuilds the accumulator once for the new size.
     LaunchedEffect(paceBucketN) { RunSession.setPaceBucketMinutes(paceBucketN) }
 
+    // The recorder lost the location grant under a live run (iOS): the run waits for it as
+    // one resumed without it does, to be recorded on, saved or discarded.
+    LaunchedEffect(hasPermission, unsavedCapture, reviewing, stopping) {
+        if (!hasPermission && unsavedCapture && !reviewing && !stopping) RunSession.awaitLocationForResume()
+    }
+
     // The Add-details readiness sheet, reachable DURING a run from the banner so it
     // carries its full content here too (chrome §5 / INVARIANT 3).
     var showReadinessSheet by remember { mutableStateOf(false) }
-    // Only the unsaved-capture discard routes through this confirm: the armed/locate
-    // Cancel circles fire before ANY fix is recorded (points are still empty there),
-    // so those stay single-tap, and a live recording discards from the Finish review
-    // (its own confirm). Saveable so a rotation while the confirm is up doesn't
-    // dismiss it silently: it gates a no-undo delete of a captured run.
-    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     if (confirmDiscard) {
         DiscardRunDialog(
             enabled = !stopping,
@@ -697,7 +712,8 @@ fun RunTrackingScreen(
                 .padding(top = Space.Sheet.dp, bottom = SheetBottomPadding),
             verticalArrangement = Arrangement.spacedBy(Space.Card.dp),
         ) {
-            if (!hasPermission) {
+            // A run still recording keeps its own controls: Stop leads to Save and Discard.
+            if (!hasPermission && !tracking) {
                 val prompt = locationPrompt(permAsked, permaDenied, tracker.hasApproximateLocation(ctx))
                 LocationPermissionPanel(
                     prompt = prompt,
@@ -705,12 +721,11 @@ fun RunTrackingScreen(
                     // appear, so re-requesting silently no-ops; deep-link to app
                     // settings instead, the only place the grant can then be restored.
                     onAllow = { if (prompt == LocationPrompt.Blocked) openAppSettings(ctx) else requestPermissions() },
-                    // A resumed run waiting on the grant holds recorded fixes: ✕ is a
-                    // confirmed discard and Save keeps what was recorded, never a
-                    // silent leave that deletes the run.
-                    onClose = { if (resumeWaiting && unsavedCapture) confirmDiscard = true else leaveTracker() },
-                    onLogManually = { leaveTracker(); onLogRunManually() },
-                    onSaveRun = if (resumeWaiting && unsavedCapture) ({ logCaptured() }) else null,
+                    // With recorded fixes ✕ is a confirmed discard ([leaveTracker]) and Save
+                    // takes the place of logging by hand.
+                    onClose = { leaveTracker() },
+                    onLogManually = { if (leaveTracker()) onLogRunManually() },
+                    onSaveRun = if (unsavedCapture) ({ logCaptured() }) else null,
                 )
             } else {
                 // Everything above the control row. With the sheet filling the frame

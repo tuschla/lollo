@@ -47,7 +47,7 @@
     <!-- A crash-recovered run resumed without a location grant: recording waits
          until precise location is allowed again, then restarts by itself. Not
          "paused": that is the user's own Pause. -->
-    <string name="track_resume_perm_caption">Waiting for location: lollo lost location access when it closed. Allow precise location to keep recording, or save the run so far.</string>
+    <string name="track_resume_perm_caption">Waiting for location: lollo lost location access. Allow precise location to keep recording, or save the run so far.</string>
     <string name="track_resume_perm_blocked_caption">Waiting for location, which is blocked for lollo. Allow it in app settings to keep recording, or save the run so far.</string>
     <string name="track_btn_continue">Continue</string>
     <string name="track_btn_allow_location">Allow location</string>
