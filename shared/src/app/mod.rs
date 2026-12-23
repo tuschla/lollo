@@ -33,8 +33,8 @@ use crate::app::review_deloads::{review_deloads, weekly_reds_signal};
 use crate::app::reviews::{
     DerivedExec, FeedbackCtx, ReviewCtx, annotate_last_time, build_feedback, build_session_done,
     build_trend, derive_session_exec, detect_mastery, feedback_track_split, latest_run_spike,
-    link_win_advice, merged_review, next_time_add_superseded, remaining_sets_call_spent,
-    review_adjustment_expired, review_age_days, review_views,
+    link_win_advice, merged_review, remaining_sets_call_spent, review_adjustment_expired,
+    review_age_days, review_views,
 };
 use crate::app::run_metrics::longest_logged_run_km;
 use crate::app::run_views::{annotate_run_views, build_run_progress, run_views};
@@ -611,6 +611,7 @@ fn working_plan_section(
     }
     if let Some(hero) = plan.hero_day.and_then(|d| plan.row_mut(d)) {
         annotate_last_time(hero, cx, weight_lb);
+        hero.break_note = break_note(hero);
     }
     let today_session = today.and_then(|t| plan.row(t));
     let ctx = CallCtx {
@@ -623,20 +624,20 @@ fn working_plan_section(
         .filter(|c| c.fresh())
         .map(|c| c.rec.clone())
         .collect();
-    // One cue per lift: today's in-session add replaces the "next time" add
-    // for the same lift; a "remaining sets" call on an exercise already
+    // One load call per lift: today's in-session one replaces the others for
+    // the same lift; a "remaining sets" call on an exercise already
     // finished today has nothing left to change. A cue's load rides on the
     // row of the call it applies.
     let adjustments: Vec<RankedRow> = call_rows(recommended, &ctx)
         .into_iter()
         .filter(|(r, _)| {
-            !next_time_add_superseded(r, &fresh)
+            !cues.iter().any(|c| c.replaces(r))
                 && !today_session.is_some_and(|ts| remaining_sets_call_spent(r, ts))
         })
         .chain(call_rows(&fresh, &ctx))
         .map(|(r, mut view)| {
             if let Some(c) = cues.iter().rfind(|c| c.rec == *r) {
-                view.suggested_load_kg = c.load_kg;
+                c.apply_to(&mut view);
             }
             RankedRow {
                 view,
@@ -646,6 +647,25 @@ fn working_plan_section(
         })
         .collect();
     (plan, adjustments)
+}
+
+/// The next session's face line after a break (CAL-REENTRY-001): it steps back,
+/// and one max-reps set can move it up. A session an adjustment eases asks for no
+/// max set.
+fn break_note(row: &PlanRow) -> Option<String> {
+    let stepped = || {
+        row.items
+            .iter()
+            .filter(|it| !it.done)
+            .filter_map(|it| it.reentry)
+            .filter(|r| r.steps > 0)
+    };
+    stepped().next()?;
+    let mut note = "Starts easier after your break.".to_string();
+    if row.adjustment.is_none() && stepped().any(|r| r.retest) {
+        note.push_str(" One max-reps set moves you back up quickly.");
+    }
+    Some(note)
 }
 
 /// The plan rows as `view()` works them, before rendering: the working

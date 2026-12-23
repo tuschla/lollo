@@ -9,6 +9,7 @@
   "lifts": [
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -17,7 +18,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1726509600,
       "entry_id": 1,
       "hold_sec": null,
@@ -25,6 +26,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -33,7 +35,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1726509600,
       "entry_id": 2,
       "hold_sec": null,
@@ -41,6 +43,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -49,7 +52,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1726509600,
       "entry_id": 3,
       "hold_sec": null,
@@ -57,6 +60,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -65,7 +69,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1726509600,
       "entry_id": 4,
       "hold_sec": null,
@@ -73,6 +77,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -81,7 +86,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1726509600,
       "entry_id": 5,
       "hold_sec": null,
@@ -89,6 +94,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -97,7 +103,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1726509600,
       "entry_id": 6,
       "hold_sec": null,
@@ -105,6 +111,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -113,7 +120,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1726682400,
       "entry_id": 7,
       "hold_sec": null,
@@ -121,6 +128,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -129,7 +137,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1726682400,
       "entry_id": 8,
       "hold_sec": null,
@@ -137,6 +145,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -145,7 +154,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1726682400,
       "entry_id": 9,
       "hold_sec": null,
@@ -153,6 +162,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -161,7 +171,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1726855200,
       "entry_id": 10,
       "hold_sec": null,
@@ -188,6 +198,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -196,7 +207,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1726855200,
       "entry_id": 11,
       "hold_sec": null,
@@ -204,6 +215,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -212,7 +224,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1726855200,
       "entry_id": 12,
       "hold_sec": null,
@@ -220,6 +232,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -228,7 +241,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1727114400,
       "entry_id": 13,
       "hold_sec": null,
@@ -236,6 +249,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -244,7 +258,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1727114400,
       "entry_id": 14,
       "hold_sec": null,
@@ -252,6 +266,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -260,7 +275,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1727114400,
       "entry_id": 15,
       "hold_sec": null,
@@ -268,6 +283,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -276,7 +292,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1727114400,
       "entry_id": 16,
       "hold_sec": null,
@@ -284,6 +300,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -292,7 +309,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1727114400,
       "entry_id": 17,
       "hold_sec": null,
@@ -300,6 +317,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -308,7 +326,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1727114400,
       "entry_id": 18,
       "hold_sec": null,
@@ -316,6 +334,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -324,7 +343,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1727287200,
       "entry_id": 19,
       "hold_sec": null,
@@ -332,6 +351,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -340,7 +360,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1727287200,
       "entry_id": 20,
       "hold_sec": null,
@@ -348,6 +368,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -356,7 +377,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1727287200,
       "entry_id": 21,
       "hold_sec": null,
@@ -364,6 +385,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -372,7 +394,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1727460000,
       "entry_id": 22,
       "hold_sec": null,
@@ -380,6 +402,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -388,7 +411,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1727460000,
       "entry_id": 23,
       "hold_sec": null,
@@ -396,6 +419,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -404,7 +428,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1727460000,
       "entry_id": 24,
       "hold_sec": null,
@@ -412,6 +436,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -420,7 +445,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1727719200,
       "entry_id": 25,
       "hold_sec": null,
@@ -428,6 +453,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -436,7 +462,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1727719200,
       "entry_id": 26,
       "hold_sec": null,
@@ -444,6 +470,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 12,
       "rpe": 8.0,
@@ -452,7 +479,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 12 @RPE8.0 → e1RM 0kg (~68%1RM, 2.0 RIR)",
+      "summary": "Push-up - 12 reps, 2 reps left",
       "observed_at": 1727719200,
       "entry_id": 27,
       "hold_sec": null,
@@ -460,6 +487,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -468,7 +496,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1727719200,
       "entry_id": 28,
       "hold_sec": null,
@@ -476,6 +504,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -484,7 +513,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1727719200,
       "entry_id": 29,
       "hold_sec": null,
@@ -492,6 +521,7 @@
     },
     {
       "exercise": "Pull-up",
+      "exercise_key": "full pull-up",
       "weight_kg": 0.0,
       "reps": 6,
       "rpe": 8.0,
@@ -500,7 +530,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Pull-up 0kg × 6 @RPE8.0 → e1RM 0kg (~79%1RM, 2.0 RIR)",
+      "summary": "Pull-up - 6 reps, 2 reps left",
       "observed_at": 1727719200,
       "entry_id": 30,
       "hold_sec": null,
@@ -508,6 +538,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -516,7 +547,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1727892000,
       "entry_id": 31,
       "hold_sec": null,
@@ -524,6 +555,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -532,7 +564,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1727892000,
       "entry_id": 32,
       "hold_sec": null,
@@ -540,6 +572,7 @@
     },
     {
       "exercise": "Squat",
+      "exercise_key": "squat",
       "weight_kg": 0.0,
       "reps": 20,
       "rpe": 8.0,
@@ -548,7 +581,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Squat 0kg × 20 @RPE8.0 → e1RM 0kg (~58%1RM, 2.0 RIR)",
+      "summary": "Squat - 20 reps, 2 reps left",
       "observed_at": 1727892000,
       "entry_id": 33,
       "hold_sec": null,
@@ -556,6 +589,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -564,7 +598,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1728064800,
       "entry_id": 34,
       "hold_sec": null,
@@ -572,6 +606,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -580,7 +615,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1728064800,
       "entry_id": 35,
       "hold_sec": null,
@@ -588,6 +623,7 @@
     },
     {
       "exercise": "Push-up",
+      "exercise_key": "full push-up",
       "weight_kg": 0.0,
       "reps": 14,
       "rpe": 8.0,
@@ -596,7 +632,7 @@
       "rir": 2.0,
       "rpe_recorded": true,
       "cross_check": null,
-      "summary": "Push-up 0kg × 14 @RPE8.0 → e1RM 0kg (~65%1RM, 2.0 RIR)",
+      "summary": "Push-up - 14 reps, 2 reps left",
       "observed_at": 1728064800,
       "entry_id": 36,
       "hold_sec": null,
@@ -604,6 +640,7 @@
     },
     {
       "exercise": "Plank",
+      "exercise_key": "front plank",
       "weight_kg": 0.0,
       "reps": 0,
       "rpe": 7.0,
@@ -1872,7 +1909,7 @@
         "run_head_km": null
       },
       {
-        "summary": "Bench dip: 5×8–12 · 0–1 reps left",
+        "summary": "Bench dip: 5×8–12",
         "kind": "lift",
         "exercise": "Bench dip",
         "sets": 5,
@@ -1881,7 +1918,7 @@
         "load_kg": null,
         "rest_sec": 180,
         "timed_hold": false,
-        "target_rpe": 9.0,
+        "target_rpe": null,
         "last_set": null,
         "suggested_load_kg": null,
         "plates_per_side": [],
@@ -1902,8 +1939,8 @@
           "basis": [
             "Step 1/6 of the dip progression.",
             "Reaching 12 reps on every set on 2 sessions in a row moves you up to Foot-supported dip.",
-            "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-            "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+            "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+            "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
             "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
             "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
           ],
@@ -1935,7 +1972,7 @@
         },
         "run_structure": null,
         "face_name": "Bench dip",
-        "face_detail": "5×8–12 · 0–1 reps left",
+        "face_detail": "5×8–12",
         "face_lead": "5×8–12",
         "run_head": "",
         "run_head_km": null
@@ -2015,7 +2052,7 @@
         "run_head_km": null
       },
       {
-        "summary": "High-incline row: 5×8–12 · 0–1 reps left",
+        "summary": "High-incline row: 5×8–12",
         "kind": "lift",
         "exercise": "High-incline row",
         "sets": 5,
@@ -2024,7 +2061,7 @@
         "load_kg": null,
         "rest_sec": 180,
         "timed_hold": false,
-        "target_rpe": 9.0,
+        "target_rpe": null,
         "last_set": null,
         "suggested_load_kg": null,
         "plates_per_side": [],
@@ -2045,8 +2082,8 @@
           "basis": [
             "Step 1/7 of the row progression.",
             "Reaching 12 reps on every set on 2 sessions in a row moves you up to Inclined body row.",
-            "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-            "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+            "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+            "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
             "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
             "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
           ],
@@ -2078,13 +2115,13 @@
         },
         "run_structure": null,
         "face_name": "High-incline row",
-        "face_detail": "5×8–12 · 0–1 reps left",
+        "face_detail": "5×8–12",
         "face_lead": "5×8–12",
         "run_head": "",
         "run_head_km": null
       },
       {
-        "summary": "Assisted squat: 5×8–12 · 0–1 reps left",
+        "summary": "Assisted squat: 5×8–12",
         "kind": "lift",
         "exercise": "Assisted squat",
         "sets": 5,
@@ -2093,7 +2130,7 @@
         "load_kg": null,
         "rest_sec": 180,
         "timed_hold": false,
-        "target_rpe": 9.0,
+        "target_rpe": null,
         "last_set": null,
         "suggested_load_kg": null,
         "plates_per_side": [],
@@ -2114,8 +2151,8 @@
           "basis": [
             "Step 1/7 of the squat progression.",
             "Reaching 12 reps on every set on 2 sessions in a row moves you up to Bodyweight squat.",
-            "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-            "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+            "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+            "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
             "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
             "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
           ],
@@ -2147,13 +2184,13 @@
         },
         "run_structure": null,
         "face_name": "Assisted squat",
-        "face_detail": "5×8–12 · 0–1 reps left",
+        "face_detail": "5×8–12",
         "face_lead": "5×8–12",
         "run_head": "",
         "run_head_km": null
       },
       {
-        "summary": "Glute bridge: 5×10–15 · 0–1 reps left",
+        "summary": "Glute bridge: 5×10–15",
         "kind": "lift",
         "exercise": "Glute bridge",
         "sets": 5,
@@ -2162,7 +2199,7 @@
         "load_kg": null,
         "rest_sec": 180,
         "timed_hold": false,
-        "target_rpe": 9.0,
+        "target_rpe": null,
         "last_set": null,
         "suggested_load_kg": null,
         "plates_per_side": [],
@@ -2183,8 +2220,8 @@
           "basis": [
             "Step 1/8 of the hips and hamstrings progression.",
             "Reaching 15 reps on every set on 2 sessions in a row moves you up to Single-leg glute bridge.",
-            "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-            "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+            "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+            "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
             "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
             "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 10 clean reps, or log one all-out set and the plan places you."
           ],
@@ -2216,7 +2253,7 @@
         },
         "run_structure": null,
         "face_name": "Glute bridge",
-        "face_detail": "5×10–15 · 0–1 reps left",
+        "face_detail": "5×10–15",
         "face_lead": "5×10–15",
         "run_head": "",
         "run_head_km": null
@@ -2374,7 +2411,7 @@
           "run_head_km": null
         },
         {
-          "summary": "Bench dip: 5×8–12 · 0–1 reps left",
+          "summary": "Bench dip: 5×8–12",
           "kind": "lift",
           "exercise": "Bench dip",
           "sets": 5,
@@ -2383,7 +2420,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -2404,8 +2441,8 @@
             "basis": [
               "Step 1/6 of the dip progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Foot-supported dip.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -2437,7 +2474,7 @@
           },
           "run_structure": null,
           "face_name": "Bench dip",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -2517,7 +2554,7 @@
           "run_head_km": null
         },
         {
-          "summary": "High-incline row: 5×8–12 · 0–1 reps left",
+          "summary": "High-incline row: 5×8–12",
           "kind": "lift",
           "exercise": "High-incline row",
           "sets": 5,
@@ -2526,7 +2563,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -2547,8 +2584,8 @@
             "basis": [
               "Step 1/7 of the row progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Inclined body row.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -2580,13 +2617,13 @@
           },
           "run_structure": null,
           "face_name": "High-incline row",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Assisted squat: 5×8–12 · 0–1 reps left",
+          "summary": "Assisted squat: 5×8–12",
           "kind": "lift",
           "exercise": "Assisted squat",
           "sets": 5,
@@ -2595,7 +2632,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -2616,8 +2653,8 @@
             "basis": [
               "Step 1/7 of the squat progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Bodyweight squat.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -2649,13 +2686,13 @@
           },
           "run_structure": null,
           "face_name": "Assisted squat",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Glute bridge: 5×10–15 · 0–1 reps left",
+          "summary": "Glute bridge: 5×10–15",
           "kind": "lift",
           "exercise": "Glute bridge",
           "sets": 5,
@@ -2664,7 +2701,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -2685,8 +2722,8 @@
             "basis": [
               "Step 1/8 of the hips and hamstrings progression.",
               "Reaching 15 reps on every set on 2 sessions in a row moves you up to Single-leg glute bridge.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 10 clean reps, or log one all-out set and the plan places you."
             ],
@@ -2718,7 +2755,7 @@
           },
           "run_structure": null,
           "face_name": "Glute bridge",
-          "face_detail": "5×10–15 · 0–1 reps left",
+          "face_detail": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -3029,7 +3066,7 @@
           "run_head_km": null
         },
         {
-          "summary": "High-incline row: 5×8–12 · 0–1 reps left",
+          "summary": "High-incline row: 5×8–12",
           "kind": "lift",
           "exercise": "High-incline row",
           "sets": 5,
@@ -3038,7 +3075,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3059,8 +3096,8 @@
             "basis": [
               "Step 1/7 of the row progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Inclined body row.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3092,13 +3129,13 @@
           },
           "run_structure": null,
           "face_name": "High-incline row",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Assisted squat: 5×8–12 · 0–1 reps left",
+          "summary": "Assisted squat: 5×8–12",
           "kind": "lift",
           "exercise": "Assisted squat",
           "sets": 5,
@@ -3107,7 +3144,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3128,8 +3165,8 @@
             "basis": [
               "Step 1/7 of the squat progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Bodyweight squat.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3161,13 +3198,13 @@
           },
           "run_structure": null,
           "face_name": "Assisted squat",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Glute bridge: 5×10–15 · 0–1 reps left",
+          "summary": "Glute bridge: 5×10–15",
           "kind": "lift",
           "exercise": "Glute bridge",
           "sets": 5,
@@ -3176,7 +3213,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3197,8 +3234,8 @@
             "basis": [
               "Step 1/8 of the hips and hamstrings progression.",
               "Reaching 15 reps on every set on 2 sessions in a row moves you up to Single-leg glute bridge.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 10 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3230,7 +3267,7 @@
           },
           "run_structure": null,
           "face_name": "Glute bridge",
-          "face_detail": "5×10–15 · 0–1 reps left",
+          "face_detail": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -3335,7 +3372,7 @@
           "run_head_km": null
         },
         {
-          "summary": "Bench dip: 5×8–12 · 0–1 reps left",
+          "summary": "Bench dip: 5×8–12",
           "kind": "lift",
           "exercise": "Bench dip",
           "sets": 5,
@@ -3344,7 +3381,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3365,8 +3402,8 @@
             "basis": [
               "Step 1/6 of the dip progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Foot-supported dip.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3398,7 +3435,7 @@
           },
           "run_structure": null,
           "face_name": "Bench dip",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -3478,7 +3515,7 @@
           "run_head_km": null
         },
         {
-          "summary": "High-incline row: 5×8–12 · 0–1 reps left",
+          "summary": "High-incline row: 5×8–12",
           "kind": "lift",
           "exercise": "High-incline row",
           "sets": 5,
@@ -3487,7 +3524,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3508,8 +3545,8 @@
             "basis": [
               "Step 1/7 of the row progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Inclined body row.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3541,13 +3578,13 @@
           },
           "run_structure": null,
           "face_name": "High-incline row",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Assisted squat: 5×8–12 · 0–1 reps left",
+          "summary": "Assisted squat: 5×8–12",
           "kind": "lift",
           "exercise": "Assisted squat",
           "sets": 5,
@@ -3556,7 +3593,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3577,8 +3614,8 @@
             "basis": [
               "Step 1/7 of the squat progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Bodyweight squat.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3610,13 +3647,13 @@
           },
           "run_structure": null,
           "face_name": "Assisted squat",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Glute bridge: 5×10–15 · 0–1 reps left",
+          "summary": "Glute bridge: 5×10–15",
           "kind": "lift",
           "exercise": "Glute bridge",
           "sets": 5,
@@ -3625,7 +3662,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3646,8 +3683,8 @@
             "basis": [
               "Step 1/8 of the hips and hamstrings progression.",
               "Reaching 15 reps on every set on 2 sessions in a row moves you up to Single-leg glute bridge.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 10 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3679,7 +3716,7 @@
           },
           "run_structure": null,
           "face_name": "Glute bridge",
-          "face_detail": "5×10–15 · 0–1 reps left",
+          "face_detail": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -3866,7 +3903,7 @@
           "run_head_km": null
         },
         {
-          "summary": "Bench dip: 5×8–12 · 0–1 reps left",
+          "summary": "Bench dip: 5×8–12",
           "kind": "lift",
           "exercise": "Bench dip",
           "sets": 5,
@@ -3875,7 +3912,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -3896,8 +3933,8 @@
             "basis": [
               "Step 1/6 of the dip progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Foot-supported dip.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -3929,7 +3966,7 @@
           },
           "run_structure": null,
           "face_name": "Bench dip",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -4007,7 +4044,7 @@
           "run_head_km": null
         },
         {
-          "summary": "High-incline row: 5×8–12 · 0–1 reps left",
+          "summary": "High-incline row: 5×8–12",
           "kind": "lift",
           "exercise": "High-incline row",
           "sets": 5,
@@ -4016,7 +4053,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4037,8 +4074,8 @@
             "basis": [
               "Step 1/7 of the row progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Inclined body row.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -4070,13 +4107,13 @@
           },
           "run_structure": null,
           "face_name": "High-incline row",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Assisted squat: 5×8–12 · 0–1 reps left",
+          "summary": "Assisted squat: 5×8–12",
           "kind": "lift",
           "exercise": "Assisted squat",
           "sets": 5,
@@ -4085,7 +4122,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4106,8 +4143,8 @@
             "basis": [
               "Step 1/7 of the squat progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Bodyweight squat.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -4139,13 +4176,13 @@
           },
           "run_structure": null,
           "face_name": "Assisted squat",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Glute bridge: 5×10–15 · 0–1 reps left",
+          "summary": "Glute bridge: 5×10–15",
           "kind": "lift",
           "exercise": "Glute bridge",
           "sets": 5,
@@ -4154,7 +4191,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4175,8 +4212,8 @@
             "basis": [
               "Step 1/8 of the hips and hamstrings progression.",
               "Reaching 15 reps on every set on 2 sessions in a row moves you up to Single-leg glute bridge.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 10 clean reps, or log one all-out set and the plan places you."
             ],
@@ -4208,7 +4245,7 @@
           },
           "run_structure": null,
           "face_name": "Glute bridge",
-          "face_detail": "5×10–15 · 0–1 reps left",
+          "face_detail": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -4517,7 +4554,7 @@
           "run_head_km": null
         },
         {
-          "summary": "High-incline row: 5×8–12 · 0–1 reps left",
+          "summary": "High-incline row: 5×8–12",
           "kind": "lift",
           "exercise": "High-incline row",
           "sets": 5,
@@ -4526,7 +4563,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4547,8 +4584,8 @@
             "basis": [
               "Step 1/7 of the row progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Inclined body row.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -4580,13 +4617,13 @@
           },
           "run_structure": null,
           "face_name": "High-incline row",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Assisted squat: 5×8–12 · 0–1 reps left",
+          "summary": "Assisted squat: 5×8–12",
           "kind": "lift",
           "exercise": "Assisted squat",
           "sets": 5,
@@ -4595,7 +4632,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4616,8 +4653,8 @@
             "basis": [
               "Step 1/7 of the squat progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Bodyweight squat.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -4649,13 +4686,13 @@
           },
           "run_structure": null,
           "face_name": "Assisted squat",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Glute bridge: 5×10–15 · 0–1 reps left",
+          "summary": "Glute bridge: 5×10–15",
           "kind": "lift",
           "exercise": "Glute bridge",
           "sets": 5,
@@ -4664,7 +4701,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4685,8 +4722,8 @@
             "basis": [
               "Step 1/8 of the hips and hamstrings progression.",
               "Reaching 15 reps on every set on 2 sessions in a row moves you up to Single-leg glute bridge.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 10 clean reps, or log one all-out set and the plan places you."
             ],
@@ -4718,7 +4755,7 @@
           },
           "run_structure": null,
           "face_name": "Glute bridge",
-          "face_detail": "5×10–15 · 0–1 reps left",
+          "face_detail": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -4823,7 +4860,7 @@
           "run_head_km": null
         },
         {
-          "summary": "Bench dip: 5×8–12 · 0–1 reps left",
+          "summary": "Bench dip: 5×8–12",
           "kind": "lift",
           "exercise": "Bench dip",
           "sets": 5,
@@ -4832,7 +4869,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4853,8 +4890,8 @@
             "basis": [
               "Step 1/6 of the dip progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Foot-supported dip.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -4886,7 +4923,7 @@
           },
           "run_structure": null,
           "face_name": "Bench dip",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
@@ -4964,7 +5001,7 @@
           "run_head_km": null
         },
         {
-          "summary": "High-incline row: 5×8–12 · 0–1 reps left",
+          "summary": "High-incline row: 5×8–12",
           "kind": "lift",
           "exercise": "High-incline row",
           "sets": 5,
@@ -4973,7 +5010,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -4994,8 +5031,8 @@
             "basis": [
               "Step 1/7 of the row progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Inclined body row.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -5027,13 +5064,13 @@
           },
           "run_structure": null,
           "face_name": "High-incline row",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Assisted squat: 5×8–12 · 0–1 reps left",
+          "summary": "Assisted squat: 5×8–12",
           "kind": "lift",
           "exercise": "Assisted squat",
           "sets": 5,
@@ -5042,7 +5079,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -5063,8 +5100,8 @@
             "basis": [
               "Step 1/7 of the squat progression.",
               "Reaching 12 reps on every set on 2 sessions in a row moves you up to Bodyweight squat.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 8 clean reps, or log one all-out set and the plan places you."
             ],
@@ -5096,13 +5133,13 @@
           },
           "run_structure": null,
           "face_name": "Assisted squat",
-          "face_detail": "5×8–12 · 0–1 reps left",
+          "face_detail": "5×8–12",
           "face_lead": "5×8–12",
           "run_head": "",
           "run_head_km": null
         },
         {
-          "summary": "Glute bridge: 5×10–15 · 0–1 reps left",
+          "summary": "Glute bridge: 5×10–15",
           "kind": "lift",
           "exercise": "Glute bridge",
           "sets": 5,
@@ -5111,7 +5148,7 @@
           "load_kg": null,
           "rest_sec": 180,
           "timed_hold": false,
-          "target_rpe": 9.0,
+          "target_rpe": null,
           "last_set": null,
           "suggested_load_kg": null,
           "plates_per_side": [],
@@ -5132,8 +5169,8 @@
             "basis": [
               "Step 1/8 of the hips and hamstrings progression.",
               "Reaching 15 reps on every set on 2 sessions in a row moves you up to Single-leg glute bridge.",
-              "This step goes by reps, not reps left: reps-left guesses are least accurate on high-rep sets.",
-              "Easy versions like this only build muscle when taken close to your limit, so this one asks for fewer reps left than some harder steps.",
+              "Only the reps count for that, not your reps-left rating: reps-left guesses are least accurate on high-rep sets.",
+              "Easy versions like this only build muscle when taken close to your limit, so end each set close to your last good rep.",
               "Managing 16+ reps on every set means this step is too easy: you skip ahead after one session.",
               "If this movement is new to you, choose Easier or Harder to start at the hardest version you can do for at least 10 clean reps, or log one all-out set and the plan places you."
             ],
@@ -5165,7 +5202,7 @@
           },
           "run_structure": null,
           "face_name": "Glute bridge",
-          "face_detail": "5×10–15 · 0–1 reps left",
+          "face_detail": "5×10–15",
           "face_lead": "5×10–15",
           "run_head": "",
           "run_head_km": null
@@ -5871,7 +5908,7 @@
   ],
   "lift_records": [
     {
-      "key": "push-up",
+      "key": "full push-up",
       "exercise": "Push-up",
       "kind": "reps",
       "measure": "most reps",
@@ -5911,7 +5948,7 @@
       ]
     },
     {
-      "key": "pull-up",
+      "key": "full pull-up",
       "exercise": "Pull-up",
       "kind": "reps",
       "measure": "most reps",
@@ -5967,7 +6004,7 @@
       ]
     },
     {
-      "key": "plank",
+      "key": "front plank",
       "exercise": "Plank",
       "kind": "hold",
       "measure": "longest hold",

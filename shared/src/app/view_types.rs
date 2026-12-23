@@ -1694,6 +1694,10 @@ pub struct SessionPlanView {
     /// a same-discipline session done on a nearby day of the week (a swap or a
     /// shift) is credited to it.
     pub credited_from_epoch_day: Option<i64>,
+    /// The next session: one line for its face when it steps back after a
+    /// break (CAL-REENTRY-001), and how to move back up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub break_note: Option<String>,
     /// The index in `items` of a run session's run item: the first open item
     /// with a target or a structure, else the first open item. `None` for a
     /// lift or rest day, or once every item is done.

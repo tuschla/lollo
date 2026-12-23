@@ -8,6 +8,7 @@ use std::ops::{Deref, DerefMut};
 use crate::app::view_types::{
     AdjustmentView, PlanIntensity, PrescriptionView, SessionPlanView, SessionStatus,
 };
+use crate::calisthenics::Reentry;
 use crate::profile::DistanceUnit;
 use crate::schema::{RunSessionType, SessionType};
 
@@ -35,6 +36,14 @@ pub(crate) struct PlanItem {
     /// The target is an RPE (`intensity_label` "RPE 8", `target_rpe` its
     /// value), so the face phrases it as reps left.
     pub(crate) rpe_target: bool,
+    /// A bodyweight step taken to the last good rep whose reps alone move it up
+    /// (CAL-RIR-ACC-001): the face states no reps left. A cap that adds a
+    /// reserve clears it.
+    pub(crate) by_reps: bool,
+    /// The load the day showed before the item's own first set cut it.
+    pub(crate) load_before_cue_kg: Option<f64>,
+    /// The step back after a break from this exercise (CAL-REENTRY-001).
+    pub(crate) reentry: Option<Reentry>,
     /// The heaviest weight already lifted on this movement for at least
     /// `reps_low` reps in the recent anchor window, before this day: the load a
     /// held day (ready-upd-001, no load added) may not exceed.
@@ -53,6 +62,24 @@ pub(crate) struct PlanItem {
     /// The figures `run_target` was resolved from, so a downgrade re-derives
     /// the easy band from them.
     pub(crate) target_anchor: Option<TargetAnchor>,
+}
+
+/// A weight this much over the planned one is heavier, not rounding: less than
+/// the smallest plate step.
+const ABOVE_PLAN_KG: f64 = 0.5;
+
+impl PlanItem {
+    /// The load the day planned for the item, whatever its own first set
+    /// changed since.
+    pub(crate) fn planned_load_kg(&self) -> Option<f64> {
+        self.load_before_cue_kg.or(self.load_kg)
+    }
+
+    /// Whether `kg` is heavier than the day planned.
+    pub(crate) fn above_plan(&self, kg: f64) -> bool {
+        self.planned_load_kg()
+            .is_some_and(|planned| kg > planned + ABOVE_PLAN_KG)
+    }
 }
 
 impl Deref for PlanItem {
@@ -129,6 +156,7 @@ pub(crate) struct PlanRow {
     pub(crate) move_note: Option<String>,
     pub(crate) move_blocked_reason: Option<String>,
     pub(crate) credited_from_epoch_day: Option<i64>,
+    pub(crate) break_note: Option<String>,
 }
 
 impl PlanRow {
@@ -146,6 +174,7 @@ impl PlanRow {
             move_note: self.move_note,
             move_blocked_reason: self.move_blocked_reason,
             credited_from_epoch_day: self.credited_from_epoch_day,
+            break_note: self.break_note,
             run_item: None,
             adjustment_on_item: false,
         }

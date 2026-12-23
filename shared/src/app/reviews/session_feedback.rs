@@ -785,11 +785,14 @@ fn neutral_message(m: &MessageCtx) -> String {
                 .detail()
                 .and_then(|o| m.other_weight_next(o))
                 .unwrap_or_else(|| "Keep the same weight next time.".to_string());
-            format!(
-                "{who} felt harder than planned ({}, target {}). {next}",
-                reserve(a),
-                reserve(t)
-            )
+            let (did, target) = (reserve(a), reserve(t));
+            match m.detail().filter(|o| o.above_plan).and_then(|o| o.load_kg) {
+                Some(kg) => format!(
+                    "{who} at {}, heavier than planned, ended with {did} (target {target}). {next}",
+                    fmt_weight(kg, m.weight_lb)
+                ),
+                None => format!("{who} felt harder than planned ({did}, target {target}). {next}"),
+            }
         }
         _ => "Session logged. Nothing to adjust from it.".to_string(),
     }

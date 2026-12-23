@@ -1105,3 +1105,122 @@ fn eased_items_basis_states_the_face_reps_left() {
     }
     assert!(checked >= 1, "an eased pick-a-weight item today");
 }
+
+/// The squat planned today and, after one set of `over` kg above its plan at
+/// `rpe`, the view.
+fn first_set_over_plan(over: f64, rpe: f64) -> (PrescriptionView, ViewModel) {
+    let (app, mut model) = planned_strength_model(true);
+    let it = loaded_item(&app, &model);
+    let reps = u32::from(it.reps_low.max(1));
+    let kg = it.load_kg.unwrap() + over;
+    log(
+        &app,
+        &mut model,
+        &it.exercise,
+        set(kg, reps, rpe, MON * DAY_SEC + 3_600),
+    );
+    let vm = app.view(&model);
+    (it, vm)
+}
+
+/// Heavier than planned to the last rep, and a new best estimated max: one
+/// call, for the load its button offers (autoreg-001 to 003 decide the
+/// remaining sets). It does not call a weight the lifter chose "harder than
+/// planned".
+#[test]
+fn a_hard_set_above_the_plan_gets_one_call_for_the_offered_load() {
+    let (it, vm) = first_set_over_plan(20.0, 10.0);
+    let rows = rows_for(&vm, &it.exercise);
+    assert_eq!(rows.len(), 1, "{rows:#?}");
+    let to = rows[0].suggested_load_kg.expect("a load for the button");
+    let planned = it.load_kg.unwrap();
+    assert!(to < planned + 20.0, "{to}");
+    let text = &rows[0].summary;
+    assert!(
+        text.contains(&format!(
+            "you lifted {} kg with no reps left",
+            planned + 20.0
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("The plan was {planned} kg")),
+        "{text}"
+    );
+    assert!(
+        text.ends_with(&format!("Use {to} kg for the remaining sets.")),
+        "{text}"
+    );
+    let json = vm_json(&vm);
+    assert!(!json.contains("harder than planned"));
+    assert!(!json.contains("beat your recent best"));
+    let after = hero_item(&vm, &it.exercise);
+    assert_eq!(after.load_kg, Some(to));
+    assert_eq!(after.adjusted_note, format!("remaining sets at {to} kg"));
+}
+
+/// On target and above the recent best: the first set holds the load
+/// (autoreg-003), so the advice for next time offers no weight now.
+#[test]
+fn a_best_on_target_is_advice_for_next_time_without_a_button() {
+    let (app, mut model) = planned_strength_model(true);
+    let it = loaded_item(&app, &model);
+    let reps = u32::from(it.reps_low.max(1));
+    let rpe = it.target_rpe.unwrap();
+    log(
+        &app,
+        &mut model,
+        &it.exercise,
+        set(it.load_kg.unwrap() + 20.0, reps, rpe, MON * DAY_SEC + 3_600),
+    );
+    let vm = app.view(&model);
+    let rows = rows_for(&vm, &it.exercise);
+    assert_eq!(rows.len(), 1, "{rows:#?}");
+    assert!(rows[0].summary.contains("next time"), "{}", rows[0].summary);
+    assert_eq!(rows[0].suggested_load_kg, None);
+    assert_eq!(hero_item(&vm, &it.exercise).adjusted_note, "");
+}
+
+/// A held day adds no load (ready-upd-001): the lighter weight offered after a
+/// set above the plan stays at or under the plan.
+#[test]
+fn a_held_day_offers_no_more_than_the_plan_after_a_set_above_it() {
+    let (app, mut model) = planned_strength_model(true);
+    report_low_hrv(&app, &mut model);
+    let it = loaded_item(&app, &model);
+    let planned = it.load_kg.unwrap();
+    log(
+        &app,
+        &mut model,
+        &it.exercise,
+        set(
+            planned + 20.0,
+            u32::from(it.reps_low.max(1)),
+            10.0,
+            MON * DAY_SEC + 3_600,
+        ),
+    );
+    let to = hero_item(&app.view(&model), &it.exercise).load_kg.unwrap();
+    assert!(to <= planned, "{to} on a day held at {planned}");
+}
+
+/// After a hard first set and a failed second one the newest word counts: one
+/// call, to stop or to drop below the weight that failed.
+#[test]
+fn a_failed_later_set_replaces_the_first_sets_call() {
+    let (app, mut model) = planned_strength_model(true);
+    let it = loaded_item(&app, &model);
+    let (load, reps) = (it.load_kg.unwrap(), u32::from(it.reps_low.max(2)));
+    for (k, reps) in [reps, reps - 1].into_iter().enumerate() {
+        let at = MON * DAY_SEC + 3_600 + 300 * k as i64;
+        log(&app, &mut model, &it.exercise, set(load, reps, 10.0, at));
+    }
+    let vm = app.view(&model);
+    let with_load: Vec<_> = rows_for(&vm, &it.exercise)
+        .into_iter()
+        .filter(|a| a.suggested_load_kg.is_some() || a.suggests_end_exercise)
+        .collect();
+    assert_eq!(with_load.len(), 1, "{with_load:#?}");
+    assert!(with_load[0].suggests_end_exercise);
+    assert!(with_load[0].suggested_load_kg.is_some_and(|to| to < load));
+}

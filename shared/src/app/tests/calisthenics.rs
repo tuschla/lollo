@@ -575,3 +575,120 @@ fn placement_beyond_the_equipment_moves_to_a_feasible_rung_and_says_so() {
     assert_eq!(push.placed_rung, None);
     assert!(push.equipment_note.is_empty());
 }
+
+/// The next session's face after a long break: one line that it starts easier
+/// and how to move back up. Two to eight weeks off ask for no test set, and
+/// neither does a session that is eased today.
+#[test]
+fn the_face_says_that_the_plan_starts_easier_after_a_break() {
+    let note = |back: i64, eased: bool| {
+        let (app, mut model) = planned_on(calisthenics_profile(), [], MON);
+        log_sets(&app, &mut model, "Full push-up", 3, 6, 8.0, MON - back);
+        if eased {
+            app.update(
+                Event::SubmitReadiness(ReadinessInput {
+                    observed_at: MON * DAY_SEC + 60,
+                    ..input(ReadinessSignal::HrvLnRmssd, -0.8)
+                }),
+                &mut model,
+            )
+            .expect_only_render();
+        }
+        app.view(&model).next_session.unwrap().break_note
+    };
+    let easier = "Starts easier after your break.";
+    let test = format!("{easier} One max-reps set moves you back up quickly.");
+    assert_eq!(note(64, false), Some(test));
+    assert_eq!(note(30, false).as_deref(), Some(easier));
+    assert_eq!(note(64, true).as_deref(), Some(easier));
+    assert_eq!(note(5, false), None);
+}
+
+/// A step that goes by reps states no reps left on its face or as a target. A
+/// readiness cap asks for a reserve, which is then shown.
+#[test]
+fn a_step_that_goes_by_reps_states_no_reps_left() {
+    let profile = Profile {
+        lift_goal: LiftGoal::Hypertrophy,
+        ..calisthenics_profile()
+    };
+    let (app, mut model) = planned_on(profile, [], MON);
+    log_sets(&app, &mut model, "Wall push-up", 2, 9, 8.0, MON - 3);
+    let it = push_item(&app, &model);
+    assert_eq!(it.exercise, "Wall push-up");
+    assert!(!it.face_detail.contains("left"), "{}", it.face_detail);
+    assert_eq!(it.target_rpe, None);
+    assert!(it.why.basis.contains("Only the reps count"));
+    assert!(it.why.basis.contains("close to your last good rep"));
+    app.update(
+        Event::SubmitReadiness(ReadinessInput {
+            observed_at: MON * DAY_SEC + 60,
+            ..input(ReadinessSignal::HrvLnRmssd, -0.8)
+        }),
+        &mut model,
+    )
+    .expect_only_render();
+    let held = push_item(&app, &model);
+    assert!(
+        held.face_detail.contains("1–2 reps left"),
+        "{}",
+        held.face_detail
+    );
+    assert_eq!(held.target_rpe, Some(8.0));
+}
+
+/// A set without a weight reads as its reps, and the best hold is the longest.
+#[test]
+fn a_finished_bodyweight_session_reads_reps_and_the_longest_hold() {
+    let (app, mut model) = planned_on(calisthenics_profile(), [], MON);
+    let items = day_row(&app, &model, MON).items;
+    let mut at = local_at(MON, 18, 0, 0);
+    let mut log = |ev: Event| {
+        app.update(ev, &mut model).expect_only_render();
+    };
+    for it in &items {
+        for k in 0..u16::from(it.sets) {
+            at += 120;
+            log(if it.timed_hold {
+                // The longest hold comes first.
+                cal_hold(&it.exercise, it.hold_high_sec + 20 - 5 * k, 8.0, at)
+            } else {
+                log_set(&it.exercise, 0.0, u32::from(it.reps_high), 8.0, at)
+            });
+        }
+    }
+    let vm = app.view(&model);
+    let done = vm.session_done.expect("every set is logged");
+    let line = |timed: bool| {
+        let it = items.iter().find(|it| it.timed_hold == timed).unwrap();
+        let row = done.items.iter().find(|d| d.exercise == it.exercise);
+        (it, row.unwrap().summary.clone())
+    };
+    let (it, reps) = line(false);
+    assert!(
+        reps.ends_with(&format!("best {} reps", it.reps_high)),
+        "{reps}"
+    );
+    let (it, hold) = line(true);
+    let longest = format!("best {} s hold", it.hold_high_sec + 20);
+    assert!(hold.ends_with(&longest), "{hold}");
+    let json = vm_json(&app.view(&model));
+    assert!(!json.contains("0 kg ×") && !json.contains("0kg ×"));
+}
+
+/// A hard set without a weight has no load to take off.
+#[test]
+fn a_hard_bodyweight_set_offers_no_lighter_weight() {
+    let (app, mut model) = planned_on(calisthenics_profile(), [], MON);
+    log_sets(&app, &mut model, "Full push-up", 3, 6, 8.0, MON - 3);
+    let it = push_item(&app, &model);
+    let at = local_at(MON, 18, 0, 0);
+    app.update(
+        log_set(&it.exercise, 0.0, u32::from(it.reps_low), 10.0, at),
+        &mut model,
+    )
+    .expect_only_render();
+    let vm = app.view(&model);
+    assert!(vm.adjustments.is_empty(), "{:?}", vm.adjustments);
+    assert_eq!(push_item(&app, &model).adjusted_note, "");
+}

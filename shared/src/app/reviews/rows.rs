@@ -471,28 +471,6 @@ fn push_stall_row(out: &mut Rows, r: &SessionReview) {
     }
 }
 
-/// Whether `r` is a "next time" load add for a lift that already carries an
-/// in-session load add today (`in_session`): the lift shows one cue, the
-/// in-session one, never two different percentages at once.
-pub(in crate::app) fn next_time_add_superseded(
-    r: &AdjustmentCall,
-    in_session: &[AdjustmentCall],
-) -> bool {
-    let Adjustment::ForItem {
-        exercise,
-        adjustment,
-    } = &r.value
-    else {
-        return false;
-    };
-    matches!(adjustment.base(), Adjustment::IncreaseLoadPct(_))
-        && in_session.iter().any(|s| {
-            matches!(&s.value, Adjustment::ForItem { exercise: e, adjustment: a }
-                if matches!(a.base(), Adjustment::IncreaseLoadPct(_))
-                    && crate::exercise::same_movement(e, exercise))
-        })
-}
-
 /// Whether `r` is an item-scoped call about a lift's REMAINING sets today (a
 /// load cut or an effort cap) on an exercise `today` already shows finished:
 /// nothing is left for it to change. A "next time" add stays.

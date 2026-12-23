@@ -176,8 +176,11 @@ pub(super) fn sets_reps_lead(it: &PrescriptionView) -> String {
 
 /// The single reps-left number [`effort_phrase`] shows, if it shows one: a
 /// structured target, or the reserve a %e1RM or RPE target implies. `None`
-/// for a band, a prose target, or no target.
+/// for a band, a prose target, no target, or an item that goes by reps.
 pub(super) fn face_rir(it: &PlanItem) -> Option<i64> {
+    if it.by_reps {
+        return None;
+    }
     let from_rpe = |rpe: f64| crate::strength::rpe_to_rir(rpe).round() as i64;
     match it.intensity {
         PlanIntensity::Rir { rir } => Some(i64::from(rir)),
@@ -215,6 +218,7 @@ fn effort_phrase(it: &PlanItem, load_shown: bool) -> Option<String> {
         return Some(reps_left(n));
     }
     match it.intensity {
+        _ if it.by_reps => None,
         PlanIntensity::RirRange { lo, hi } => Some(rir_band_left(lo, hi)),
         PlanIntensity::PercentE1rm { .. } if load_shown => None,
         _ => Some(it.intensity_label.clone()),

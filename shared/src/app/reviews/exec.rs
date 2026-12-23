@@ -40,6 +40,8 @@ pub(in crate::app) struct LiftOutcome {
     pub(in crate::app) rir_target: Option<u8>,
     /// The load the plan showed for the item that day, kg.
     pub(in crate::app) planned_kg: Option<f64>,
+    /// The top set was heavier than the day's plan.
+    pub(in crate::app) above_plan: bool,
     /// The plan day it was judged on (set for a derived day).
     pub(in crate::app) day: Option<i64>,
 }
@@ -68,8 +70,11 @@ pub(in crate::app) struct DerivedExec {
 /// without one reads its reserve off the Epley inverse (reps achievable at p%
 /// minus the prescribed reps, strength-005); beyond 4 reps in reserve a rating
 /// is too far from failure to judge (feedback-020/022: RIR is trusted within
-/// ~1–3 reps of failure).
+/// ~1–3 reps of failure). An item that goes by reps plans none.
 pub(in crate::app) fn target_rir(it: &PlanItem) -> Option<u8> {
+    if it.by_reps {
+        return None;
+    }
     match it.intensity {
         PlanIntensity::Rir { rir } => Some(rir.clamp(0, 10) as u8),
         PlanIntensity::RirRange { lo, .. } => Some(lo.clamp(0, 10) as u8),
@@ -85,8 +90,8 @@ pub(in crate::app) fn target_rir(it: &PlanItem) -> Option<u8> {
     }
 }
 
-/// The item's top qualifying logged set: heaviest, more reps breaking a load
-/// tie, the later set on a full tie.
+/// The item's top qualifying logged set: heaviest, a longer hold or more reps
+/// breaking a load tie, the later set on a full tie.
 fn top_set(it: &PrescriptionView) -> Option<&ItemSetView> {
     it.logged_sets
         .iter()
@@ -94,6 +99,7 @@ fn top_set(it: &PrescriptionView) -> Option<&ItemSetView> {
         .max_by(|a, b| {
             a.weight_kg
                 .total_cmp(&b.weight_kg)
+                .then(a.hold_sec.cmp(&b.hold_sec))
                 .then(a.reps.cmp(&b.reps))
                 .then((a.observed_at, a.entry_id).cmp(&(b.observed_at, b.entry_id)))
         })
@@ -120,6 +126,7 @@ fn lift_outcome(it: &PlanItem) -> LiftOutcome {
         rir_actual,
         rir_target: target_rir(it),
         planned_kg: it.load_kg,
+        above_plan: top.is_some_and(|s| it.above_plan(s.weight_kg)),
         day: None,
     }
 }

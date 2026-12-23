@@ -1005,9 +1005,11 @@ fn a_day_of_short_sets_is_not_praised_as_hitting_the_target_reps() {
 /// not "the same weight" when the plan sets another one.
 #[test]
 fn a_hard_lift_note_names_the_weight_the_plan_sets_next() {
-    for (rpe, opener) in [
-        (9.0, "felt harder than planned"),
-        (10.0, "with no reps left"),
+    for (rpe, over, opener) in [
+        (9.0, 0.0, "felt harder than planned"),
+        (10.0, 0.0, "with no reps left"),
+        // The lifter chose the weight: it was heavier, not harder, than planned.
+        (9.0, 2.5, "heavier than planned, ended with 1 rep left"),
     ] {
         let baseline = log_set("Bench press", 100.0, 5, 8.0, (POS_MON - 3) * DAY_SEC);
         let (app, mut model) = planned_on(strength_profile(), [baseline], POS_MON);
@@ -1025,7 +1027,7 @@ fn a_hard_lift_note_names_the_weight_the_plan_sets_next() {
             for k in 0..i64::from(item.sets) {
                 let ev = log_set(
                     &item.exercise,
-                    item.load_kg.unwrap_or(60.0),
+                    item.load_kg.unwrap_or(60.0) + if hard { over } else { 0.0 },
                     u32::from(item.reps_high),
                     if hard { rpe } else { 7.0 },
                     POS_MON * DAY_SEC + 17 * HOUR + k * 180,

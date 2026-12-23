@@ -713,6 +713,7 @@ pub(super) fn flatten_session(
         move_note: None,
         move_blocked_reason: None,
         credited_from_epoch_day: None,
+        break_note: None,
     }
 }
 

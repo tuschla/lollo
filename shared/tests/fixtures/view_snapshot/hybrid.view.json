@@ -135,6 +135,7 @@
   "lifts": [
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 110.0,
       "reps": 5,
       "rpe": 8.0,
@@ -160,6 +161,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 110.0,
       "reps": 5,
       "rpe": 8.0,
@@ -185,6 +187,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 110.0,
       "reps": 5,
       "rpe": 8.0,
@@ -210,6 +213,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 80.0,
       "reps": 5,
       "rpe": 8.0,
@@ -235,6 +239,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 80.0,
       "reps": 5,
       "rpe": 8.0,
@@ -260,6 +265,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 80.0,
       "reps": 5,
       "rpe": 8.0,
@@ -285,6 +291,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -310,6 +317,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -335,6 +343,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -360,6 +369,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 140.0,
       "reps": 3,
       "rpe": 8.0,
@@ -385,6 +395,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 140.0,
       "reps": 3,
       "rpe": 8.0,
@@ -410,6 +421,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 140.0,
       "reps": 3,
       "rpe": 8.0,
@@ -435,6 +447,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 112.5,
       "reps": 5,
       "rpe": 8.0,
@@ -479,6 +492,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 112.5,
       "reps": 5,
       "rpe": 8.0,
@@ -504,6 +518,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 112.5,
       "reps": 5,
       "rpe": 8.0,
@@ -529,6 +544,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 82.5,
       "reps": 5,
       "rpe": 8.0,
@@ -573,6 +589,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 82.5,
       "reps": 5,
       "rpe": 8.0,
@@ -598,6 +615,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 82.5,
       "reps": 5,
       "rpe": 8.0,
@@ -623,6 +641,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -648,6 +667,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -673,6 +693,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -698,6 +719,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 142.5,
       "reps": 3,
       "rpe": 8.0,
@@ -742,6 +764,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 142.5,
       "reps": 3,
       "rpe": 8.0,
@@ -767,6 +790,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 142.5,
       "reps": 3,
       "rpe": 8.0,
@@ -792,6 +816,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 115.0,
       "reps": 5,
       "rpe": 8.0,
@@ -836,6 +861,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 115.0,
       "reps": 5,
       "rpe": 8.0,
@@ -861,6 +887,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 115.0,
       "reps": 5,
       "rpe": 8.0,
@@ -886,6 +913,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 85.0,
       "reps": 5,
       "rpe": 8.0,
@@ -930,6 +958,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 85.0,
       "reps": 5,
       "rpe": 8.0,
@@ -955,6 +984,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 85.0,
       "reps": 5,
       "rpe": 8.0,
@@ -980,6 +1010,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -1005,6 +1036,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -1030,6 +1062,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -1055,6 +1088,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 145.0,
       "reps": 3,
       "rpe": 8.0,
@@ -1099,6 +1133,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 145.0,
       "reps": 3,
       "rpe": 8.0,
@@ -1124,6 +1159,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 145.0,
       "reps": 3,
       "rpe": 8.0,
@@ -1149,6 +1185,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 117.5,
       "reps": 5,
       "rpe": 8.0,
@@ -1193,6 +1230,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 117.5,
       "reps": 5,
       "rpe": 8.0,
@@ -1218,6 +1256,7 @@
     },
     {
       "exercise": "Back Squat",
+      "exercise_key": "back squat",
       "weight_kg": 117.5,
       "reps": 5,
       "rpe": 8.0,
@@ -1243,6 +1282,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 87.5,
       "reps": 5,
       "rpe": 8.0,
@@ -1287,6 +1327,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 87.5,
       "reps": 5,
       "rpe": 8.0,
@@ -1312,6 +1353,7 @@
     },
     {
       "exercise": "Bench Press",
+      "exercise_key": "bench press",
       "weight_kg": 87.5,
       "reps": 5,
       "rpe": 8.0,
@@ -1337,6 +1379,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -1362,6 +1405,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -1387,6 +1431,7 @@
     },
     {
       "exercise": "Overhead Press",
+      "exercise_key": "overhead press",
       "weight_kg": 50.0,
       "reps": 6,
       "rpe": 8.0,
@@ -1412,6 +1457,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 147.5,
       "reps": 3,
       "rpe": 8.0,
@@ -1456,6 +1502,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 147.5,
       "reps": 3,
       "rpe": 8.0,
@@ -1481,6 +1528,7 @@
     },
     {
       "exercise": "Deadlift",
+      "exercise_key": "deadlift",
       "weight_kg": 147.5,
       "reps": 3,
       "rpe": 8.0,
