@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::app::bests::{MIN_GAIN_KG, hold_figure, reps_figure, set_line, weight_figure};
+use crate::app::bests::{
+    MIN_GAIN_KG, hold_figure, record_key, reps_figure, set_line, weight_figure,
+};
 use crate::app::format::round_tenths;
 use crate::app::model::LoggedSet;
 use crate::app::reviews::pr_e1rm;
@@ -44,7 +46,7 @@ fn build(cx: &ViewCtx, held: Option<i64>, weight_lb: bool) -> Vec<LiftRecordView
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for i in order {
         let g = *by_name.entry(sets[i].exercise.as_str()).or_insert_with(|| {
-            let key = crate::names::exercise_key(&sets[i].exercise);
+            let key = record_key(&sets[i].exercise, cx.set_index.facts(i));
             *by_key.entry(key.clone()).or_insert_with(|| {
                 groups.push((key, Vec::new()));
                 groups.len() - 1

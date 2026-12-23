@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use crate::app::bests::weight_reps;
 use crate::app::format::fmt_weight;
 use crate::app::model::{LoggedSet, Model};
 use crate::app::plan_views::adjust_fold::{
@@ -98,8 +99,8 @@ fn short_of_target(it: &PrescriptionView, reps: u32, hold_sec: Option<u16>) -> b
 }
 
 /// A display-ready, unit-aware one-line summary of a logged set for a shell:
-/// "120 kg × 3", "265 lb × 3", "30 s hold", "30 s hold · +10 kg". Weight and
-/// reps (or hold) only: the effort a set was rated at stays on the set's own
+/// "120 kg × 3", "265 lb × 3", "8 reps" (no weight), "30 s hold", "30 s hold ·
+/// +10 kg". Weight and reps (or hold) only: the effort a set was rated at stays on the set's own
 /// `rpe` field and behind the "?", so the faces carry one effort wording.
 fn item_set_summary(s: &LoggedSet, weight_lb: bool) -> String {
     if let Some(hold) = s.hold_sec {
@@ -109,7 +110,7 @@ fn item_set_summary(s: &LoggedSet, weight_lb: bool) -> String {
         }
         base
     } else {
-        format!("{} × {}", fmt_weight(s.weight_kg, weight_lb), s.reps)
+        weight_reps(s, weight_lb)
     }
 }
 

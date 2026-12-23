@@ -14,7 +14,7 @@ use crate::app::run_metrics::{RunFacts, spike_baseline_km};
 use crate::app::run_views::run_card;
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
-    AdjustmentView, BestKind, BestView, EvidenceTagView, FeedbackView, SessionPlanView, WhyView,
+    AdjustmentView, BestKind, EvidenceTagView, FeedbackView, SessionPlanView, WhyView,
 };
 use crate::day::{is_undated, local_day};
 use crate::event::SessionReview;
@@ -563,13 +563,11 @@ impl<'a> MessageCtx<'a> {
             return None;
         }
         match (self.trigger, self.mastery) {
-            (
-                Some(Trigger::Mastery),
-                Some(
-                    MasteryKind::MaxGain { exercise, .. }
-                    | MasteryKind::Best(BestView { exercise, .. }),
-                ),
-            ) => Some(exercise),
+            (Some(Trigger::Mastery), Some(MasteryKind::Best(b))) => Some(match b.kind {
+                BestKind::Variant => &b.value.text,
+                _ => &b.exercise,
+            }),
+            (Some(Trigger::Mastery), Some(MasteryKind::MaxGain { exercise, .. })) => Some(exercise),
             (Some(Trigger::Mastery), Some(_))
             | (Some(Trigger::RunCompleted | Trigger::IntervalMastery), _) => None,
             _ => self.lift_name(),

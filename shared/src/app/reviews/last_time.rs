@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use crate::app::bests::weight_reps;
 use crate::app::format::fmt_weight;
 use crate::app::plan_views::{PlanRow, last_top_set};
 use crate::app::reviews::mastery::pr_e1rm;
@@ -36,11 +37,7 @@ pub(in crate::app) fn annotate_last_time(ns: &mut PlanRow, cx: &ViewCtx, weight_
         // "with 2 reps left" from the rated effort (never "@ RPE 8" behind the
         // "?" either: one effort vocabulary everywhere).
         let left = with_reserve_from_rpe(top.rpe);
-        let mut line = format!(
-            "Last time: {} × {}{left}.",
-            fmt_weight(top.weight_kg, weight_lb),
-            top.reps
-        );
+        let mut line = format!("Last time: {}{left}.", weight_reps(top, weight_lb));
         if let Some(load) = it.load_kg {
             let diff = load - top.weight_kg;
             if diff.abs() >= 0.5 {

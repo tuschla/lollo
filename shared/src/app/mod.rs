@@ -841,7 +841,7 @@ struct HistorySection {
 /// the plan is held, and an estimated max is nothing to chase).
 fn shown_lifts(cx: &ViewCtx, held: bool, weight_lb: bool) -> Vec<LiftResultView> {
     let model = cx.model;
-    let mut lifts = lift_views(&model.sets, &cx.bests, cx.sets_fp, weight_lb);
+    let mut lifts = lift_views(&model.sets, &cx.set_index, &cx.bests, cx.sets_fp, weight_lb);
     if !held {
         return lifts;
     }
