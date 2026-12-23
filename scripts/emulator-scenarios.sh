@@ -88,9 +88,11 @@ reset_app() {
 }
 ui_settled() { wait_for 10 app_up; settled dump_ui >/dev/null; }
 
-# The editor's "Logged" time chip ("Today · 8:00 AM"), scrolled into view.
+# The editor's "Logged" time chip ("Today · 8:00 AM"), scrolled into view: beside the
+# exercise search, which "Change" opens.
 editor_chip() {
   local i l
+  tap_node re "${RX[log_change_exercise_cd]}" || return 1
   for i in 1 2 3 4 5; do
     l="$(node_label pre "${STR[log_today]} · ")"
     [[ -n "$l" ]] && { echo "$l"; return 0; }
@@ -276,9 +278,9 @@ sc_time() {
     expect $S "saved run: one track, the core's moving seconds from its fixes ≈ recorded" "$facts; core moving_s ${core_s:-n/a (logs/time-run-core-cargo.log)}" \
       python3 -c "import json,sys;f=json.loads(sys.argv[1]);sys.exit(0 if f['tracks']==1 and sys.argv[2] and abs(float(sys.argv[2])-$rec)<=30 else 1)" "$facts" "$core_s"
     observe $S "saved run first→last fix span (includes the +1 h wall-clock jump)" "${wall}s; process $pid0 → $(app_pid)"
-    tap_nav "${STR[main_dest_history]}"; scroll_to re "${FIG_UNIT}(mi|km) · " 6; evidence time-08-history
-    x="$(node_label re "${FIG_UNIT}(mi|km) · ")"
-    rs="$(duration "${x##* · }")"
+    tap_nav "${STR[main_dest_history]}"; scroll_to re "${FIG_UNIT}(mi|km), " 6; evidence time-08-history
+    x="$(node_label re "${FIG_UNIT}(mi|km), ")"
+    rs="$(duration "${x##*, }")"
     expect $S "History row moving time equals the finish sheet" "row '$x' (${rs}s) vs finish '$FINISH' (${ms}s)" \
       eval '[[ $ms -ge 0 && "$rs" == "$ms" ]]'
   else

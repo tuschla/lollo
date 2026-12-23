@@ -604,9 +604,9 @@ rest_bg() {
   sh_ dumpsys alarm >"$OUT/logs/restbg-$c-alarm.txt"
   observe $S "$c: app-op and alarm" "SCHEDULE_EXACT_ALARM '$(sh_ appops get "$APP_ID" SCHEDULE_EXACT_ALARM | head -1)'; $(grep -A4 "$ACTION_REST_END\|RestEndReceiver" "$OUT/logs/restbg-$c-alarm.txt" | grep -m2 -oE 'type=[^ ]+|window=[^ ]+|exactAllowReason=[^ ]+|flags=[^ ]+' | tr '\n' ' '); logs/restbg-$c-alarm.txt"
   if [[ "$mode" == deny && $API -ge 31 ]]; then
-    expect $S "$c: exact alarms off: the loop shows the notice" "ui/restbg-$c-loop.xml shots/restbg-$c-loop.png" has_text eq "${STR[log_exact_alarm_caption]}"
+    expect $S "$c: exact alarms off: the loop shows the notice" "ui/restbg-$c-loop.xml shots/restbg-$c-loop.png" has_text eq "${STR[log_exact_alarm_short]}"
   else
-    expect $S "$c: exact alarms allowed: no notice" "ui/restbg-$c-loop.xml" lacks_text eq "${STR[log_exact_alarm_caption]}"
+    expect $S "$c: exact alarms allowed: no notice" "ui/restbg-$c-loop.xml" lacks_text eq "${STR[log_exact_alarm_short]}"
   fi
   home
   notif "restbg-$c-count" "$REST_NOTIF_ID" >/dev/null
