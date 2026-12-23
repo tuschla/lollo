@@ -89,9 +89,9 @@ pub struct RunTrack {
     pub segments: Vec<Vec<crate::gps::GpsPoint>>,
 }
 
-/// The lift the set screen asks the warm-up ramp for: its exercise, the work
-/// set's load (wire kg) and the display unit whose plate grid the steps land
-/// on.
+/// The lift the set screen asks the warm-up ramp or the plates for: its
+/// exercise, the work set's load (wire kg) and the display unit whose plates
+/// it is loaded with.
 #[derive(Debug, Deserialize, Wire)]
 pub struct WarmUpQuery {
     pub exercise: String,

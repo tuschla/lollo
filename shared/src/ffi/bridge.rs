@@ -357,6 +357,13 @@ impl CoreBridge {
                     encode::<sig::RelogEvent>(&session.relog_event(&row))
                 })
             }
+            Op::PlatesPerSide => query::<sig::PlatesPerSide>(input, |q| {
+                Ok(if crate::exercise::is_barbell_lift(&q.exercise) {
+                    crate::plates::plates_per_side(q.work_kg, q.weight_lb)
+                } else {
+                    Vec::new()
+                })
+            }),
         }
     }
 

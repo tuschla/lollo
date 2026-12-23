@@ -1159,7 +1159,8 @@ fn op_contexts_are_the_snake_case_names_the_shell_reads() {
             "draft_facts",
             "run_track",
             "thin_track",
-            "relog_event"
+            "relog_event",
+            "plates_per_side"
         ]
     );
 }
@@ -1205,6 +1206,26 @@ fn warm_up_ramp_answers_the_steps_of_a_barbell_lift() {
     let bad = pure(Op::WarmUpRamp, br#"{"exercise":"Back squat"}"#);
     assert_eq!(bad["error"]["kind"], "bad_input", "{bad}");
     assert_eq!(bad["error"]["context"], "warm_up_ramp", "{bad}");
+}
+
+#[test]
+fn plates_per_side_answers_any_load_of_a_barbell_lift() {
+    let plates = |query: &[u8]| pure(Op::PlatesPerSide, query);
+    assert_eq!(
+        plates(br#"{"exercise":"Back squat","work_kg":102.5,"weight_lb":false}"#),
+        json!([20.0, 20.0, 1.25])
+    );
+    // 135 lb: one 45 lb plate a side.
+    assert_eq!(
+        plates(br#"{"exercise":"Deadlift","work_kg":61.23496995,"weight_lb":true}"#),
+        json!([45.0])
+    );
+    for none in [
+        br#"{"exercise":"Back squat","work_kg":20.0,"weight_lb":false}"#.as_slice(),
+        br#"{"exercise":"Dumbbell curl","work_kg":60.0,"weight_lb":false}"#,
+    ] {
+        assert_eq!(plates(none), json!([]));
+    }
 }
 
 #[test]

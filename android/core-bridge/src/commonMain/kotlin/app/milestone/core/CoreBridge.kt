@@ -115,6 +115,15 @@ interface CoreBridge {
      * Takes `RelogQuery` JSON; answers `Event?` JSON.
      */
     fun relogEvent(row: ByteArray): ByteArray?
+
+    /**
+     * A lift and a load in; the plates per side of the bar, largest first, in
+     * the display unit (none for a lift off the straight barbell or a load at
+     * or below the bar). Reads no core state.
+     *
+     * Takes `WarmUpQuery` JSON; answers `List<Double>` JSON.
+     */
+    fun platesPerSide(query: ByteArray): ByteArray?
 }
 
 /**
@@ -141,6 +150,7 @@ abstract class CoreCalls : CoreBridge {
     final override fun runTrack(run: ByteArray): ByteArray? = call(10, run)
     final override fun thinTrack(track: ByteArray): ByteArray? = call(11, track)
     final override fun relogEvent(row: ByteArray): ByteArray? = call(12, row)
+    final override fun platesPerSide(query: ByteArray): ByteArray? = call(13, query)
 
     private companion object {
         val NO_INPUT = ByteArray(0)

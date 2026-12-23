@@ -164,6 +164,10 @@ ops! {
     /// run with its recorded track), for an edit the amend that restores it.
     /// `null` for an unknown row, or an edit of a GPS run or an activity.
     RelogEvent(json row: envelope::RelogQuery) -> json Option<event::Event>,
+    /// A lift and a load in; the plates per side of the bar, largest first, in
+    /// the display unit (none for a lift off the straight barbell or a load at
+    /// or below the bar). Reads no core state.
+    PlatesPerSide(json query: envelope::WarmUpQuery) -> json Vec<f64>,
 }
 
 impl Op {
