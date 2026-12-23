@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.milestone.AppProcess
 import app.milestone.AppSettings
 import app.milestone.AppTheme
 import app.milestone.DarkMode
@@ -20,6 +21,8 @@ import app.milestone.ResistanceModality
 import app.milestone.TestClock
 import app.milestone.setupStore
 import app.milestone.straightTrack
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -138,6 +142,13 @@ class ScreenshotTraceTodayTest {
 
     /** Log all but the last set outside the app, that one in the set loop, and finish. */
     private fun finishInLoop(plusKg: Double = 5.0) {
+        lastSetInLoop(plusKg)
+        rule.tapEditorPrimary()
+        rule.waitForNode(hasTestTag("finish-screen"))
+        rule.waitForIdle()
+    }
+
+    private fun lastSetInLoop(plusKg: Double) {
         val items = model.next_session!!.items
         val lastItem = items.last { it.kind == ItemKind.Lift }
         logAll(items.map { if (it === lastItem) it.copy(sets = it.sets - 1) else it }, plusKg)
@@ -147,8 +158,31 @@ class ScreenshotTraceTodayTest {
         rule.waitForNode(hasText(str(R.string.log_primary_finish_session)))
         // A tap within the loop's repeat guard would be dropped as a double tap.
         TestClock.offsetMillis += app.milestone.LoopRepeatGuardMs
+    }
+
+    /** From the logger to the finish screen, frame by frame: Today is never what shows. */
+    @Test
+    fun finish_comesUpUnderTheLoggerWithoutTodayBetween() {
+        look()
+        launchWith(lifterLog())
+        onDayOf(ItemKind.Lift)
+        lastSetInLoop(5.0)
+        // The core is still busy as the lifter taps.
+        val busy = CompletableDeferred<Unit>()
+        AppProcess.scope.launch { EventDispatcher.exclusive { busy.await(); null } }
+        rule.mainClock.autoAdvance = false
         rule.tapEditorPrimary()
-        rule.waitForNode(hasTestTag("finish-screen"))
+        var frames = 0
+        while (rule.countOf(hasTestTag("editor-primary")) > 0) {
+            assertTrue("the logger closes", ++frames < 2_000)
+            if (frames == 60) busy.complete(Unit)
+            rule.mainClock.advanceTimeByFrame()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(2)
+        }
+        assertEquals("the finish screen, the moment the logger is gone", 1, rule.countOf(hasTestTag("finish-screen")))
+        assertEquals("Today under it", 0, rule.countOf(hasTestTag("nav-pill")))
+        rule.mainClock.autoAdvance = true
         rule.waitForIdle()
     }
 
