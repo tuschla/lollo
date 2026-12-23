@@ -41,19 +41,21 @@ import app.milestone.resources.main_unit_t
 import app.milestone.resources.trace_kind_lift
 import app.milestone.resources.trace_kind_run
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // The top of History: what the last seven days hold, and the training block (or the
 // last weeks) as a row per week.
 
-/** What was logged in the rolling 7 days before `nowSec`. A run counts by its start
- *  ([runDaySec]), as everywhere else that dates it. */
+/** What was logged today and on the six days before it, in the user's zone. A run counts
+ *  by its start ([runDaySec]), as everywhere else that dates it. */
 internal class LastSevenDays(val sets: Int, val liftKg: Double, val runs: Int, val runKm: Double)
 
-internal fun lastSevenDays(lifts: List<LiftResultView>, runs: List<RunResultView>, nowSec: Long): LastSevenDays {
-    val windowStart = nowSec - 7L * 86400L
+internal fun lastSevenDays(lifts: List<LiftResultView>, runs: List<RunResultView>, today: Long, zone: TimeZone): LastSevenDays {
+    val windowStart = LocalDate.fromEpochDays(today - 6).atStartOfDayIn(zone).epochSeconds
     val weekLifts = lifts.filter { it.observed_at >= windowStart }
     val weekRuns = runs.filter { runDaySec(it) >= windowStart }
     return LastSevenDays(weekLifts.size, weekLifts.sumOf { it.tonnage_kg }, weekRuns.size, weekRuns.sumOf { it.distance_km })

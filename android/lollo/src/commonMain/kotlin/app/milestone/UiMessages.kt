@@ -79,7 +79,8 @@ internal object UiMessages {
 
 /**
  * A run History should open (entry_id, observed_at), e.g. from an import's "View"
- * action, or the lift session of a day ([liftDay]), from the finish screen. The app
+ * action, the lift session of a day ([liftDay]), from the finish screen, or the page of
+ * an [exercise] by its match key, from Today's Progress card. The app
  * scaffold switches to the History tab while a run is pending; History opens the
  * sheet and [consume]s the request.
  */
@@ -96,6 +97,17 @@ internal object HistoryFocus {
 
     fun consumeLiftDay() {
         liftDayState.value = null
+    }
+
+    private val exerciseState by ProcessLocal { MutableStateFlow<String?>(null) }
+    val exercise: StateFlow<String?> get() = exerciseState
+
+    fun requestExercise(key: String) {
+        exerciseState.value = key
+    }
+
+    fun consumeExercise() {
+        exerciseState.value = null
     }
 
     fun request(entryId: Long, observedAt: Long) {

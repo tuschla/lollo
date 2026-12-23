@@ -42,6 +42,8 @@ internal class TodayActions(
     val onLogPastItem: (PrescriptionView, Long) -> Unit,
     val onLogPastRun: (Long) -> Unit,
     val onTrackRun: () -> Unit,
+    // Opens the page of a lift in History, by its match key.
+    val onOpenExercise: (key: String) -> Unit,
 )
 
 /** What Today's cards share: the model, the ways out of the screen, and the state that
@@ -202,6 +204,6 @@ private fun TodayCardView(card: TodayCard, scope: TodayScope) {
         TodayCard.Readiness -> ReadinessStrip(scope)
         TodayCard.Week -> WeekSection(scope)
         TodayCard.EmptyHint -> EmptyHint()
-        is TodayCard.Progress -> E1rmTrendCard(card.trend, scope.weightUnit)
+        is TodayCard.Progress -> E1rmTrendCard(card.trend, scope.weightUnit) { scope.actions.onOpenExercise(card.trend.key) }
     }
 }

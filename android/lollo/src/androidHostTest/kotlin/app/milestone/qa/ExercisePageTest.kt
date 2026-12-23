@@ -103,6 +103,18 @@ class ExercisePageTest {
         rule.waitForIdle()
     }
 
+    /** Today's Progress card is of one lift, and opens that lift's page over History. */
+    @Test
+    fun theProgressCardOpensItsLift() {
+        openHistory(QaHarness.strengthProfile())
+        rule.selectTab(str(R.string.main_dest_today))
+        val card = hasClickAction() and hasText(str(R.string.main_e1rm_title, "Back Squat"))
+        rule.scrollTodayTo(card)
+        rule.onNode(card).scrollClearOfChrome().performClick()
+        rule.waitForNode(page)
+        onPage("110 kg × 5, 2 reps left").assertCountEquals(1)
+    }
+
     /** Under 18 there is no record and no chart to chase, only the sessions. */
     @Test
     fun under18_theExerciseHasItsSessionsAlone() {

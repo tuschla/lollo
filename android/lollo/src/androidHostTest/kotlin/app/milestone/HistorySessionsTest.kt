@@ -96,16 +96,17 @@ class HistorySessionsTest {
     }
 
     @Test
-    fun theLastSevenDaysCountARunByItsStart() {
-        val now = at("2026-09-20T12:00:00")
-        val lifts = (0 until 10).map { set("Squat", at("2026-09-18T18:00:00") + it * 60L).copy(tonnage_kg = 500.0) } +
-            set("Squat", at("2026-09-10T18:00:00")).copy(tonnage_kg = 500.0)
+    fun theLastSevenDaysAreWholeDaysAndCountARunByItsStart() {
+        val today = java.time.LocalDate.parse("2026-09-20").toEpochDay()
+        // A session on the morning of the first day is counted whole, at any time today.
+        val lifts = (0 until 10).map { set("Squat", at("2026-09-14T00:00:00") + it * 60L).copy(tonnage_kg = 500.0) } +
+            set("Squat", at("2026-09-13T23:59:59")).copy(tonnage_kg = 500.0)
         val runs = listOf(
             RunResultView(distance_km = 5.0, observed_at = at("2026-09-19T07:40:00"), started_at = at("2026-09-19T07:00:00")),
             // Logged inside the window, started before it: an earlier week's run.
             RunResultView(distance_km = 21.0, observed_at = at("2026-09-14T08:00:00"), started_at = at("2026-09-12T08:00:00")),
         )
-        val week = lastSevenDays(lifts, runs, now)
+        val week = lastSevenDays(lifts, runs, today, berlin)
         assertEquals(10 to 1, week.sets to week.runs)
         assertEquals(5.0, week.runKm, 0.0)
         assertEquals(10 * 500.0, week.liftKg, 0.0)

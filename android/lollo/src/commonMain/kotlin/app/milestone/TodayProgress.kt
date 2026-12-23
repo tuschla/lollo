@@ -32,6 +32,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The Progress card's data: one lift's best e1RM per session, oldest first. */
 internal class E1rmTrend(
+    /** The lift's match key ([LiftSession.exerciseKeys]). */
+    val key: String,
     val exercise: String,
     val series: List<Double>,
     val firstDay: LocalDate,
@@ -57,6 +59,7 @@ internal fun e1rmTrend(model: ViewModel): E1rmTrend? {
         val byDay = sets.groupBy { localEpochDay(it.observed_at, zone) }.entries.sortedBy { it.key }
         if (byDay.size < E1RM_TREND_MIN_DAYS) return null
         return E1rmTrend(
+            key = key,
             exercise = exercise,
             series = byDay.map { (_, day) -> day.maxOf { it.e1rm_kg } },
             firstDay = LocalDate.fromEpochDays(byDay.first().key),
@@ -74,10 +77,10 @@ internal fun e1rmTrend(model: ViewModel): E1rmTrend? {
 /**
  * The estimated max of one lift: the latest best large, how far it moved over the line
  * beside it (never a verdict, and nothing for a change that rounds to zero), and the
- * line, a dot per session.
+ * line, a dot per session. A tap opens the lift's page ([onOpen]).
  */
 @Composable
-internal fun E1rmTrendCard(trend: E1rmTrend, weightUnit: WeightUnit) {
+internal fun E1rmTrendCard(trend: E1rmTrend, weightUnit: WeightUnit, onOpen: () -> Unit) {
     val latest = trend.series.last()
     val unit = weightSuffix(weightUnit)
     val since = remember(trend.firstDay) { localizedDayFormatter("MMMd").format(trend.firstDay) }
@@ -94,7 +97,7 @@ internal fun E1rmTrendCard(trend: E1rmTrend, weightUnit: WeightUnit) {
         .let { (it * 10.0).roundOrZero() / 10.0 }
     Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
         SectionTitle(stringResource(Res.string.main_overline_progress))
-        PlainCard(contentPadding = PaddingValues(Space.Sheet.dp)) {
+        PlainCard(onClick = onOpen, contentPadding = PaddingValues(Space.Sheet.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.Sm.dp),

@@ -223,7 +223,7 @@ class ThisWeekCardTest {
                     model, rememberLazyListState(),
                     TodayActions(
                         onEvent = {}, onStartSetup = {}, onRerunSetup = {}, onOpenProfile = {}, onOpenSheet = {},
-                        onLogPlanItem = {}, onLogPastItem = { _, _ -> }, onLogPastRun = {}, onTrackRun = {},
+                        onLogPlanItem = {}, onLogPastItem = { _, _ -> }, onLogPastRun = {}, onTrackRun = {}, onOpenExercise = {},
                     ),
                 )
             }

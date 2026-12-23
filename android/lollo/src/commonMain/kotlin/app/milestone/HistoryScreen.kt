@@ -226,6 +226,13 @@ internal fun HistoryDestination(
         }
         HistoryFocus.consumeLiftDay()
     }
+    val focusExercise by HistoryFocus.exercise.collectAsState()
+    LaunchedEffect(focusExercise, liftSessions) {
+        val key = focusExercise ?: return@LaunchedEffect
+        manualFilter = HistoryFilter.Lifts
+        openExercise(key)
+        HistoryFocus.consumeExercise()
+    }
     // The Runs empty state offers import as its second way in; otherwise import
     // lives in the Log chooser (Log → More → Import runs).
     val launchImport = rememberRunImport()
@@ -316,7 +323,7 @@ internal fun HistoryDestination(
         when (s) {
             // The rolling last 7 days of ALL activity, so it sits above the Lifts | Runs filter.
             HistorySection.LastSevenDays -> item(key = "last-7-days") {
-                val week = remember(model.lifts, model.runs, nowMillis) { lastSevenDays(model.lifts, model.runs, nowMillis / 1000) }
+                val week = remember(model.lifts, model.runs, todayLocalDay, zone) { lastSevenDays(model.lifts, model.runs, todayLocalDay, zone) }
                 WeekFigures(week, showLifting || liftsPresent, showRunning || runsPresent, weightUnit, distanceUnit)
             }
             HistorySection.Block -> item(key = "block") {

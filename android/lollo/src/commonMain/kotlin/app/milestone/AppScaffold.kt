@@ -564,6 +564,7 @@ private fun DestinationsScaffold(
                                     onLogPastItem = { item, day -> nav.openSheet(LogMode.Set, exercise = item.exercise, day = day) },
                                     onLogPastRun = { day -> nav.openSheet(LogMode.Run, day = day) },
                                     onTrackRun = trackRun,
+                                    onOpenExercise = { key -> nav.selected = Dest.History; HistoryFocus.requestExercise(key) },
                                     onOpenSheet = { mode -> nav.openSheet(mode) },
                                 ),
                             )
