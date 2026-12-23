@@ -846,7 +846,7 @@ class RestoreRoundtripTest {
     }
 
     @Test
-    fun aStaleOrOneFixSidecarIsDroppedWithoutAPromptOrARun() {
+    fun aStaleSidecarGoesOnlyOnDiscardAndAOneFixOneWithoutAPrompt() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
         val now = AppClock.nowSec()
         // Older than the resume window.
@@ -857,6 +857,10 @@ class RestoreRoundtripTest {
         rule.launchApp()
         awaitRunFileWrites()
         assertEquals(0, rule.countOf(hasText(str(R.string.main_resume_run_title))))
+        rule.waitForNode(hasText(str(R.string.main_old_run_title)))
+        assertTrue(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
+        rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction()).performClick()
+        awaitRunFileWrites()
         assertFalse(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
         assertEquals(0, model.runs.size)
 
@@ -868,7 +872,7 @@ class RestoreRoundtripTest {
         awaitRunFileWrites()
         rule.launchApp()
         awaitRunFileWrites()
-        assertEquals(0, rule.countOf(hasText(str(R.string.main_resume_run_title))))
+        assertEquals(0, rule.countOf(hasText(str(R.string.main_resume_run_title)) or hasText(str(R.string.main_old_run_title))))
         assertFalse(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
     }
 

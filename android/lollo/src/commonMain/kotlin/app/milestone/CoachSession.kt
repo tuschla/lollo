@@ -22,10 +22,13 @@ import app.milestone.resources.Res
 import app.milestone.resources.main_data_unreadable
 import app.milestone.resources.main_discard
 import app.milestone.resources.main_restored_entries
+import app.milestone.resources.main_old_run_message
+import app.milestone.resources.main_old_run_title
 import app.milestone.resources.main_resume_run_message
 import app.milestone.resources.main_resume_run_title
 import app.milestone.resources.main_save_failed
 import app.milestone.resources.track_action_resume
+import app.milestone.resources.track_btn_continue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
@@ -182,8 +185,7 @@ internal fun rememberCoachSession(openRequest: OpenRequests): CoachSession {
                         // Saved, but the app died before the file was deleted. Not offered:
                         // the runner had finished it. The file goes once the log is on disk.
                         savedAlready(recovered, vm) -> if (AppCore.engine.syncLog()) tracker.discardInterruptedRun()
-                        resumable(recovered, AppClock.nowSec()) -> ResumeOffer.raise(recovered)
-                        // Under 2 fixes, or a dead run that must not become a multi-hour run.
+                        holdsRun(recovered) -> ResumeOffer.raise(recovered)
                         else -> tracker.discardInterruptedRun()
                     }
                 }
@@ -251,7 +253,8 @@ internal object ResumeOffer {
  * resumed. Discard leaves nothing behind; Resume repopulates the track and
  * restarts the recording service, or, without a precise-location grant (revoked
  * while the app was gone), holds the run for the tracker, which asks for the grant
- * and restarts recording once it is given. Composed at the very top of [CoachScaffold],
+ * and restarts recording once it is given. A run too old to record on ([resumable])
+ * opens stopped on its finish screen, to be saved or discarded. Composed at the very top of [CoachScaffold],
  * ahead of its full-screen setup/tracker returns, so a tracker screen restored
  * after process death can never hide it.
  */
@@ -266,20 +269,25 @@ internal fun ResumeRunDialog(session: CoachSession) {
     }
     val isTop by remember { derivedStateOf { ResumeOffer.hosts.lastOrNull() === token } }
     val pending by ResumeOffer.pending.collectAsState()
-    if (pending == null || !isTop) return
+    val offered = pending
+    if (offered == null || !isTop) return
+    val resumes = remember(offered) { resumable(offered, AppClock.nowSec()) }
     // A run started since boot owns the sidecar now (Start truncated the
     // interrupted one): resuming would replace its live track and discarding would
     // delete its crash-recovery file, so both only drop the stale offer.
     AppDialog(
         onDismiss = { /* deliberate choice required */ },
-        title = { Text(stringResource(Res.string.main_resume_run_title)) },
-        text = { Text(stringResource(Res.string.main_resume_run_message)) },
+        title = { Text(stringResource(if (resumes) Res.string.main_resume_run_title else Res.string.main_old_run_title)) },
+        text = { Text(stringResource(if (resumes) Res.string.main_resume_run_message else Res.string.main_old_run_message)) },
         confirmButton = {
             TextButton(onClick = {
                 val recovered = ResumeOffer.take() ?: return@TextButton
                 if (RunSession.runActive) return@TextButton
                 RunSession.restore(recovered)
-                if (tracker.hasLocationPermission(ctx)) {
+                if (!resumes) {
+                    RunSession.markStopped()
+                    RunSession.setFinish(FinishReview(FinishStep.Review))
+                } else if (tracker.hasLocationPermission(ctx)) {
                     tracker.startRecording(ctx)
                 } else {
                     // No grant (revoked mid-run, or a lapsed one-time grant): a
@@ -289,7 +297,7 @@ internal fun ResumeRunDialog(session: CoachSession) {
                     RunSession.awaitLocationForResume()
                 }
                 session.showTracker = true
-            }) { Text(stringResource(Res.string.track_action_resume)) }
+            }) { Text(stringResource(if (resumes) Res.string.track_action_resume else Res.string.track_btn_continue)) }
         },
         dismissButton = {
             TextButton(onClick = {

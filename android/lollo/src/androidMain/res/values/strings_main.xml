@@ -43,6 +43,9 @@
     <string name="main_remove_report_message_hold">Only do this if it was logged by mistake. Deleting it ends the training pause it caused.</string>
     <string name="main_resume_run_title">Resume your run?</string>
     <string name="main_resume_run_message">A run was still recording when the app closed.</string>
+    <!-- The same offer once the run is hours old: Continue opens its finish screen, where it can be saved. -->
+    <string name="main_old_run_title">Save your last run?</string>
+    <string name="main_old_run_message">The app closed while this run was recording. That was too long ago to go on, but the route up to then is kept.</string>
     <string name="main_discard">Discard</string>
 
     <!-- Run import (the per-file reasons live in strings_history.xml) -->

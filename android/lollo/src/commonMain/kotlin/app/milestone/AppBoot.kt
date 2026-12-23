@@ -139,8 +139,8 @@ internal fun KeyValueStore.dropLegacyDistanceUnit() = edit { remove(LEGACY_DISTA
 internal fun showSetupOnBoot(fresh: Boolean, view: ViewModel, store: KeyValueStore): Boolean =
     fresh && !store.getBoolean(KEY_ONBOARDING_DONE, false) && view.profile == null
 
-/** How old a crash-recovery sidecar's newest fix may be and still be offered for
- *  resume. Beyond this the app was gone long enough that the run is almost certainly
+/** How old a crash-recovery sidecar's newest fix may be for the run to be recorded on;
+ *  an older run is offered for saving only. Beyond this the app was gone long enough that the run is almost certainly
  *  dead (a stale resume would let one Stop&save write a garbage multi-hour run). */
 internal const val RESUME_STALE_SEC = 3L * 60L * 60L
 
@@ -148,10 +148,14 @@ internal const val RESUME_STALE_SEC = 3L * 60L * 60L
 internal fun savedAlready(recovered: RecoveredTrack, view: ViewModel): Boolean =
     recovered.entryId != 0L && view.runs.any { it.entry_id == recovered.entryId }
 
-/** Whether an interrupted run's [recovered] fixes are worth offering at [nowSec]:
- *  at least two fixes, the newest no older than [RESUME_STALE_SEC]. */
+/** Whether an interrupted run's [recovered] fixes make a run: with fewer than two there
+ *  is nothing to save. */
+internal fun holdsRun(recovered: RecoveredTrack): Boolean = recovered.size >= 2
+
+/** Whether an interrupted run can be recorded on at [nowSec]: the newest of its
+ *  [recovered] fixes is no older than [RESUME_STALE_SEC]. */
 internal fun resumable(recovered: RecoveredTrack, nowSec: Long): Boolean {
-    if (recovered.size < 2) return false
+    if (!holdsRun(recovered)) return false
     val newestSec = recovered.maxOfOrNull { it.observedAt } ?: 0L
     return nowSec - newestSec <= RESUME_STALE_SEC
 }
