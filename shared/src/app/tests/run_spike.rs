@@ -261,3 +261,20 @@ fn old_long_run_does_not_suppress_a_current_spike() {
         .expect("today's run");
     assert!(current.spike_flag, "no baseline inside the window: a spike");
 }
+
+/// A run after a break has earlier runs, none in the window it is compared
+/// over; only the first run of all has none.
+#[test]
+fn a_run_after_a_long_break_names_the_empty_window() {
+    let (app, model) = replay(&[
+        log_run(9.0, 50.0, 70.0, 0.0, 100 * DAY_SEC, 1),
+        log_run(5.0, 30.0, 70.0, 0.0, 140 * DAY_SEC, 2),
+    ]);
+    let runs = app.view(&model).runs;
+    assert!(runs[0].spike_note.starts_with("No earlier run"));
+    let note = "No run in the 30 days before this one to compare this distance with";
+    assert_eq!(runs[1].spike_note, note);
+    assert!(runs[1].summary.contains(note), "{}", runs[1].summary);
+    assert!(!runs[1].summary.contains("No earlier run"));
+    assert!(runs[1].spike_flag && !runs[1].spike_has_baseline);
+}

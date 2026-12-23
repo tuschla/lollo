@@ -1,7 +1,7 @@
 //! In-session autoregulation from an item's first logged work set.
 
 use crate::app::evidence_views::to_view;
-use crate::app::format::fmt_reps;
+use crate::app::format::{fmt_reps, fmt_weight};
 use crate::app::plan_views::adjust_fold::{
     fold_completion_adjustments, reduce_percent_intensity, safety_easy,
 };
@@ -11,6 +11,7 @@ use crate::app::plan_views::adjustments::{
 use crate::app::plan_views::completion::refresh_item_statuses;
 use crate::app::plan_views::item_render::{resync_intensity, round_load_or_drop};
 use crate::app::plan_views::plan_item::{PlanItem, PlanRow};
+use crate::app::reviews::reserve;
 use crate::app::view_types::{AdjustmentView, PlanIntensity, SessionStatus};
 use crate::schema::{Adjustment, AdjustmentCall, AdjustmentKind};
 
@@ -24,10 +25,14 @@ use crate::schema::{Adjustment, AdjustmentCall, AdjustmentKind};
 /// The deepest cut wins (never compounding with the session-wide fold); a cut
 /// item's logged sets are re-judged at the cut load, so following the lower
 /// weight still completes it. Increases are an opt-in note (never folded) and
-/// are dropped while `hold` (autoreg-044). Returns one in-session cue per
-/// item-scoped recommendation that changed an item: the new first-set calls
-/// (`fresh`) and the matched e1RM-gate recs already in `recommended`, each with
-/// the plate-grid load for the remaining sets when the cue moves the load.
+/// are dropped while `hold` (autoreg-044).
+///
+/// Each lift gets one call about its load, the one its cue's load is for
+/// ([`load_call`]). The first set's effort decides the remaining sets
+/// (autoreg-001 to 005 set their load, a set on target holds it), so an e1RM
+/// above the recent best, which autoreg-007 only allows to add, is advice for
+/// the next session and no cue. Returns the cues: that load call and any effort
+/// cap.
 pub(in crate::app) fn apply_first_set_autoreg(
     ns: &mut PlanRow,
     recommended: &[AdjustmentCall],
@@ -71,7 +76,11 @@ pub(in crate::app) fn apply_first_set_autoreg(
         }
         let item = item_cues(it, &cx);
         if let Some(c) = item.first() {
-            applied.get_or_insert_with(|| to_view(&c.rec));
+            applied.get_or_insert_with(|| {
+                let mut row = to_view(&c.rec);
+                c.apply_to(&mut row);
+                row
+            });
         }
         cues.extend(item);
     }
@@ -131,6 +140,7 @@ fn item_cues(it: &mut PlanItem, cx: &FirstSetCtx) -> Vec<ItemCue> {
                 .find(|s| s.qualifies && !s.lighter && s.rpe > 0.0)
         })
         .flatten();
+    let first_rpe = first.map(|s| s.rpe);
     let first_kg = first.map(|s| s.weight_kg).filter(|kg| *kg > 0.0);
     let first_at = first.map(|s| s.observed_at);
     // The last counted set: an add that would not take the lifter above it
@@ -148,12 +158,15 @@ fn item_cues(it: &mut PlanItem, cx: &FirstSetCtx) -> Vec<ItemCue> {
     let mut item_recs: Vec<AdjustmentCall> = recommended
         .iter()
         .filter(|r| {
-            matches!(&r.value, Adjustment::ForItem { exercise, .. }
-                if crate::exercise::same_movement(exercise, &it.exercise))
+            matches!(&r.value, Adjustment::ForItem { exercise, adjustment }
+                if crate::exercise::same_movement(exercise, &it.exercise)
+                    && !matches!(adjustment.base(), Adjustment::IncreaseLoadPct(_)))
         })
         .cloned()
         .collect();
-    if let (Some(t), Some(s)) = (target, first)
+    // Bodyweight work has no load to change.
+    let has_load = it.load_kg.is_some() || first_kg.is_some();
+    if let (Some(t), Some(s)) = (target.filter(|_| has_load), first)
         && let Some(rec) = crate::autoreg::first_set_rpe_adjust(&it.exercise, s.rpe - t)
     {
         let add = matches!(rec.value.base(), Adjustment::IncreaseLoadPct(_));
@@ -188,6 +201,10 @@ fn item_cues(it: &mut PlanItem, cx: &FirstSetCtx) -> Vec<ItemCue> {
     }
     let mut notes: Vec<String> = Vec::new();
     let mut cut_load = None;
+    // What the first set lifted over the plan, and the plan.
+    let over_plan = first_kg
+        .filter(|f| it.above_plan(*f))
+        .zip(it.planned_load_kg());
     if cut > session_cut
         && let Some(kg) = it.load_kg
     {
@@ -195,7 +212,10 @@ fn item_cues(it: &mut PlanItem, cx: &FirstSetCtx) -> Vec<ItemCue> {
         // (before the session-wide cut) and the first set that felt hard.
         let planned = kg / (1.0 - session_cut).max(1e-6);
         let base = first_kg.map_or(planned, |f| f.max(planned));
-        let new_load = round_load_or_drop(base * (1.0 - cut), weight_lb);
+        // A held day adds no load (ready-upd-001), whatever was lifted.
+        let ceiling = if hold { kg } else { f64::INFINITY };
+        let new_load = round_load_or_drop((base * (1.0 - cut)).min(ceiling), weight_lb);
+        it.load_before_cue_kg = Some(kg);
         it.load_kg = new_load;
         it.load_held = false;
         cut_load = new_load;
@@ -209,7 +229,10 @@ fn item_cues(it: &mut PlanItem, cx: &FirstSetCtx) -> Vec<ItemCue> {
         } else {
             reduce_percent_intensity(&mut it.intensity, cut);
         }
-        notes.push(format!("remaining sets −{:.0}%", cut * 100.0));
+        notes.push(match (over_plan, new_load) {
+            (Some(_), Some(to)) => format!("remaining sets at {}", fmt_weight(to, weight_lb)),
+            _ => format!("remaining sets −{:.0}%", cut * 100.0),
+        });
     } else if cut > 0.0 && it.load_kg.is_none() {
         // No prescribed load to cut (an effort-prescribed lift): say it.
         notes.push(format!(
@@ -253,16 +276,63 @@ fn item_cues(it: &mut PlanItem, cx: &FirstSetCtx) -> Vec<ItemCue> {
     } else {
         None
     };
+    // After a failed set only a lighter weight than its own is an answer.
+    let cue_load = cue_load.filter(|to| !failed_last || last_kg.is_some_and(|last| *to < last));
+    let call = load_call(&item_recs);
+    let text = match (over_plan, cue_load, target, first_rpe) {
+        (Some((lifted, planned)), Some(to), Some(t), Some(rpe)) if cut > 0.0 && !failed_last => {
+            let left = |rpe: f64| reserve(crate::strength::rpe_to_rir(rpe).round() as u8);
+            let kg = |kg: f64| fmt_weight(kg, weight_lb);
+            Some(format!(
+                "{}: you lifted {} with {}. The plan was {} with {}. Use {} for the remaining sets.",
+                it.exercise,
+                kg(lifted),
+                left(rpe),
+                kg(planned),
+                left(t),
+                kg(to)
+            ))
+        }
+        _ => None,
+    };
     item_recs
         .into_iter()
-        .map(|rec| {
-            let load_kg = match rec.value.base() {
-                Adjustment::ReduceLoadPct(_) | Adjustment::IncreaseLoadPct(_) => cue_load,
-                _ => None,
-            };
-            ItemCue { rec, load_kg }
+        .enumerate()
+        .filter(|(i, rec)| Some(*i) == call || !is_load_call(rec))
+        .map(|(i, rec)| {
+            let chosen = Some(i) == call;
+            ItemCue {
+                rec,
+                load_kg: cue_load.filter(|_| chosen),
+                text: text.clone().filter(|_| chosen),
+            }
         })
         .collect()
+}
+
+/// Whether an item-scoped call tells the lifter what to load next, or to stop.
+fn is_load_call(rec: &AdjustmentCall) -> bool {
+    rec.kind() == AdjustmentKind::FailedSet
+        || matches!(
+            rec.value.base(),
+            Adjustment::ReduceLoadPct(_) | Adjustment::IncreaseLoadPct(_)
+        )
+}
+
+/// The one of a lift's calls that speaks about its load: a failed last set (the
+/// newest word, autoreg-013), else the deepest cut, which set the load, else the
+/// add.
+fn load_call(recs: &[AdjustmentCall]) -> Option<usize> {
+    let rank = |r: &AdjustmentCall| match r.value.base() {
+        _ if r.kind() == AdjustmentKind::FailedSet => f32::INFINITY,
+        Adjustment::ReduceLoadPct(p) => *p,
+        _ => 0.0,
+    };
+    (0..recs.len())
+        .filter(|&i| is_load_call(&recs[i]))
+        // The first of equals.
+        .rev()
+        .max_by(|&a, &b| rank(&recs[a]).total_cmp(&rank(&recs[b])))
 }
 
 /// One item-scoped in-session cue from [`apply_first_set_autoreg`].
@@ -270,9 +340,38 @@ pub(in crate::app) struct ItemCue {
     pub(in crate::app) rec: AdjustmentCall,
     /// Plate-grid load (kg) for the remaining sets when the cue moves the load.
     pub(in crate::app) load_kg: Option<f64>,
+    /// The sentence to show for the call when its own words do not fit: a lift
+    /// above the plan was not "harder than planned".
+    text: Option<String>,
 }
 
 impl ItemCue {
+    /// Put the cue's load and words on the row of its call.
+    pub(in crate::app) fn apply_to(&self, row: &mut AdjustmentView) {
+        row.suggested_load_kg = self.load_kg;
+        if let Some(text) = &self.text {
+            row.summary.clone_from(text);
+        }
+    }
+
+    /// Whether `r` is another call about the load of this cue's lift, which
+    /// this one replaces.
+    pub(in crate::app) fn replaces(&self, r: &AdjustmentCall) -> bool {
+        let (
+            Adjustment::ForItem { exercise: mine, .. },
+            Adjustment::ForItem {
+                exercise: other, ..
+            },
+        ) = (&self.rec.value, &r.value)
+        else {
+            return false;
+        };
+        is_load_call(&self.rec)
+            && is_load_call(r)
+            && self.rec != *r
+            && crate::exercise::same_movement(mine, other)
+    }
+
     /// A new in-session call from the item's own sets, not one of the
     /// readiness recommendations.
     pub(in crate::app) fn fresh(&self) -> bool {

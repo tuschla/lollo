@@ -14,7 +14,7 @@ use crate::app::run_metrics::{RunFacts, spike_baseline_km};
 use crate::app::run_views::run_card;
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
-    AdjustmentView, BestKind, BestView, EvidenceTagView, FeedbackView, SessionPlanView, WhyView,
+    AdjustmentView, BestKind, EvidenceTagView, FeedbackView, SessionPlanView, WhyView,
 };
 use crate::day::{is_undated, local_day};
 use crate::event::SessionReview;
@@ -563,13 +563,11 @@ impl<'a> MessageCtx<'a> {
             return None;
         }
         match (self.trigger, self.mastery) {
-            (
-                Some(Trigger::Mastery),
-                Some(
-                    MasteryKind::MaxGain { exercise, .. }
-                    | MasteryKind::Best(BestView { exercise, .. }),
-                ),
-            ) => Some(exercise),
+            (Some(Trigger::Mastery), Some(MasteryKind::Best(b))) => Some(match b.kind {
+                BestKind::Variant => &b.value.text,
+                _ => &b.exercise,
+            }),
+            (Some(Trigger::Mastery), Some(MasteryKind::MaxGain { exercise, .. })) => Some(exercise),
             (Some(Trigger::Mastery), Some(_))
             | (Some(Trigger::RunCompleted | Trigger::IntervalMastery), _) => None,
             _ => self.lift_name(),
@@ -787,11 +785,14 @@ fn neutral_message(m: &MessageCtx) -> String {
                 .detail()
                 .and_then(|o| m.other_weight_next(o))
                 .unwrap_or_else(|| "Keep the same weight next time.".to_string());
-            format!(
-                "{who} felt harder than planned ({}, target {}). {next}",
-                reserve(a),
-                reserve(t)
-            )
+            let (did, target) = (reserve(a), reserve(t));
+            match m.detail().filter(|o| o.above_plan).and_then(|o| o.load_kg) {
+                Some(kg) => format!(
+                    "{who} at {}, heavier than planned, ended with {did} (target {target}). {next}",
+                    fmt_weight(kg, m.weight_lb)
+                ),
+                None => format!("{who} felt harder than planned ({did}, target {target}). {next}"),
+            }
         }
         _ => "Session logged. Nothing to adjust from it.".to_string(),
     }

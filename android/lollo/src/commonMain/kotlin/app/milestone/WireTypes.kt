@@ -3033,6 +3033,11 @@ data class WhyView(
 data class LiftResultView(
     val exercise: String = "",
     /**
+     * The exercise the set is a figure of ([`LiftRecordView::key`]): every
+     * spelling and everyday name of one exercise has the same key.
+     */
+    val exercise_key: String = "",
+    /**
      * The set as logged, the raw input a shell shows alongside the derived
      * metrics, so a lifter sees what they did (100 kg × 5 @ RPE 8), not only the
      * estimated 1RM.
@@ -3125,6 +3130,10 @@ data class BestView(
     val kind: BestKind = BestKind.EstimatedMax,
     /** The set that is the best ([`LiftResultView::entry_id`]). */
     val entry_id: Long = 0L,
+    /**
+     * The exercise as logged; for a variant the movement whose versions are
+     * ordered ("Push-up"), the version being in `value`.
+     */
     val exercise: String = "",
     /**
      * What is measured, to follow the exercise: `"estimated max"`, `"most reps
@@ -4123,6 +4132,11 @@ data class SessionPlanView(
      */
     val credited_from_epoch_day: Long? = null,
     /**
+     * The next session: one line for its face when it steps back after a
+     * break (CAL-REENTRY-001), and how to move back up.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val break_note: String? = null,
+    /**
      * The index in `items` of a run session's run item: the first open item
      * with a target or a structure, else the first open item. `None` for a
      * lift or rest day, or once every item is done.
@@ -5026,6 +5040,10 @@ data class SessionBestView(
     val kind: BestKind = BestKind.EstimatedMax,
     /** The set that is the best ([`LiftResultView::entry_id`]). */
     val entry_id: Long = 0L,
+    /**
+     * The exercise as logged; for a variant the movement whose versions are
+     * ordered ("Push-up"), the version being in `value`.
+     */
     val exercise: String = "",
     /**
      * What is measured, to follow the exercise: `"estimated max"`, `"most reps
@@ -5212,7 +5230,7 @@ data class SessionExerciseView(
  */
 @Serializable
 data class LiftRecordView(
-    /** The exercise's match key (`names::exercise_key`). */
+    /** What its sets share ([`LiftResultView::exercise_key`]). */
     val key: String = "",
     /** Its name as last logged. */
     val exercise: String = "",

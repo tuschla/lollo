@@ -200,6 +200,10 @@ pub struct AdjustmentView {
 #[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
 pub struct LiftResultView {
     pub exercise: String,
+    /// The exercise the set is a figure of ([`LiftRecordView::key`]): every
+    /// spelling and everyday name of one exercise has the same key.
+    #[serde(default)]
+    pub exercise_key: String,
     /// The set as logged, the raw input a shell shows alongside the derived
     /// metrics, so a lifter sees what they did (100 kg × 5 @ RPE 8), not only the
     /// estimated 1RM.
@@ -286,6 +290,8 @@ pub struct BestView {
     pub kind: BestKind,
     /// The set that is the best ([`LiftResultView::entry_id`]).
     pub entry_id: u64,
+    /// The exercise as logged; for a variant the movement whose versions are
+    /// ordered ("Push-up"), the version being in `value`.
     pub exercise: String,
     /// What is measured, to follow the exercise: `"estimated max"`, `"most reps
     /// at 20 kg"`, `"longest hold"`, `"heaviest weight"`, `"hardest version"`.
@@ -1005,7 +1011,7 @@ pub struct SessionExerciseView {
 /// A statement about the log, not a recommendation, so it carries no evidence.
 #[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
 pub struct LiftRecordView {
-    /// The exercise's match key (`names::exercise_key`).
+    /// What its sets share ([`LiftResultView::exercise_key`]).
     pub key: String,
     /// Its name as last logged.
     pub exercise: String,
@@ -1688,6 +1694,10 @@ pub struct SessionPlanView {
     /// a same-discipline session done on a nearby day of the week (a swap or a
     /// shift) is credited to it.
     pub credited_from_epoch_day: Option<i64>,
+    /// The next session: one line for its face when it steps back after a
+    /// break (CAL-REENTRY-001), and how to move back up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub break_note: Option<String>,
     /// The index in `items` of a run session's run item: the first open item
     /// with a target or a structure, else the first open item. `None` for a
     /// lift or rest day, or once every item is done.

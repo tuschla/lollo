@@ -357,3 +357,50 @@ fn a_set_just_over_the_days_new_best_is_called_a_new_best() {
     let message = app.view(&model).feedback.unwrap().message;
     assert!(message.starts_with("New best"), "{message}");
 }
+
+/// A harder version names its movement, then the version, never the version
+/// twice.
+#[test]
+fn a_harder_version_names_the_movement_once() {
+    let (app, model) = logged(&[
+        ("Knee push-up", 0.0, 10, None, 10),
+        ("Full push-up", 0.0, 6, None, 14),
+    ]);
+    let b = app.view(&model).lifts[1].best.clone().unwrap();
+    assert_eq!(
+        (
+            b.exercise.as_str(),
+            b.measure.as_str(),
+            b.value.text.as_str()
+        ),
+        ("Push-up", "hardest version", "Full push-up")
+    );
+    assert_eq!(b.prior.text, "Knee push-up");
+}
+
+/// The everyday names of one exercise are one exercise for the records as they
+/// are for the bests; another variant of its ladder is not.
+#[test]
+fn records_group_the_names_the_bests_group() {
+    let (app, model) = logged(&[
+        ("Plank", 0.0, 1, Some(45), 10),
+        ("Front plank", 0.0, 1, Some(60), 12),
+        ("Hollow hold", 0.0, 1, Some(20), 12),
+    ]);
+    assert_eq!(
+        bests(&app, &model)[1],
+        some(BestKind::Hold, "60", "45", "15 s")
+    );
+    let vm = app.view(&model);
+    let planks: Vec<_> = vm
+        .lift_records
+        .iter()
+        .filter(|r| r.key == vm.lifts[0].exercise_key)
+        .collect();
+    assert_eq!(vm.lifts[0].exercise_key, vm.lifts[1].exercise_key);
+    assert_eq!((planks.len(), vm.lift_records.len()), (1, 2));
+    assert_eq!(planks[0].exercise, "Front plank");
+    assert_eq!(planks[0].value.text, "60");
+    let days: Vec<f64> = planks[0].series.iter().map(|p| p.value).collect();
+    assert_eq!(days, [45.0, 60.0]);
+}

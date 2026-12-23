@@ -26,7 +26,7 @@ use crate::app::format::{
 };
 use crate::app::model::LoggedSet;
 use crate::app::reviews::{pr_e1rm, reserve};
-use crate::app::set_index::SetIndex;
+use crate::app::set_index::{NameFacts, SetIndex};
 use crate::app::view_types::{BestKind, BestView, FigureView};
 use crate::calisthenics;
 use crate::memo::{MemoId, memoized};
@@ -233,6 +233,19 @@ pub(super) fn set_bests(sets: &[LoggedSet], index: &SetIndex, sets_fp: u64) -> R
     })
 }
 
+/// The key of the record a set of `name` counts to: the names of one
+/// calisthenics variant ("Plank", "Front plank") share its name's key, any other
+/// name keys as `names::exercise_key`. Two sets of one chain are figures of the
+/// same exercise when these are equal.
+pub(super) fn record_key(name: &str, facts: NameFacts) -> String {
+    crate::names::exercise_key(
+        facts
+            .calis_tier
+            .and_then(|(l, r)| calisthenics::tier(l, r))
+            .map_or(name, |t| t.name),
+    )
+}
+
 impl SetBests {
     fn new(sets: &[LoggedSet], index: &SetIndex) -> Self {
         let mut ids: HashMap<ChainKey, u32> = HashMap::new();
@@ -307,7 +320,8 @@ impl SetBests {
         let same_figure = |a: usize, b: usize, kind: BestKind| {
             !matches!(kind, BestKind::Reps | BestKind::Hold)
                 || ((sets[a].weight_kg - sets[b].weight_kg).abs() <= SAME_WEIGHT_KG
-                    && sets[a].exercise == sets[b].exercise)
+                    && calisthenics::tier_by_name(&sets[a].exercise)
+                        == calisthenics::tier_by_name(&sets[b].exercise))
         };
         let mut out: Vec<(usize, Best)> = Vec::new();
         for &i in day_sets {
@@ -358,6 +372,10 @@ fn count_figure(n: f64, unit: &str) -> FigureView {
 /// `best` of set `s` as the shells read it, in the profile's weight unit.
 pub(super) fn best_view(s: &LoggedSet, best: &Best, weight_lb: bool) -> BestView {
     let ladder = calisthenics::tier_by_name(&s.exercise).map(|(l, _)| l);
+    let exercise = match ladder {
+        Some(l) if best.kind == BestKind::Variant => calisthenics::ladder(l).pattern.to_string(),
+        _ => s.exercise.clone(),
+    };
     let weight = |kg: f64| weight_figure(kg, weight_lb);
     let variant = |rung: f64| FigureView {
         value: rung + 1.0,
@@ -407,7 +425,7 @@ pub(super) fn best_view(s: &LoggedSet, best: &Best, weight_lb: bool) -> BestView
     BestView {
         kind: best.kind,
         entry_id: s.entry_id,
-        exercise: s.exercise.clone(),
+        exercise,
         measure,
         value,
         prior,
@@ -417,14 +435,23 @@ pub(super) fn best_view(s: &LoggedSet, best: &Best, weight_lb: bool) -> BestView
     }
 }
 
+/// A set's weight and reps, "120 kg × 3"; "8 reps" without a weight.
+pub(super) fn weight_reps(s: &LoggedSet, weight_lb: bool) -> String {
+    if s.weight_kg > 0.0 {
+        format!("{} × {}", fmt_weight(s.weight_kg, weight_lb), s.reps)
+    } else {
+        fmt_reps(s.reps.into())
+    }
+}
+
 /// The set as a line: "120 kg × 3, 2 reps left", "15 reps", "45 s hold".
 pub(super) fn set_line(s: &LoggedSet, weight_lb: bool) -> String {
-    let load = (s.weight_kg > 0.0).then(|| fmt_weight(s.weight_kg, weight_lb));
-    let mut line = match (s.hold_sec, load) {
-        (Some(sec), Some(kg)) => format!("{sec} s hold at {kg}"),
-        (Some(sec), None) => format!("{sec} s hold"),
-        (None, Some(kg)) => format!("{kg} × {}", s.reps),
-        (None, None) => fmt_reps(s.reps.into()),
+    let mut line = match s.hold_sec {
+        Some(sec) if s.weight_kg > 0.0 => {
+            format!("{sec} s hold at {}", fmt_weight(s.weight_kg, weight_lb))
+        }
+        Some(sec) => format!("{sec} s hold"),
+        None => weight_reps(s, weight_lb),
     };
     if s.hold_sec.is_none() && s.rpe > 0.0 {
         line.push_str(", ");

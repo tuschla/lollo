@@ -85,14 +85,21 @@ pub(super) fn flatten_calisthenics_prescription(
          next step."
             .to_string()
     });
-    let (lead, clauses) = calis_summary(&sh, &intensity, weight_lb);
+    // A band that keeps a rep in reserve (a novice's, a lighter week's) is an
+    // instruction of its own and stays on the face.
+    let by_reps = performance_only && !timed && !c.ballistic && c.rir.0 == 0;
+    let (lead, mut clauses) = calis_summary(&sh, &intensity, weight_lb);
+    if by_reps {
+        clauses.clear();
+    }
 
     // Numeric prefill targets: hold band in seconds for a timed rung, and the
     // RPE mapped from the conservative (further-from-failure) end: the higher
     // RIR bound for a dynamic band, the tier's leave-RIR for a clean hold. A
-    // ballistic item has no RPE target (power work states no numeric RIR).
+    // ballistic item has no RPE target (power work states no numeric RIR), nor
+    // does a step that goes by reps.
     let (hold_low_sec, hold_high_sec) = if timed { (lo, hi) } else { (0u16, 0u16) };
-    let target_rpe = if c.ballistic {
+    let target_rpe = if c.ballistic || by_reps {
         None
     } else if timed {
         match t.map(|t| t.failure) {
@@ -142,6 +149,11 @@ pub(super) fn flatten_calisthenics_prescription(
     PlanItem {
         view,
         intensity,
+        by_reps,
+        reentry: c.reentry_steps.map(|steps| cal::Reentry {
+            steps,
+            retest: c.retest,
+        }),
         ..PlanItem::default()
     }
 }
@@ -295,8 +307,8 @@ fn calis_basis(
     } else if performance_only {
         format!(
             "{step_of}. Reaching {hi} reps{per_side} on every set on 2 sessions in a row moves \
-             you up to {next_desc}. This step goes by reps, not reps left: reps-left guesses are \
-             least accurate on high-rep sets."
+             you up to {next_desc}. Only the reps count for that, not your reps-left rating: \
+             reps-left guesses are least accurate on high-rep sets."
         )
     } else {
         format!(
@@ -307,10 +319,12 @@ fn calis_basis(
     // CAL-INTENSITY-FLOOR-001: an easy high-rep rung must approach failure,
     // while harder leave-RIR rungs stop short. Say why this one asks for less.
     if !loaded && !timed && !c.ballistic && c.rir.0 == 0 && cal::easy_rung(c.ladder, c.tier) {
-        basis.push_str(
-            " Easy versions like this only build muscle when taken close to your limit, so this \
-             one asks for fewer reps left than some harder steps.",
-        );
+        basis.push_str(" Easy versions like this only build muscle when taken close to your limit");
+        basis.push_str(if performance_only {
+            ", so end each set close to your last good rep."
+        } else {
+            ", so this one asks for fewer reps left than some harder steps."
+        });
     }
     if let Some(th) = c.skip_reps {
         let outcome = if c.load_capable {

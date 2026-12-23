@@ -749,6 +749,7 @@ pub(super) fn percent_effort_rpe(pct: f64, reps_low: u8) -> f64 {
 /// load and gets a lowered RPE ceiling ([`percent_effort_rpe`]). Returns
 /// whether anything changed.
 pub(super) fn cap_item_effort(it: &mut PlanItem, d: u8, weight_lb: bool) -> bool {
+    it.by_reps &= d == 0;
     if let Some(reserve) = cap_rpe_intensity(&mut it.intensity, d) {
         it.target_rpe = Some(crate::strength::rir_to_rpe(reserve as f64));
         resync_intensity(it, weight_lb);
@@ -782,6 +783,7 @@ fn ease_lift_item(it: &mut PlanItem, label: &str, note: &str, weight_lb: bool) {
     it.pick_load = true;
     it.intensity_label = label.into();
     it.intensity = PlanIntensity::Prose;
+    it.by_reps = false;
     let easy = crate::strength::rir_to_rpe(f64::from(EASY_DAY_RIR));
     it.target_rpe = Some(it.target_rpe.map_or(easy, |r| r.min(easy)));
     clear_anchored_on(it);

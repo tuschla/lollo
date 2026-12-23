@@ -1,10 +1,11 @@
 //! Logged-lift views and the lift audit: per-set intensity, the memoized
 //! lift result list, and the lift-audit guidance rows.
 
-use crate::app::bests::{SetBests, best_view};
+use crate::app::bests::{SetBests, best_view, record_key, set_line};
 use crate::app::format::{fmt_weight_num, round_tenths, weight_num, weight_suffix};
 use crate::app::guidance::push_guidance;
 use crate::app::model::{LoggedSet, Model};
+use crate::app::set_index::{NameFacts, SetIndex};
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{E1rmRangeView, EvidenceTagView, GuidanceView, LiftResultView};
 use crate::day::{DAY_SEC, UpToToday};
@@ -285,17 +286,19 @@ fn push_depth_jump_row(
 /// than serving a stale-unit summary.
 pub(super) fn lift_views(
     sets: &[LoggedSet],
+    index: &SetIndex,
     bests: &SetBests,
     sets_fp: u64,
     weight_lb: bool,
 ) -> Vec<LiftResultView> {
     memoized(MemoId::LiftViews, &(sets_fp, weight_lb), || {
-        lift_views_uncached(sets, bests, weight_lb)
+        lift_views_uncached(sets, index, bests, weight_lb)
     })
 }
 
 fn lift_views_uncached(
     sets: &[LoggedSet],
+    index: &SetIndex,
     bests: &SetBests,
     weight_lb: bool,
 ) -> Vec<LiftResultView> {
@@ -304,17 +307,19 @@ fn lift_views_uncached(
     // keep their logged order through the stable sort.
     let mut ordered: Vec<usize> = (0..sets.len()).collect();
     ordered.sort_by_key(|&i| (sets[i].observed_at, sets[i].entry_id));
-    // Isolation class per distinct exercise name: a history repeats a handful
-    // of names thousands of times.
-    let mut isolation: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
+    // A history repeats a handful of names thousands of times.
+    let mut by_name: std::collections::HashMap<&str, (NameFacts, String)> =
+        std::collections::HashMap::new();
     ordered
         .into_iter()
         .map(|i| {
             let s = &sets[i];
-            let isolation = *isolation
-                .entry(s.exercise.as_str())
-                .or_insert_with(|| crate::exercise::is_isolation_lift(&s.exercise));
-            let mut view = to_lift_view(s, isolation, weight_lb);
+            let (facts, key) = by_name.entry(s.exercise.as_str()).or_insert_with(|| {
+                let facts = index.facts(i);
+                (facts, record_key(&s.exercise, facts))
+            });
+            let mut view = to_lift_view(s, facts.isolation, weight_lb);
+            view.exercise_key.clone_from(key);
             if let Some(best) = bests.get(i) {
                 view.best = Some(best_view(s, best, weight_lb));
             }
@@ -362,6 +367,8 @@ pub(super) fn to_lift_view(s: &LoggedSet, isolation: bool, weight_lb: bool) -> L
     };
     LiftResultView {
         exercise: s.exercise.clone(),
+        // Set by `lift_views`, which knows the name's facts.
+        exercise_key: String::new(),
         weight_kg: s.weight_kg,
         reps: s.reps,
         rpe: s.rpe,
@@ -374,6 +381,9 @@ pub(super) fn to_lift_view(s: &LoggedSet, isolation: bool, weight_lb: bool) -> L
             // A timed-hold set renders "<name> - <s> s hold", never reps×load→e1RM
             // (a hold has no e1RM; CAL-E1RM-001 / CAL-PROG-STATIC-001).
             format!("{} - {sec} s hold", s.exercise)
+        } else if s.weight_kg <= 0.0 {
+            // Without a weight there is no max to estimate.
+            format!("{} - {}", s.exercise, set_line(s, weight_lb))
         } else {
             // `{}` (not `{:.0}`) on a kg weight so a fractional plate load (e.g.
             // 92.5 kg on 2.5 kg jumps, 101.25 kg with micro-plates) echoes what
