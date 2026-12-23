@@ -215,14 +215,18 @@ object RunSession {
      *  opens a new segment even when no fix was accepted while paused. */
     fun setPaused(p: Boolean) = session.setPaused(p)
 
-    /** Start the step guide for [plannedRun] at the moment recording begins. A no-op
-     *  without a structured plan or when a guide is already running. */
+    /** Start the step guide for [plannedRun] at the moment recording begins, a restored
+     *  run's in the step it was in. A guide that already runs goes on from here; a no-op
+     *  without a structured plan. */
     fun startSteps(nowMs: Long) = session.startSteps(nowMs)
 
     /** Advance the guide to [nowMs]; true when the step changed (the recorder cues). */
     fun tickSteps(nowMs: Long): Boolean = session.tickSteps(nowMs)
 
     fun skipStep(nowMs: Long) = session.skipStep(nowMs)
+
+    /** Where the guide stands now, for the run's crash-safe file; null without one. */
+    fun stepMark(): StepMark? = session.stepMark()
 
     /** Append one fix. [fixElapsedRealtimeNanos] is the fix's own monotonic timestamp
      *  (Location.getElapsedRealtimeNanos), the clock behind moving time and each leg's
@@ -242,8 +246,11 @@ object RunSession {
     fun isSegmentStart(p: GpsPoint): Boolean = session.isSegmentStart(p)
 
     /** [restore] a run read back from [ActiveRunStore], breaking it at the segment
-     *  boundaries the live run recorded, under the id it had. */
-    fun restore(recovered: RecoveredTrack) = session.restore(recovered, recovered.segmentStarts, recovered.entryId)
+     *  boundaries the live run recorded, under the id it had and on the plan it followed. */
+    fun restore(recovered: RecoveredTrack) {
+        session.restore(recovered, recovered.segmentStarts, recovered.entryId)
+        session.restorePlan(recovered.plan, recovered.step)
+    }
 
     /** The id this run is logged under, the same for every try to save it: taken at
      *  the first call, written to the run's crash-safe file ([ActiveRunStore.begin]),
@@ -351,11 +358,24 @@ object RunSession {
         val stepProgress = MutableStateFlow<StepProgress?>(null)
         @Volatile private var stepMachine: RunStepMachine? = null
 
+        // Where a restored run's guide goes on once it records again.
+        private var restoredStep: StepMark? = null
+
+        fun restorePlan(plan: PrescriptionView?, step: StepMark?) {
+            plannedRun.value = plan
+            restoredStep = step
+        }
+
+        fun stepMark(): StepMark? = stepMachine?.mark()
+
         fun startSteps(nowMs: Long) {
-            if (stepMachine != null) return
+            stepMachine?.let {
+                it.goOn(nowMs)
+                return
+            }
             val steps = plannedRun.value?.let(::planSteps).orEmpty()
             if (steps.isEmpty()) return
-            val m = RunStepMachine(steps, nowMs, distanceKm.value * 1000.0)
+            val m = RunStepMachine(steps, nowMs, distanceKm.value * 1000.0, restoredStep)
             stepMachine = m
             stepProgress.value = m.progress()
         }
@@ -613,6 +633,7 @@ object RunSession {
             plannedRun.value = null
             finish.value = FinishReview()
             stepMachine = null
+            restoredStep = null
             stepProgress.value = null
         }
     }

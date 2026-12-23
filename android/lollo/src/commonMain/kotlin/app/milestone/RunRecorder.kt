@@ -192,8 +192,13 @@ internal class RunRecorder(
             return
         }
         RunSession.streamStarted(recording = record)
-        // A direct recording start (crash-resume) watches for signal loss too.
-        if (record) armSignalWatchdog()
+        // A direct recording start (crash-resume) goes on with the plan's steps and
+        // watches for signal loss too.
+        if (record) {
+            RunSession.startSteps(host.nowMs())
+            tickSteps()
+            armSignalWatchdog()
+        }
     }
 
     /** Armed → recording now, skipping the start gates. Only the live armed stream
@@ -246,9 +251,10 @@ internal class RunRecorder(
             // stays up. [RunSession.setPaused] already marked the boundary.
             if (RunSession.paused.value) return
             val beforeKm = RunSession.distanceKm.value
-            record(point, fix.monoNanos)
+            val added = RunSession.add(point, fix.monoNanos)
             // A distance step that ends on this fix has its own cue.
             if (!tickSteps()) cueDistance(beforeKm)
+            if (added) keep(point)
             // Refresh the surface so a glance at the lock screen confirms GPS is
             // still capturing; the host re-posts only when what it shows changed.
             host.refresh()
@@ -281,7 +287,7 @@ internal class RunRecorder(
         recording = true
         RunSession.recordingStarted()
         host.openSidecar()
-        for ((pt, nanos) in seed) record(pt, nanos)
+        for ((pt, nanos) in seed) if (RunSession.add(pt, nanos)) keep(pt)
         // A planned, structured run starts its step guide with the recording (the
         // run-up seed counts as already covered, so the first step starts here).
         RunSession.startSteps(host.nowMs())
@@ -295,12 +301,11 @@ internal class RunRecorder(
         armSignalWatchdog()
     }
 
-    /** Feed [point] into the session and, once it is accepted, into the crash-durable
-     *  sidecar (off the main thread), so a kill mid-run is recoverable. A fix the
-     *  session dropped as non-monotonic is not mirrored. */
-    private fun record(point: GpsPoint, nanos: Long) {
-        if (RunSession.add(point, nanos)) ActiveRunStore.append(point, segmentStart = RunSession.isSegmentStart(point))
-    }
+    /** Write [point], just accepted by the session, to the crash-durable sidecar with the
+     *  step the guide is in (off the main thread), so a kill mid-run is recoverable. A fix
+     *  the session dropped as non-monotonic is not mirrored. */
+    private fun keep(point: GpsPoint) =
+        ActiveRunStore.append(point, segmentStart = RunSession.isSegmentStart(point), step = RunSession.stepMark())
 
     private fun cueDistance(beforeKm: Double) {
         if (!AppSettings.distanceCues.value) return

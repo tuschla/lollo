@@ -5,6 +5,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -60,6 +61,23 @@ class ActiveRunStoreTest : PlatformTest() {
         assertEquals(1 + fixes.size, recorded(fixes).size, "the marker, then one line per fix")
         assertTrue(ActiveRunStore.hasActiveRun())
         assertEquals(fixes, ActiveRunStore.recover().toList())
+    }
+
+    /** A file of a build that kept no plan, and one whose plan or step this build cannot read. */
+    @Test
+    fun aFileWithoutAReadablePlanIsStillTheRun() {
+        val fix = "{\"lat\":52.5,\"lon\":13.4,\"observed_at\":1790000000,\"accuracy_m\":4.5"
+        for (text in listOf(
+            "{\"run\":\"active\",\"entry_id\":7}\n$fix}\n$fix}\n",
+            "{\"run\":\"active\",\"entry_id\":7,\"plan\":{\"kind\":\"Swim\"}}\n$fix,\"step\":[1]}\n$fix,\"step\":\"x\"}\n",
+        )) {
+            AppFiles.writeText(file, text)
+            val back = ActiveRunStore.recover()
+            assertEquals(2, back.size, text)
+            assertEquals(7L, back.entryId, text)
+            assertNull(back.plan, text)
+            assertNull(back.step, text)
+        }
     }
 
     @Test

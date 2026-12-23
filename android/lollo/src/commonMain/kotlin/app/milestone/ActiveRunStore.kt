@@ -1,13 +1,18 @@
 package app.milestone
 
 import kotlin.concurrent.Volatile
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * Crash-durable sidecar for the IN-PROGRESS run. [RunSession] lives only in
@@ -32,9 +37,14 @@ internal object ActiveRunStore : AppFeature {
     private const val TAG = "ActiveRunStore"
 
     // First line marks an active run even before the first fix arrives, and holds the
-    // id the run is logged under. Presence of the file is the real "run in progress"
-    // signal; this makes it explicit.
-    private fun header(entryId: Long) = "{\"run\":\"active\",\"entry_id\":$entryId}"
+    // id the run is logged under and the plan it follows. Presence of the file is the
+    // real "run in progress" signal; this makes it explicit. [recover] knows the line by
+    // its first key.
+    private fun header(entryId: Long, plan: PrescriptionView?) = buildJsonObject {
+        put("run", "active")
+        put("entry_id", entryId)
+        if (plan != null) put("plan", coreJson.encodeToJsonElement(PrescriptionView.serializer(), plan))
+    }.toString()
 
     // [flush] gives up after this: it runs on the main thread (onTaskRemoved), where
     // a disk hiccup stalling the io thread must not become an ANR.
@@ -61,11 +71,11 @@ internal object ActiveRunStore : AppFeature {
     }
 
     /** Start a fresh run's sidecar: truncate and write the active marker with the
-     *  run's id ([RunSession.entryId]). */
+     *  run's id ([RunSession.entryId]) and plan ([RunSession.plannedRun]). */
     fun begin() {
         val s = store
         val f = s.path
-        val header = header(RunSession.entryId())
+        val header = header(RunSession.entryId(), RunSession.plannedRun.value)
         s.io.post {
             runCatching { AppFiles.writeText(f, header + "\n") }
                 .onFailure { PlatformLog.w(TAG, "could not start the run's sidecar", it) }
@@ -76,10 +86,11 @@ internal object ActiveRunStore : AppFeature {
      *  recording segment there (the first fix after a Pause/Resume, or after a long
      *  fix gap; [RunSession.isSegmentStart]), marked `"seg":true` so a recovered run
      *  breaks at exactly the live run's boundaries: a short pause's walk is then
-     *  neither distance nor moving time after a crash either. Off the main thread; a
+     *  neither distance nor moving time after a crash either. [step]: where the guide
+     *  stands at this fix, null without one. Off the main thread; a
      *  failure is logged, never thrown, so a disk hiccup never crashes the location
      *  callback. */
-    fun append(p: GpsPoint, segmentStart: Boolean) {
+    fun append(p: GpsPoint, segmentStart: Boolean, step: StepMark? = null) {
         val s = store
         val f = s.path
         s.io.post {
@@ -90,6 +101,14 @@ internal object ActiveRunStore : AppFeature {
                     put("observed_at", p.observedAt)
                     put("accuracy_m", p.accuracyM)
                     if (segmentStart) put("seg", true)
+                    if (step != null) {
+                        putJsonArray("step") {
+                            add(step.index)
+                            add(step.activeMs)
+                            add(step.distanceM)
+                            add(step.lastRepMs)
+                        }
+                    }
                 }.toString() + "\n"
                 // Cut a torn final line (a kill mid-append left bytes after the last
                 // '\n') first, so this fix starts its own line instead of gluing onto
@@ -120,14 +139,18 @@ internal object ActiveRunStore : AppFeature {
         val out = ArrayList<GpsPoint>()
         val starts = ArrayList<Int>()
         var entryId = 0L
+        var plan: PrescriptionView? = null
+        var step: StepMark? = null
         var unreadable = 0
         runCatching {
             AppFiles.forEachLine(f) { line ->
                 val t = line.trim()
                 if (t.isEmpty()) return@forEachLine
                 if (t.startsWith("{\"run\"")) {
-                    runCatching { coreJson.parseToJsonElement(t).jsonObject["entry_id"]?.jsonPrimitive?.long }
-                        .getOrNull()?.let { entryId = it }
+                    val marker = runCatching { coreJson.parseToJsonElement(t).jsonObject }.getOrNull() ?: return@forEachLine
+                    runCatching { marker["entry_id"]?.jsonPrimitive?.long }.getOrNull()?.let { entryId = it }
+                    // A plan this build cannot read costs the guide, never the run.
+                    plan = runCatching { marker["plan"]?.let { coreJson.decodeFromJsonElement(PrescriptionView.serializer(), it) } }.getOrNull()
                     return@forEachLine
                 }
                 runCatching {
@@ -140,14 +163,20 @@ internal object ActiveRunStore : AppFeature {
                     )
                     if (o["seg"]?.jsonPrimitive?.booleanOrNull == true) starts.add(out.size)
                     out.add(p)
+                    o["step"]?.let { step = stepMark(it) }
                 }.onFailure { unreadable++ }
             }
         }.onFailure { PlatformLog.w(TAG, "could not read the run's sidecar; recovering ${out.size} fixes", it) }
         if (unreadable > 0) PlatformLog.w(TAG, "skipped $unreadable unreadable sidecar lines")
         // Thin to the save cap so RunSession's restored track holds what a save would
         // send (this list still peaks at every recorded fix while reading).
-        return thinForRecovery(out, segmentStarts = starts, entryId = entryId)
+        return thinForRecovery(out, segmentStarts = starts, entryId = entryId, plan = plan, step = step)
     }
+
+    private fun stepMark(e: JsonElement): StepMark? = runCatching {
+        val (index, activeMs, distanceM, lastRepMs) = e.jsonArray.map { it.jsonPrimitive }
+        StepMark(index.int, activeMs.long, distanceM.double, lastRepMs.long)
+    }.getOrNull()
 
     /** Clean stop / abandon: delete the sidecar so no recovery is offered. Queued
      *  fire-and-forget on the io thread, fine for the DISCARD/abandon paths, where
@@ -204,8 +233,10 @@ internal object ActiveRunStore : AppFeature {
         maxPoints: Int = CoreConstants.TRACK_DECIMATION_CAP,
         segmentStarts: Collection<Int> = emptyList(),
         entryId: Long = 0L,
+        plan: PrescriptionView? = null,
+        step: StepMark? = null,
     ): RecoveredTrack {
         val (thinned, starts) = thinTrack(pts, maxPoints, segmentStarts)
-        return RecoveredTrack(thinned, starts, entryId)
+        return RecoveredTrack(thinned, starts, entryId, plan, step)
     }
 }

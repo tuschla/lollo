@@ -143,6 +143,57 @@ class RunRecorderTest {
         assertEquals(listOf(5), recovered().segmentStarts)
     }
 
+    /** The process dies in the second step: the resumed run has its plan, the metres left
+     *  of the step and the steps after it, and the time it was gone belongs to none. */
+    @Test
+    fun aGuidedRunResumedAfterProcessDeathGoesOnInItsStep() {
+        val plan = PrescriptionView(
+            kind = ItemKind.Run, run_head_km = 5.0,
+            run_structure = RunStructureView(reps = 2, rep_m = 20, recovery_sec = 60, strides_reps = 2, strides_sec = 20),
+        )
+        RunSession.followPlan(plan)
+        recorder.start(record = false, arming = true)
+        for (i in 0..11) deliver(i)
+        val before = assertNotNull(RunSession.stepProgress.value)
+        assertEquals(RunStepKind.Recovery, before.step?.kind)
+
+        val back = recovered()
+        host.now += 600_000L
+        AppRuntime.resetForTest(
+            engine = DurableCore(FakeCore()),
+            clock = object : WallClock {
+                override fun nowMillis() = 1_790_000_600_000L
+                override fun monotonicMillis() = host.now
+            },
+        )
+        ActiveRunStore.open(sidecar)
+        RunSession.restore(back)
+        val resumed = RunRecorder(host) { DistanceUnit.Km }
+        host.now += 30_000L
+        resumed.start(record = true)
+
+        assertEquals(plan, RunSession.plannedRun.value)
+        val after = assertNotNull(RunSession.stepProgress.value)
+        assertEquals(before, after)
+        host.now += 1000L * after.remainingSec!!
+        resumed.onFix(fix(12), batchSize = 1)
+        assertEquals(RunStep(RunStepKind.Rep, 2, 2, distanceM = 20), RunSession.stepProgress.value?.step)
+        assertEquals(20, RunSession.stepProgress.value?.remainingM)
+    }
+
+    /** A run that lost its stream and records again in the same process. */
+    @Test
+    fun theGuideDoesNotCountTheTimeWithoutRecording() {
+        RunSession.followPlan(PrescriptionView(kind = ItemKind.Run, run_structure = RunStructureView(reps = 2, rep_sec = 60, recovery_sec = 60)))
+        recorder.start(record = false, arming = true)
+        for (i in 0..5) deliver(i)
+        val left = RunSession.stepProgress.value?.remainingSec
+        recorder.onStreamFailed()
+        host.now += 600_000L
+        recorder.start(record = true)
+        assertEquals(left, RunSession.stepProgress.value?.remainingSec)
+    }
+
     @Test
     fun startNowRecordsAnArmedRunBeforeAnyFix() {
         recorder.start(record = false, arming = true)

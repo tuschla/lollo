@@ -12,6 +12,10 @@ class RecoveredTrack(
     private val points: List<GpsPoint>,
     val segmentStarts: List<Int>,
     val entryId: Long = 0L,
+    /** The planned run it followed, and where in its steps it was; null in a free run and in
+     *  a file of a build that did not keep them. */
+    val plan: PrescriptionView? = null,
+    val step: StepMark? = null,
 ) : AbstractList<GpsPoint>() {
     override val size: Int get() = points.size
     override fun get(index: Int): GpsPoint = points[index]

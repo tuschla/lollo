@@ -114,6 +114,11 @@ internal data class StepProgress(
     val open: Boolean get() = step != null && !counting
 }
 
+/** Where a guide stands: [index] of its steps, the active time and the metres of the step
+ *  so far, and how long the last rep took. Kept with each fix of the run's crash-safe file
+ *  ([ActiveRunStore]), so that a resumed run goes on in the same step. */
+data class StepMark(val index: Int, val activeMs: Long, val distanceM: Double, val lastRepMs: Long)
+
 /**
  * Walks [steps] on active time and distance, the first step starting at [nowMs] /
  * [distanceM]. [advance] is fed the monotonic clock, the live run distance and the
@@ -121,19 +126,26 @@ internal data class StepProgress(
  * no distance), so a step freezes exactly where it was. It returns true when the step
  * changed, the tracker's cue to buzz and beep. A large tick can cross several short
  * steps at once; each is consumed in turn with its own overshoot carried forward, so
- * the guide never falls behind the run.
+ * the guide never falls behind the run. [from] is where an interrupted guide goes on.
  */
-internal class RunStepMachine(val steps: List<RunStep>, nowMs: Long, distanceM: Double) {
-    private var index = 0
+internal class RunStepMachine(val steps: List<RunStep>, nowMs: Long, distanceM: Double, from: StepMark? = null) {
+    private var index = from?.index?.coerceIn(0, steps.size) ?: 0
     private var lastNowMs = nowMs
-    private var activeMs = 0L
+    private var activeMs = from?.activeMs ?: 0L
     private var stepStartActiveMs = 0L
-    private var stepStartDistanceM = distanceM
+    private var stepStartDistanceM = distanceM - (from?.distanceM ?: 0.0)
     private var lastDistanceM = distanceM
     // Active ms the most recent rep took, for a "recover as long as the rep" step.
-    private var lastRepMs = 0L
+    private var lastRepMs = from?.lastRepMs ?: 0L
 
     val finished: Boolean get() = index >= steps.size
+
+    fun mark() = StepMark(index, activeMs - stepStartActiveMs, lastDistanceM - stepStartDistanceM, lastRepMs)
+
+    /** Recording goes on at [nowMs] after a stop: the time in between belongs to no step. */
+    fun goOn(nowMs: Long) {
+        lastNowMs = nowMs
+    }
 
     /** Advance the clocks; true when at least one step boundary was crossed. */
     fun advance(nowMs: Long, distanceM: Double, paused: Boolean): Boolean {
