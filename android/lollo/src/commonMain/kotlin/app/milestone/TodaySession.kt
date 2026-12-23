@@ -230,6 +230,7 @@ internal fun SessionHead(card: TodayCard.SessionHead, scope: TodayScope) {
         },
     ) {
         SessionMoveNotes(s)
+        BreakNote(s)
         if (s.status == SessionStatus.Blocked) Tag(stringResource(Res.string.main_chip_on_hold), TagTone.Danger)
         if (open) {
             PlainCard(contentPadding = PaddingValues(Space.Sheet.dp)) {
@@ -345,6 +346,7 @@ internal fun NextSessionCard(card: TodayCard.NextSession, scope: TodayScope) {
                 style = Type.Body,
             )
             SessionMoveNotes(s)
+            BreakNote(s)
             if (open) SessionItemsEvidence(s.items)
             SessionItems(s.items, scope.weightUnit, scope.painArea, actions = null, onReopen = null)
         }

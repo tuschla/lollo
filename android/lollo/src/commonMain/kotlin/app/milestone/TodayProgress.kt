@@ -52,10 +52,12 @@ internal fun e1rmTrend(model: ViewModel): E1rmTrend? {
     if (weighted.isEmpty()) return null
     val zone = TimeZone.currentSystemDefault()
     val spellings = weighted.map { it.exercise }.distinct()
-    val keyOf = spellings.zip(nameKeys(spellings)).toMap()
+    val names = spellings.zip(nameKeys(spellings)).toMap()
     fun build(exercise: String): E1rmTrend? {
-        val key = nameKey(exercise)
-        val sets = weighted.filter { keyOf[it.exercise] == key }
+        val name = nameKey(exercise)
+        // Every name of the lift counts, as on its page.
+        val key = weighted.lastOrNull { names[it.exercise] == name }?.exercise_key ?: return null
+        val sets = weighted.filter { it.exercise_key == key }
         val byDay = sets.groupBy { localEpochDay(it.observed_at, zone) }.entries.sortedBy { it.key }
         if (byDay.size < E1RM_TREND_MIN_DAYS) return null
         return E1rmTrend(

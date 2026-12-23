@@ -71,23 +71,22 @@ import org.jetbrains.compose.resources.stringResource
  * One lifting session in History: every set logged on one local calendar day, a set
  * after midnight with the evening it belongs to. [epochDay] is null for legacy undated
  * sets (observed_at 0), which share one trailing group. [sets] are in logged order
- * (observed_at, stable for ties); [keyOf] has the match key of each of their names
- * ([nameKeys], the core's `names::exercise_key`, the key of its bests and records).
+ * (observed_at, stable for ties).
  */
 @Immutable
-internal class LiftSession(val epochDay: Long?, val sets: List<LiftResultView>, keyOf: Map<String, String>) {
+internal class LiftSession(val epochDay: Long?, val sets: List<LiftResultView>) {
     /** Stable, saveable selection + list key. */
     val key: String = epochDay?.toString() ?: "undated"
 
-    /** Exercises in first-logged order, grouped by match key and named by their
-     *  first-logged spelling, each with its own sets in logged order. */
+    /** Exercises in first-logged order, grouped by [LiftResultView.exercise_key] and named
+     *  as first logged, each with its own sets in logged order. */
     val exercises: List<Pair<String, List<LiftResultView>>>
 
-    /** The match key of each of [exercises], in order. */
+    /** The key of each of [exercises], in order: that of its record ([LiftRecordView.key]). */
     val exerciseKeys: List<String>
 
     init {
-        val groups = sets.groupBy { keyOf.getValue(it.exercise) }
+        val groups = sets.groupBy { it.exercise_key }
         exerciseKeys = groups.keys.toList()
         exercises = groups.values.map { it.first().exercise to it }
     }
@@ -114,12 +113,10 @@ internal fun groupLiftSessions(lifts: List<LiftResultView>, zone: TimeZone, sess
             byDay.getOrPut(localEpochDay(startedAt, zone)) { ArrayList() } += l
         }
     }
-    val names = lifts.mapTo(LinkedHashSet()) { it.exercise }.toList()
-    val keyOf = names.zip(nameKeys(names)).toMap()
     val dated = byDay.entries
         .sortedByDescending { it.key }
-        .map { (day, sets) -> LiftSession(day, sets.sortedBy { it.observed_at }, keyOf) }
-    return if (undated.isEmpty()) dated else dated + LiftSession(null, undated, keyOf)
+        .map { (day, sets) -> LiftSession(day, sets.sortedBy { it.observed_at }) }
+    return if (undated.isEmpty()) dated else dated + LiftSession(null, undated)
 }
 
 /**

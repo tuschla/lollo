@@ -24,7 +24,7 @@ class HistorySessionsTest {
         LocalDateTime.parse(local).atZone(zone).toEpochSecond()
 
     private fun set(exercise: String, observedAt: Long, kg: Double = 100.0, reps: Int = 5) =
-        LiftResultView(exercise = exercise, weight_kg = kg, reps = reps, observed_at = observedAt, entry_id = observedAt * 1000)
+        LiftResultView(exercise = exercise, exercise_key = nameKey(exercise), weight_kg = kg, reps = reps, observed_at = observedAt, entry_id = observedAt * 1000)
 
     @Test
     fun setsGroupIntoOneSessionPerLocalDay_newestFirst() {

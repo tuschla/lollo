@@ -103,6 +103,20 @@ class ExercisePageTest {
         rule.waitForIdle()
     }
 
+    /** Two everyday names of one exercise share its record, and its page has the sets of both. */
+    @Test
+    fun thePageOfARecordHasTheSetsOfEveryName() {
+        fun day(daysAgo: Int, name: String, reps: Int) = QaHarness.daysAgoAtMidday(daysAgo).let { Event.LogSet(name, 0.0, reps, 8.0, it, it * 1000) }
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile(), day(4, "Push ups", 12), day(2, "Full push-up", 14)))
+        rule.launchApp()
+        rule.selectTab(str(R.string.main_dest_history))
+        val record = hasTestTag("history-record") and hasText("14 reps")
+        rule.scrollTodayTo(record)
+        rule.onNode(record).scrollClearOfChrome().performClick()
+        rule.waitForNode(page)
+        onPage(plural(R.plurals.history_sessions, 2, 2)).assertCountEquals(1)
+    }
+
     /** Today's Progress card is of one lift, and opens that lift's page over History. */
     @Test
     fun theProgressCardOpensItsLift() {

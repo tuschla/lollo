@@ -153,7 +153,7 @@ class LongHistoryUiTest {
         timed("History tab") { rule.selectTab(str(R.string.main_dest_history)) }
         val m = model()
 
-        val window = AppClock.nowSec() - 7L * 86_400L
+        val window = (Math.floorDiv(AppClock.nowSec(), 86_400L) - 6) * 86_400L
         val weekSets = h.sets.filter { it.observedAt >= window }
         val weekRuns = h.runs.filter { it.observedAt >= window }
         val tonnageKg = weekSets.filter { it.holdSec == null }.sumOf { it.weightKg * it.reps }
@@ -457,7 +457,7 @@ class LongHistoryUiTest {
         rule.selectTab(str(R.string.main_segment_runs))
         val m = model()
 
-        val window = AppClock.nowSec() - 7L * 86_400L
+        val window = (Math.floorDiv(AppClock.nowSec(), 86_400L) - 6) * 86_400L
         val weekSets = h.sets.filter { it.observedAt >= window && it.holdSec == null }
         assertEquals("tonnage tile in klb", String.format(Locale.US, "%.1f", kgToLb(weekSets.sumOf { it.weightKg * it.reps }) / 1000.0), tileValue(str(R.string.main_stat_tonnage)))
         rule.onAllNodes(hasText("klb", substring = true)).fetchSemanticsNodes().let { assertEquals(1, it.size) }

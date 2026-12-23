@@ -93,6 +93,21 @@ class TodayCoachingTest {
         assertNoViolations()
     }
 
+    /** Back after a month: the face says that the session starts easier. */
+    @Test
+    fun aSessionAfterABreakSaysSoOnItsFace() {
+        val then = QaHarness.daysAgoAtMidday(30)
+        QaHarness.seedLog(
+            ctx,
+            listOf(QaHarness.calisthenicsProfile()) + List(3) { Event.LogSet("Full push-up", 0.0, 6, 8.0, then + it * 180L, then * 1000 + it) },
+        )
+        rule.launchApp()
+        val note = checkNotNull(EventDispatcher.model.value?.next_session?.break_note) { "scenario: a break" }
+        rule.waitForNode(todaysSession or nextSession)
+        rule.onAllNodesWithText(note).assertCountEquals(1)
+        assertNoViolations()
+    }
+
     @Test
     fun allSetsLogged_showsSessionDoneCard() {
         QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))

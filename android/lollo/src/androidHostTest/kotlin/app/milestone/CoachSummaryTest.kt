@@ -35,16 +35,16 @@ class CoachSummaryTest {
     private val lastMonday = day(2026, 9, 14)
 
     private fun squat(kg: Double, reps: Int, minute: Int) =
-        LiftResultView(exercise = "Back Squat", weight_kg = kg, reps = reps, observed_at = at(monday, minute))
+        LiftResultView(exercise = "Back Squat", exercise_key = "back squat", weight_kg = kg, reps = reps, observed_at = at(monday, minute))
 
     private val model = ViewModel(
         lifts = listOf(
             squat(100.0, 5, 0), squat(100.0, 5, 3), squat(100.0, 5, 6), squat(110.0, 3, 9),
-            LiftResultView(exercise = "Front Lever", reps = 1, hold_sec = 30, observed_at = at(monday, 12)),
-            LiftResultView(exercise = "Front Lever", reps = 1, hold_sec = 30, observed_at = at(monday, 14)),
-            LiftResultView(exercise = "Push-up", reps = 12, observed_at = at(monday, 16)),
+            LiftResultView(exercise = "Front Lever", exercise_key = "front lever", reps = 1, hold_sec = 30, observed_at = at(monday, 12)),
+            LiftResultView(exercise = "Front Lever", exercise_key = "front lever", reps = 1, hold_sec = 30, observed_at = at(monday, 14)),
+            LiftResultView(exercise = "Push-up", exercise_key = "push-up", reps = 12, observed_at = at(monday, 16)),
             // Undated: no day, never in the summary.
-            LiftResultView(exercise = "Deadlift", weight_kg = 140.0, reps = 3, observed_at = 0),
+            LiftResultView(exercise = "Deadlift", exercise_key = "deadlift", weight_kg = 140.0, reps = 3, observed_at = 0),
         ),
         runs = listOf(
             // Sunday before the window: left out.
@@ -89,8 +89,8 @@ class CoachSummaryTest {
             res,
             ViewModel(
                 lifts = listOf(
-                    LiftResultView(exercise = "Bench", weight_kg = 101.25, reps = 5, observed_at = at(monday)),
-                    LiftResultView(exercise = "Plank", weight_kg = 10.0, reps = 1, hold_sec = 30, observed_at = at(monday, 1)),
+                    LiftResultView(exercise = "Bench", exercise_key = "bench", weight_kg = 101.25, reps = 5, observed_at = at(monday)),
+                    LiftResultView(exercise = "Plank", exercise_key = "plank", weight_kg = 10.0, reps = 1, hold_sec = 30, observed_at = at(monday, 1)),
                 ),
             ),
             today, TimeZone.UTC, WeightUnit.Kg, DistanceUnit.Km, weeks = 1,

@@ -134,6 +134,12 @@ internal fun SessionMoveNotes(s: SessionPlanView) {
     }
 }
 
+/** The core's line on a session that steps back after a break. */
+@Composable
+internal fun BreakNote(s: SessionPlanView) {
+    s.break_note?.let { Text(it, color = OnBgBody, style = Type.Body) }
+}
+
 /**
  * "Move" on a session's title row: a quiet muted text action (a rarely used
  * reschedule never outweighs the session), spoken "Move session: <title>". It
