@@ -56,6 +56,11 @@ class ExactAlarmNoticeTest {
     @After
     fun tearDown() = QaHarness.teardown()
 
+    private fun open(node: SemanticsMatcher = notice) {
+        rule.onNode(node).performClick()
+        rule.waitForIdle()
+    }
+
     private fun noticeShown(node: SemanticsMatcher = notice) = rule.onAllNodes(node).fetchSemanticsNodes().isNotEmpty()
 
     /** Open today's first plan item in the set loop; returns its planned set count. */
@@ -89,6 +94,8 @@ class ExactAlarmNoticeTest {
         assertEquals("no notice before a rest", false, noticeShown())
         logSet(1, sets)
         assertEquals("notice after the first rest", true, noticeShown())
+        rule.onNode(notice and hasText(str(R.string.log_exact_alarm_short))).assertExists()
+        open()
         rule.onNode(hasText(str(R.string.log_exact_alarm_caption))).assertExists()
         rule.onNode(hasText(str(R.string.log_exact_alarm_dismiss)) and hasClickAction()).performClick()
         rule.waitForIdle()
@@ -101,6 +108,7 @@ class ExactAlarmNoticeTest {
     fun allowOpensTheSystemScreenForThisApp() {
         val sets = openLoop()
         logSet(1, sets)
+        open()
         rule.onNode(hasText(str(R.string.log_exact_alarm_allow)) and hasClickAction()).performClick()
         rule.waitForIdle()
         val started = shadowOf(ctx as Application).nextStartedActivity
@@ -126,6 +134,7 @@ class ExactAlarmNoticeTest {
     fun allowNotificationsAsksTheSystemThenOpensTheSettings() {
         shadowOf(ctx as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         logSet(1, openLoop())
+        open(notificationsNotice)
         rule.onNode(hasText(str(R.string.log_rest_notifications_allow)) and hasClickAction()).performClick()
         rule.waitForIdle()
         lastScenario!!.onActivity { activity ->
@@ -135,6 +144,7 @@ class ExactAlarmNoticeTest {
         }
         rule.waitForIdle()
         assertEquals("not allowed yet", true, noticeShown(notificationsNotice))
+        open(notificationsNotice)
         rule.onNode(hasText(str(R.string.reminder_open_settings)) and hasClickAction()).performClick()
         rule.waitForIdle()
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(ctx as Application).nextStartedActivity.action)

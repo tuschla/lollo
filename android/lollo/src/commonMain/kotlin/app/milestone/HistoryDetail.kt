@@ -210,7 +210,7 @@ private fun EntryDetailContent(
                 color = OnBgBody,
                 style = Type.Display.merge(TabularFigures),
             )
-            if (v.hold_sec == null && v.rpe_recorded) {
+            if (v.rpe_recorded) {
                 Text(repsLeftText(res, v.rpe), color = OnBgMuted, style = Type.Caption.merge(TabularFigures))
             }
         }

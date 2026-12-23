@@ -15,6 +15,7 @@ import app.milestone.resources.log_set_line_hold
 import app.milestone.resources.log_set_line_hold_loaded
 import app.milestone.resources.log_set_line_reps
 import app.milestone.resources.log_value_with_unit
+import kotlin.math.abs
 
 /** The plan item a set of [exercise] belongs to: a lift or calisthenics item of
  *  that name (by [sameExercise]). Never a run item, whose exercise is blank, so a
@@ -112,6 +113,18 @@ internal fun inSessionCue(
  *  first step, or when the core can't answer. */
 internal fun warmUpSteps(workKg: Double, unit: WeightUnit, exercise: String): List<WarmUpStep> =
     AppCore.engine.warmUpRamp(WarmUpQuery(exercise, workKg, unit == WeightUnit.Lb)).orEmpty()
+
+/** The plates on each side of the bar for [kg] of [exercise], largest first in [unit]: the
+ *  core's split. Empty for a lift off the straight barbell, and for a load no pair of
+ *  plates makes. */
+internal fun platesFor(exercise: String, kg: Double, unit: WeightUnit): List<Double> {
+    val steps = (if (unit == WeightUnit.Lb) kgToLb(kg) else kg) / plateStep(unit)
+    if (abs(steps - steps.roundOrZero()) > PlateTolerance) return emptyList()
+    return AppCore.engine.platesPerSide(WarmUpQuery(exercise, kg, unit == WeightUnit.Lb)).orEmpty()
+}
+
+/** A pound load comes back from the wire's 0.01 kg grid this much off, in plate pairs. */
+private const val PlateTolerance = 0.01
 
 /** [kg] in lb rounded to the nearest half pound, without trailing zeros. */
 private fun halfPoundFigure(kg: Double): String = fmtLosslessPrefill((kgToLb(kg) * 2.0).roundOrZero() / 2.0)
@@ -212,8 +225,8 @@ internal object AppliedCueLoads {
  *  load applied after today's newest work set, then that set (a reopened loop
  *  never falls back to the plan), then the plan and the last set; with none, the
  *  editor's fresh default stays rather than inventing a load (HARD RULE 1). Reps
- *  and hold seconds take the band midpoint; the RPE target rides along as a
- *  hint, never for a ballistic power item. */
+ *  and hold seconds are those of that work set, before the first one the band
+ *  midpoint; the RPE target rides along as a hint, never for a ballistic power item. */
 internal fun prescriptionPrefill(p: PrescriptionView, weightUnit: WeightUnit, appliedCue: AppliedCue? = null): SetPrefill {
     val lastWork = p.logged_sets.lastOrNull { it.qualifies }
     val cueKg = appliedCue?.takeIf { lastWork == null || it.atSec >= lastWork.observed_at }?.kg
@@ -227,11 +240,15 @@ internal fun prescriptionPrefill(p: PrescriptionView, weightUnit: WeightUnit, ap
         exercise = p.exercise,
         weightText = text,
         weightKgVerbatim = kg,
-        reps = if (p.reps_low > 0) ((p.reps_low + maxOf(p.reps_low, p.reps_high)) / 2.0).roundOrZero().toInt() else UnbandedRepsSeed,
-        holdSec = if (p.hold_low_sec > 0) {
-            ((p.hold_low_sec + maxOf(p.hold_low_sec, p.hold_high_sec)) / 2.0).roundOrZero().toInt()
-        } else {
-            UnbandedHoldSeed
+        reps = when {
+            lastWork != null && lastWork.hold_sec == null && lastWork.reps > 0 -> lastWork.reps
+            p.reps_low > 0 -> ((p.reps_low + maxOf(p.reps_low, p.reps_high)) / 2.0).roundOrZero().toInt()
+            else -> UnbandedRepsSeed
+        },
+        holdSec = when {
+            lastWork?.hold_sec != null -> lastWork.hold_sec
+            p.hold_low_sec > 0 -> ((p.hold_low_sec + maxOf(p.hold_low_sec, p.hold_high_sec)) / 2.0).roundOrZero().toInt()
+            else -> UnbandedHoldSeed
         },
         targetRpe = if (p.calis?.ballistic == true) null else p.target_rpe,
     )
@@ -446,26 +463,10 @@ internal fun SetEditorState.reseededTo(
     return seeded.copy(rpe = null, weightFresh = true)
 }
 
-/** The fields after the loop logged [kg] under [name]: the load carries over
- *  (an untouched Save repeats the load actually logged), effort resets to
- *  unrated, and the reps (or hold seconds) go back to [liveItem]'s target so one
- *  short set never silently repeats as the next set's count. */
-internal fun SetEditorState.afterLoggedSet(
-    name: String,
-    kg: Double,
-    liveItem: PrescriptionView?,
-    holdMode: Boolean,
-    weightUnit: WeightUnit,
-): SetEditorState {
-    val logged = copy(exercise = name, weightVerbatim = kg, weightFresh = true, rpe = null)
-    val item = liveItem ?: return logged
-    val target = prescriptionPrefill(item, weightUnit)
-    return when {
-        holdMode -> if (item.hold_low_sec > 0) logged.copy(holdSec = target.holdSec) else logged
-        item.reps_low > 0 -> logged.copy(reps = target.reps)
-        else -> logged
-    }
-}
+/** The fields after the loop logged [kg] under [name]: the next set opens on what was just
+ *  done (an untouched Save repeats the load actually logged), and effort is rated anew. */
+internal fun SetEditorState.afterLoggedSet(name: String, kg: Double): SetEditorState =
+    copy(exercise = name, weightVerbatim = kg, weightFresh = true, rpe = null)
 
 /** The fields with [item]'s working load restored after a warm-up, when the plan
  *  prescribes one (else unchanged); a hold keeps its seconds. */
@@ -577,7 +578,7 @@ internal fun repsLeftText(res: PlatformResources, rpe: Double, short: Boolean = 
 
 /** The primary History/line summary for a logged set. A timed hold renders its
  *  seconds ("30 s hold", "30 s hold · +10 kg" when loaded); a reps×load set
- *  renders "100 kg × 5", with " · 2 reps left" appended ONLY when an effort was
+ *  renders "100 kg × 5". " · 2 reps left" follows ONLY when an effort was
  *  recorded. A set without a load reads "12 reps"; one [added] to body weight
  *  "+10 kg × 5". A number and its unit never break across lines. Never fabricates
  *  an effort or a "0 kg × 1" hold. */
@@ -592,20 +593,13 @@ internal fun liftSetLine(
     added: Boolean = false,
 ): String {
     val load = res.getString(Res.string.log_value_with_unit, loadFigure(weightKg, weightUnit), weightSuffix(weightUnit))
-    return if (holdSec != null) {
-        if (weightKg > 0.0) {
-            res.getString(Res.string.log_set_line_hold_loaded, holdSec, load)
-        } else {
-            res.getString(Res.string.log_set_line_hold, holdSec)
-        }
-    } else {
-        val base = if (weightKg == 0.0) {
-            res.getQuantityString(Res.plurals.log_band_reps, reps, reps)
-        } else {
-            res.getString(Res.string.log_set_line_reps, if (added) "+$load" else load, reps)
-        }
-        if (rpeRecorded) res.getString(Res.string.log_set_line_effort, base, repsLeftText(res, rpe)) else base
+    val base = when {
+        holdSec != null && weightKg > 0.0 -> res.getString(Res.string.log_set_line_hold_loaded, holdSec, load)
+        holdSec != null -> res.getString(Res.string.log_set_line_hold, holdSec)
+        weightKg == 0.0 -> res.getQuantityString(Res.plurals.log_band_reps, reps, reps)
+        else -> res.getString(Res.string.log_set_line_reps, if (added) "+$load" else load, reps)
     }
+    return if (rpeRecorded) res.getString(Res.string.log_set_line_effort, base, repsLeftText(res, rpe)) else base
 }
 
 /** What the set editor reads from the model, built once for every host (the Log

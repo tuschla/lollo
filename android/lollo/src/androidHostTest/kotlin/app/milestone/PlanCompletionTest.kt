@@ -109,11 +109,10 @@ class PlanCompletionTest {
     }
 
     @Test
-    fun liftSetLineRendersHoldsWithoutRepsOrRpe() {
+    fun liftSetLineRendersHoldsWithoutRepsButWithTheirEffort() {
         assertEquals(res.getString(R.string.log_set_line_hold, 30), liftSetLine(res, 30, 0.0, 1, 0.0, false, WeightUnit.Kg))
-        // A loaded hold shows the added load, still no reps/RPE.
         assertEquals(
-            res.getString(R.string.log_set_line_hold_loaded, 30, load("10", "kg")),
+            res.getString(R.string.log_set_line_effort, res.getString(R.string.log_set_line_hold_loaded, 30, load("10", "kg")), repsLeftText(res, 8.0)),
             liftSetLine(res, 30, 10.0, 1, 8.0, true, WeightUnit.Kg),
         )
     }

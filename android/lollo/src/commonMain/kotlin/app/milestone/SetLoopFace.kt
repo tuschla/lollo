@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import app.milestone.resources.Res
 import app.milestone.resources.finish_new_best
 import app.milestone.resources.log_band_hold
+import app.milestone.resources.log_hold_reached
 import app.milestone.resources.log_new_best
 import app.milestone.resources.log_change_exercise
 import app.milestone.resources.log_change_exercise_cd
@@ -99,7 +100,7 @@ import kotlin.math.abs
 private const val StackFontScale = 1.3f
 
 @Composable
-private fun stacksFigures(): Boolean = LocalDensity.current.fontScale > StackFontScale
+internal fun stacksFigures(): Boolean = LocalDensity.current.fontScale > StackFontScale
 
 /** Below this window height (dp) the clock gives way to the figures of the next set. */
 private const val RoomyHeightDp = 700
@@ -150,10 +151,11 @@ internal data class LoopStand(
 /**
  * The largest thing on the screen: the running rest, else what [target] shows (the
  * prescription, before the first set). [lastSetSec] and [itemRestSec] are [restFace]'s.
- * The session's last set has no rest to wait for, so its rest does not show.
+ * The session's last set has no rest to wait for, so its rest does not show. [line] is off
+ * where the rest's line would push the next set's figures out of sight.
  */
 @Composable
-internal fun LoopLead(stand: LoopStand, lastSetSec: Long?, itemRestSec: Int, ground: Color, target: @Composable () -> Unit) {
+internal fun LoopLead(stand: LoopStand, lastSetSec: Long?, itemRestSec: Int, ground: Color, line: Boolean, target: @Composable () -> Unit) {
     val run by LocalRestRunning.current.collectAsState()
     val now = rememberTicker(1000L)
     val face = restFace(run?.startMillis, run?.endAtMillis, lastSetSec, itemRestSec, now)
@@ -166,7 +168,7 @@ internal fun LoopLead(stand: LoopStand, lastSetSec: Long?, itemRestSec: Int, gro
         val total = run?.let { ((it.endAtMillis - it.startMillis) / 1000L).toInt() } ?: 0
         RestClock(face, run, total)
         // Beside the form there is width for it at any height.
-        if (face !is RestFace.Since && (!loopIsCompact() || LocalWindowLayout.current.sideControls)) {
+        if (face !is RestFace.Since && (LocalWindowLayout.current.sideControls || line && !loopIsCompact())) {
             val left = (face as? RestFace.Counting)?.leftSec ?: 0
             RestTrace(if (total > 0) 1f - left.toFloat() / total else 1f, stand.nextSet, ground = ground)
         }
@@ -239,7 +241,7 @@ private fun RestClock(face: RestFace, run: RestRun?, totalSec: Int) {
 
 /** A clock in [Type.FigureXl], with what it counts at its end, or under it at a large font. */
 @Composable
-private fun LeadClock(clock: String, label: String, of: String?, modifier: Modifier) {
+private fun LeadClock(clock: String, label: String, of: String?, modifier: Modifier, color: Color = OnBgBody) {
     val words = @Composable { align: Alignment.Horizontal ->
         Column(horizontalAlignment = align) {
             Text(label, color = OnBgBody, style = Type.CardTitle)
@@ -249,18 +251,19 @@ private fun LeadClock(clock: String, label: String, of: String?, modifier: Modif
     val figure = leadFigure().merge(TabularFigures)
     if (stacksFigures()) {
         Column(modifier) {
-            FigureText(clock, figure)
+            FigureText(clock, figure, color = color)
             words(Alignment.Start)
         }
     } else {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
-            FigureText(clock, figure, Modifier.weight(1f))
+            FigureText(clock, figure, Modifier.weight(1f), color = color)
             Box(Modifier.padding(bottom = Space.Md.dp)) { words(Alignment.End) }
         }
     }
 }
 
-/** A hold being timed: [elapsedSec] so far of [targetSec]. One buzz when it gets there. */
+/** A hold being timed: [elapsedSec] so far of [targetSec]. Once it gets there the clock
+ *  takes the accent and says so, with one buzz and one announcement. */
 @Composable
 internal fun HoldClock(elapsedSec: Int, targetSec: Int) {
     val haptic = LocalHapticFeedback.current
@@ -270,13 +273,18 @@ internal fun HoldClock(elapsedSec: Int, targetSec: Int) {
         if (reached && !wasReached) haptic.play(Haptic.HoldReached)
         wasReached = reached
     }
-    val label = stringResource(Res.string.log_field_hold)
-    val description = stringResource(Res.string.ui_label_value, label, fmtClock(elapsedSec))
+    val label = stringResource(if (reached) Res.string.log_hold_reached else Res.string.log_field_hold)
+    // Without the seconds once reached, or each of them would be announced.
+    val description = if (reached) label else stringResource(Res.string.ui_label_value, label, fmtClock(elapsedSec))
     LeadClock(
         clock = fmtClock(elapsedSec),
         label = label,
         of = stringResource(Res.string.log_rest_of, stringResource(Res.string.log_band_hold, targetSec)).takeIf { targetSec > 0 },
-        modifier = Modifier.testTag("hold-readout").clearAndSetSemantics { contentDescription = description },
+        modifier = Modifier.testTag("hold-readout").clearAndSetSemantics {
+            contentDescription = description
+            if (reached) liveRegion = LiveRegionMode.Polite
+        },
+        color = if (reached) Accent else OnBgBody,
     )
 }
 

@@ -53,12 +53,12 @@ class SetEditorStateTest : PlatformTest() {
     }
 
     @Test
-    fun aLoggedSetKeepsTheLoadAndResetsRepsToTheTarget() {
-        val item = PrescriptionView(exercise = "Bench", reps_low = 5, reps_high = 5)
-        val s = typed.afterLoggedSet("Bench", 61.0, item, holdMode = false, WeightUnit.Kg)
+    fun theNextSetOpensOnWhatWasJustDone() {
+        val s = typed.copy(reps = 7, holdSec = 50).afterLoggedSet("Bench", 61.0)
         assertEquals(61.0, s.weightVerbatim!!, 0.0)
         assertEquals(true, s.weightFresh)
-        assertEquals(5, s.reps)
+        assertEquals(7, s.reps)
+        assertEquals(50, s.holdSec)
         assertNull(s.rpe)
     }
 

@@ -35,6 +35,8 @@
     <!-- Times a hold; the stop fills in the seconds held. -->
     <string name="log_hold_start">Start timer</string>
     <string name="log_hold_stop">Stop timer</string>
+    <!-- In place of "Hold" beside the running time, from the target on. -->
+    <string name="log_hold_reached">Target reached</string>
     <string name="log_field_added_load">Added weight</string>
     <!-- Effort in reps left (the core stores the RIR-based RPE: 10 − reps left). -->
     <string name="log_field_rpe">Reps left</string>
@@ -90,7 +92,7 @@
     <string name="log_edit">Edit</string>
     <string name="log_edit_set_cd">Edit set: %1$s</string>
     <!-- The athlete's last top set of this movement from a prior session, and the
-         plates to load on each side of the bar for the prescribed weight. -->
+         plates to load on each side of the bar for the weight in the field. -->
     <string name="log_last_time">Last session: %1$s</string>
     <string name="log_plates_per_side">Per side: %1$s %2$s</string>
     <!-- The rest clock: how long the whole rest (or the hold's target) is, and the
@@ -109,13 +111,15 @@
     <string name="log_rest_notif_next">Next: %1$s</string>
     <string name="log_rest_notif_join">%1$s · %2$s</string>
     <string name="log_rest_notif_extra_set">Extra set</string>
-    <!-- Set loop notice, once, after the first rest started without exact alarms
+    <!-- Set loop notice beside the close button (the short form; a tap opens the rest), once, after the first rest started without exact alarms
          (Android 12+). The action opens the system "Alarms & reminders" switch. -->
+    <string name="log_exact_alarm_short">Rest alert may be late</string>
     <string name="log_exact_alarm_caption">Exact alarms are off, so the \"Rest done\" alert can arrive late while lollo is in the background.</string>
     <string name="log_exact_alarm_allow">Allow exact alarms</string>
     <string name="log_exact_alarm_dismiss">Dismiss</string>
     <!-- The same notice while notifications are not allowed. The action opens the
          system prompt, or the app's notification settings once it no longer shows. -->
+    <string name="log_rest_notifications_short">No rest alert</string>
     <string name="log_rest_notifications_caption">Notifications are off, so there is no \"Rest done\" alert while lollo is in the background.</string>
     <string name="log_rest_notifications_allow">Allow notifications</string>
 

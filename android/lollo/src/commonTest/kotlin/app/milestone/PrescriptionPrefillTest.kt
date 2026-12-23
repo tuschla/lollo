@@ -98,13 +98,17 @@ class PrescriptionPrefillTest {
     }
 
     @Test
-    fun aReopenedLoopKeepsTodaysLoadOverThePlan() {
+    fun aReopenedLoopOpensOnTodaysLastWorkSet() {
         val warmUp = ItemSetView(entry_id = 1, observed_at = 100, weight_kg = 60.0, reps = 5, qualifies = false)
-        val work = ItemSetView(entry_id = 2, observed_at = 200, weight_kg = 136.0, reps = 5, qualifies = true)
+        val work = ItemSetView(entry_id = 2, observed_at = 200, weight_kg = 136.0, reps = 3, qualifies = true)
         val p = PrescriptionView(exercise = "Back Squat", reps_low = 5, reps_high = 5, load_kg = 125.0, logged_sets = listOf(warmUp, work))
         assertEquals(136.0, prescriptionPrefill(p, WeightUnit.Kg).weightKgVerbatim!!, 0.0)
-        // Reps stay the plan's target.
-        assertEquals(5, prescriptionPrefill(p, WeightUnit.Kg).reps)
+        assertEquals(3, prescriptionPrefill(p, WeightUnit.Kg).reps)
+        assertEquals(5, prescriptionPrefill(p.copy(logged_sets = listOf(warmUp.copy(reps = 8))), WeightUnit.Kg).reps)
+        val hang = PrescriptionView(exercise = "Dead hang", timed_hold = true, hold_low_sec = 20, hold_high_sec = 40)
+        assertEquals(30, prescriptionPrefill(hang, WeightUnit.Kg).holdSec)
+        val held = ItemSetView(entry_id = 3, observed_at = 200, reps = 1, hold_sec = 50, qualifies = true)
+        assertEquals(50, prescriptionPrefill(hang.copy(logged_sets = listOf(held)), WeightUnit.Kg).holdSec)
         // A cue load applied after that set wins; one applied before it does not.
         assertEquals(140.0, prescriptionPrefill(p, WeightUnit.Kg, AppliedCue(140.0, 300)).weightKgVerbatim!!, 0.0)
         assertEquals(136.0, prescriptionPrefill(p, WeightUnit.Kg, AppliedCue(140.0, 150)).weightKgVerbatim!!, 0.0)

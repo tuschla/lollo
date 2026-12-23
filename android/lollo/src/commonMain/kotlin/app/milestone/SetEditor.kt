@@ -423,7 +423,7 @@ fun LogSetEditor(
         if (ev is Event.LogSet && loop) {
             val rest = liveItem?.rest_sec ?: 0
             val before = fields
-            fields = fields.afterLoggedSet(name, kg, liveItem, holdMode, weightUnit)
+            fields = fields.afterLoggedSet(name, kg)
             logged = LoggedSet(
                 ev.entryId,
                 liveItem?.exercise ?: name,
@@ -495,6 +495,8 @@ fun LogSetEditor(
             LoopPrimary.LogBlank -> stringResource(Res.string.log_set_title_new)
         }
     }
+    val barKg = if (addedLoad || !chosen || !weightValid) null else weightParsed?.let { if (weightUnit == WeightUnit.Lb) lbToKgWire(it) else it }
+    val plates = remember(exerciseKey, barKg, weightUnit) { barKg?.let { platesFor(fields.exercise, it, weightUnit) }.orEmpty() }
     // The seconds held so far become the set's.
     fun stopHold() {
         val start = holdStart ?: return
@@ -624,15 +626,27 @@ fun LogSetEditor(
             }
         }
     }
+    // Before the first set: the ways to start the exercise.
+    val rungs = liveItem?.calis?.let { c -> listOfNotNull(c.easier, c.harder).any { it.available } } == true
+    val hasStarts = loop && chosen && !pickerOpen && !timing && liveItem?.sets_done == 0 && (warmUps.isNotEmpty() || rungs)
+    val starts: @Composable () -> Unit = {
+        if (warmUps.isNotEmpty()) {
+            FieldLabel(stringResource(Res.string.log_warmup_label), stringResource(Res.string.log_warmup_hint))
+            WarmUpRow(warmUps, warmUpsDoneKg, weightUnit) { logWarmUp(it) }
+        }
+        liveItem?.calis?.let { c -> RungChips(c) { pickRung(c.ladder, it) } }
+    }
+    // In a rest at a large font they stand under the figures of the set, which come first.
+    val startsLast = hasStarts && !beside && stacksFigures() && LocalRestRunning.current.collectAsState().value != null
     val standing: @Composable () -> Unit = {
         val start = holdStart
         when {
             pickerOpen || !chosen -> Unit
             timing && start != null -> {
-                HoldClock(((rememberTicker(HoldTickMs) - start) / 1000L).toInt().coerceAtLeast(0), fields.holdSec)
+                HoldClock(((rememberTicker(HoldTickMs) - start) / 1000L).toInt().coerceAtLeast(0), holdTarget(fields.holdSec, liveItem))
                 SetWords(stand.header, liveItem)
             }
-            else -> LoopLead(stand, lastSet?.observed_at, liveItem?.rest_sec ?: 0, ground = BgSunken) {
+            else -> LoopLead(stand, lastSet?.observed_at, liveItem?.rest_sec ?: 0, ground = BgSunken, line = !hasStarts && cue == null) {
                 when {
                     stand.complete -> DoneLead(items, liveItem, stand.next)
                     liveItem != null -> TargetLead(
@@ -644,14 +658,7 @@ fun LogSetEditor(
                 }
             }
         }
-        // Before the first set there is no rest to show: the ways to start take its place.
-        if (loop && chosen && !pickerOpen && !timing && liveItem?.sets_done == 0) {
-            if (warmUps.isNotEmpty()) {
-                FieldLabel(stringResource(Res.string.log_warmup_label), stringResource(Res.string.log_warmup_hint))
-                WarmUpRow(warmUps, warmUpsDoneKg, weightUnit) { logWarmUp(it) }
-            }
-            liveItem.calis?.let { c -> RungChips(c) { pickRung(c.ladder, it) } }
-        }
+        if (hasStarts && !startsLast) starts()
     }
     val notes: @Composable () -> Unit = {
         if (shownSet != null && !timing) {
@@ -672,9 +679,6 @@ fun LogSetEditor(
                     null
                 },
             )
-        } else {
-            // One notice at a time: what the coach says about this set comes first.
-            RestAlarmNotice()
         }
         if (primary == LoopPrimary.LogExtraSet && nextItem != null) {
             TextAction(
@@ -716,6 +720,7 @@ fun LogSetEditor(
         } else {
             null
         },
+        titleNotice = if (loop) ({ RestAlarmNotice() }) else null,
         lead = if (loop) {
             {
                 if (!beside) heading()
@@ -777,18 +782,12 @@ fun LogSetEditor(
                             stringResource(Res.string.log_hint_enter_weight)
                         }
                     }
-                    // The core's plate breakdown is for the load it prescribed or
-                    // suggested; shown only while the field still holds that load.
-                    else -> currentItem?.takeIf { it.plates_per_side.isNotEmpty() && fields.weightFresh }?.let { item ->
-                        val basis = item.load_kg ?: item.suggested_load_kg
-                        val held = fields.weightVerbatim
-                        if (basis == null || held == null || abs(held - basis) >= 1e-6) return@let null
-                        stringResource(
-                            Res.string.log_plates_per_side,
-                            item.plates_per_side.joinToString(" · ") { plateFigure(it) },
-                            weightSuffix(weightUnit),
-                        )
-                    }
+                    plates.isNotEmpty() -> stringResource(
+                        Res.string.log_plates_per_side,
+                        plates.joinToString(" · ") { plateFigure(it) },
+                        weightSuffix(weightUnit),
+                    )
+                    else -> null
                 },
                 // The band the count sits in, and whether it is per side.
                 countNote = currentItem?.takeIf { it.calis != null || it.reps_high > it.reps_low }?.face_lead,
@@ -816,6 +815,7 @@ fun LogSetEditor(
                 },
             )
         }
+        if (startsLast) starts()
         if (loop && beside) notes()
         // Today's loop stamps a set when it is logged; another time is set beside the
         // exercise, and stays in sight once it is.
@@ -879,6 +879,10 @@ fun LogSetEditor(
         }
     }
 }
+
+/** The seconds a timed hold is for: the figure on the set, which after a short hold is what
+ *  was held, but never under the plan's. */
+internal fun holdTarget(holdSec: Int, item: PrescriptionView?): Int = maxOf(holdSec, item?.hold_low_sec ?: 0)
 
 /** How often a timed hold's clock looks at the time. */
 private const val HoldTickMs = 250L

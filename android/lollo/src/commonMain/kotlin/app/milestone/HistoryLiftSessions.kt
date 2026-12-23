@@ -440,7 +440,7 @@ private fun ExerciseSetsCard(
         sets.forEachIndexed { i, s ->
             HorizontalDivider(color = Hairline)
             val load = liftSetLine(res, s.hold_sec, s.weight_kg, s.reps, s.rpe, rpeRecorded = false, weightUnit = weightUnit)
-            val left = if (s.hold_sec == null && s.rpe_recorded) repsLeftText(res, s.rpe, short = true) else null
+            val left = if (s.rpe_recorded) repsLeftText(res, s.rpe, short = true) else null
             val spoken = stringResource(
                 Res.string.history_set_row_cd,
                 stringResource(Res.string.history_set_n, i + 1),

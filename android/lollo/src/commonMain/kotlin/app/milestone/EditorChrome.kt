@@ -134,6 +134,8 @@ fun EditorScaffold(
     fillsSheet: Boolean = false,
     // A text action at the end of the title row.
     titleAction: (@Composable () -> Unit)? = null,
+    // What stands between the close button and [titleAction].
+    titleNotice: (@Composable () -> Unit)? = null,
     // One line under the title.
     intro: String? = null,
     // The gap between the questions of the form.
@@ -185,10 +187,10 @@ fun EditorScaffold(
     // A host that scrolls the editor itself keeps its own Back while clean.
     BackHandler(enabled = LocalEditorPinnedActions.current || dirty) { requestClose() }
     if (LocalEditorPinnedActions.current && controlsBeside && LocalWindowLayout.current.sideControls) {
-        SideControlsEditor(title, intro, requestClose, titleAction, formSpacing, lead, bottomExtra, primary, content)
+        SideControlsEditor(title, intro, requestClose, titleAction, titleNotice, formSpacing, lead, bottomExtra, primary, content)
     } else if (LocalEditorPinnedActions.current) {
         Column(modifier = Modifier.fillMaxWidth().then(if (fillsSheet) Modifier.fillMaxHeight() else Modifier)) {
-            EditorCloseRow(requestClose, titleAction)
+            EditorCloseRow(requestClose, titleAction, titleNotice)
             val scroll = rememberScrollState()
             BoxWithConstraints(modifier = Modifier.weight(1f, fill = fillsSheet).fillMaxWidth()) {
                 Column(
@@ -231,7 +233,7 @@ fun EditorScaffold(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(formSpacing),
         ) {
-            EditorCloseRow(requestClose, titleAction)
+            EditorCloseRow(requestClose, titleAction, titleNotice)
             if (title != null) EditorHead(title, intro, formSpacing)
             lead?.invoke(this)
             content()
@@ -279,6 +281,7 @@ private fun SideControlsEditor(
     intro: String?,
     requestClose: () -> Unit,
     titleAction: (@Composable () -> Unit)?,
+    titleNotice: (@Composable () -> Unit)?,
     formSpacing: Dp,
     lead: (@Composable ColumnScope.() -> Unit)?,
     bottomExtra: @Composable ColumnScope.() -> Unit,
@@ -291,7 +294,7 @@ private fun SideControlsEditor(
         horizontalArrangement = Arrangement.spacedBy(Space.Lg.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight().traversalGroup()) {
-            EditorCloseRow(requestClose, titleAction)
+            EditorCloseRow(requestClose, titleAction, titleNotice)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -499,10 +502,10 @@ internal fun EditorSheet(
     }
 }
 
-/** An editor's top row: `ui-close` and an optional text [action] at the end. The title
- *  heads the form under it. */
+/** An editor's top row: `ui-close`, an optional [notice] and an optional text [action] at
+ *  the end. The title heads the form under it. */
 @Composable
-private fun EditorCloseRow(onClose: () -> Unit, action: (@Composable () -> Unit)?) {
+private fun EditorCloseRow(onClose: () -> Unit, action: (@Composable () -> Unit)?, notice: (@Composable () -> Unit)?) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = ActionMinHeight),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -524,6 +527,7 @@ private fun EditorCloseRow(onClose: () -> Unit, action: (@Composable () -> Unit)
                 modifier = Modifier.size(IconSize.Control),
             )
         }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { notice?.invoke() }
         action?.invoke()
     }
 }

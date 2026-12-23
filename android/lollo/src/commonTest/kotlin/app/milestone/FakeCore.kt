@@ -132,6 +132,8 @@ internal class FakeCore(
 
     override fun warmUpRamp(query: ByteArray): ByteArray? = null
 
+    override fun platesPerSide(query: ByteArray): ByteArray? = null
+
     override fun draftFacts(draft: ByteArray): ByteArray? = null
 
     override fun thinTrack(track: ByteArray): ByteArray? = null

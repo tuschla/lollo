@@ -106,6 +106,14 @@ open class DurableCore(private val bridge: CoreBridge) : SynchronizedObject(), C
             bridge.warmUpRamp(coreJson.encodeToString(WarmUpQuery.serializer(), query).encodeToByteArray())
         }
 
+    /** The plates on each side of the bar for [query], largest first in its unit; empty for
+     *  a lift off the straight barbell or a load at or below the bar, null when the core
+     *  can't answer. Reads no core state, so it runs on the calling thread. */
+    fun platesPerSide(query: WarmUpQuery): List<Double>? =
+        decodeQuery("plates per side", ListSerializer(Double.serializer())) {
+            bridge.platesPerSide(coreJson.encodeToString(WarmUpQuery.serializer(), query).encodeToByteArray())
+        }
+
     /** The core's reading of a profile still being edited (`DraftFacts` op): the
      *  age, the youth and health gates it would raise and the PAR-Q+ answers after
      *  [ProfileDraft.answer]; null when the core can't answer. Reads no core state,
