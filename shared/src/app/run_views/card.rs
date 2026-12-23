@@ -54,10 +54,18 @@ pub(in crate::app) fn run_views(
     unit: DistanceUnit,
 ) -> Vec<RunResultView> {
     memoized(MemoId::RunViews, &(fingerprint(&facts.keys), unit), || {
+        let mut earlier_runs = false;
         facts
             .chrono
             .iter()
-            .map(|&i| run_card(&runs[i], facts.keys[i], facts.qc[i].as_deref(), unit).view)
+            .map(|&i| {
+                let mut view = run_card(&runs[i], facts.keys[i], facts.qc[i].as_deref(), unit).view;
+                if earlier_runs {
+                    note_empty_window(&mut view);
+                }
+                earlier_runs |= is_ratio_base_km(view.distance_km);
+                view
+            })
             .collect()
     })
 }
@@ -316,6 +324,24 @@ fn split_note_suffix(split_pct: Option<f64>) -> String {
     }
 }
 
+/// What a run with no baseline says when it is the first one.
+const FIRST_RUN_NOTE: &str = "No earlier run to compare this distance with yet";
+
+/// Name the empty window on the card of a run that has earlier runs, all of
+/// them older than the spike window. The card is memoized on the run alone,
+/// which cannot tell this case from a first run.
+fn note_empty_window(view: &mut RunResultView) {
+    if view.spike_note != FIRST_RUN_NOTE {
+        return;
+    }
+    let note = format!(
+        "No run in the {} days before this one to compare this distance with",
+        running::SPIKE_WINDOW_DAYS
+    );
+    view.summary = view.summary.replace(FIRST_RUN_NOTE, &note);
+    view.spike_note = note;
+}
+
 fn spike_note_text(spike: bool, has_baseline: bool) -> &'static str {
     // The spike gate errs safe with no history (see single_session_spike), so a
     // first run trips it; the note says why.
@@ -323,7 +349,7 @@ fn spike_note_text(spike: bool, has_baseline: bool) -> &'static str {
         if has_baseline {
             "Longer than your recent longest run"
         } else {
-            "No earlier run to compare this distance with yet"
+            FIRST_RUN_NOTE
         }
     } else {
         ""
