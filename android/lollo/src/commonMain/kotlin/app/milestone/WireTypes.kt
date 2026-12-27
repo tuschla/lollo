@@ -2449,6 +2449,11 @@ data class ViewModel(
      * weekly check-in" (dispatching `ClearWeeklyCheckin`).
      */
     val weekly_checkin_present: Boolean = false,
+    /**
+     * The local day the weekly check-in reported the unexplained decline that
+     * still pauses training ([`HoldReason::Overtraining`]); `None` without one.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val decline_reported_epoch_day: Long? = null,
     val input_count: Int = 0,
     val lifts: List<LiftResultView> = emptyList(),
     val runs: List<RunResultView> = emptyList(),
@@ -2805,8 +2810,8 @@ enum class HoldReason {
     Pain,
     /**
      * A weekly check-in that reports weeks of unexplained lower performance
-     * (safety-042, autoreg-042). It ends with a later weekly check-in that no
-     * longer does, or by deleting this one.
+     * (safety-042, autoreg-042). It ends with a later weekly check-in that
+     * answers no, or by deleting the one in force.
      */
     @SerialName("overtraining")
     Overtraining,

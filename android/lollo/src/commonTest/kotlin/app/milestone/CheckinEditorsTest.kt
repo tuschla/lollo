@@ -29,6 +29,14 @@ class CheckinEditorsTest {
     }
 
     @Test
+    fun theWeeklyAllClearLeavesAPausingDeclineAnswerBlank() {
+        val payload = (weeklyAllClear(1_700_000_000L, declinePauses = true).toJson() as JsonObject)
+            .getValue("SubmitWeeklyCheckin").jsonObject
+        assertFalse(payload.containsKey("decline_weeks"))
+        assertEquals(0, payload.getValue("failed_key_sessions").jsonPrimitive.content.toInt())
+    }
+
+    @Test
     fun theWeeklyAllClearStatesEveryAnswer() {
         val payload = (weeklyAllClear(1_700_000_000L).toJson() as JsonObject)
             .getValue("SubmitWeeklyCheckin").jsonObject

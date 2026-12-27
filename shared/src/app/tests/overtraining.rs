@@ -163,7 +163,7 @@ fn hold(app: &Engine, model: &Model) -> Option<(HoldReason, Option<EvidenceGrade
         "{text}"
     );
     assert!(
-        text.contains("Training is paused until a weekly check-in no longer reports this."),
+        text.contains("Training is paused until you answer no to this in a weekly check-in."),
         "{text}"
     );
     Some((reason, vm.today_headline.evidence.grade))
@@ -196,18 +196,18 @@ fn the_weekly_decline_question_raises_each_referral_at_its_threshold() {
     }
 }
 
-/// The hold lasts until a later weekly check-in no longer reports the decline (or
-/// this one is deleted), and the plan is back that day.
+/// The hold lasts until a later weekly check-in answers no (or the check-in is
+/// deleted), and the plan is back that day. A blank answer, or a yes with fewer
+/// signs, keeps it with the day it was first reported.
 #[test]
-fn a_later_weekly_check_in_ends_the_decline_referral() {
-    let unanswered = Event::SubmitWeeklyCheckin(SessionReview {
+fn only_a_no_or_deleting_the_check_in_ends_the_decline_referral() {
+    let blank = Event::SubmitWeeklyCheckin(SessionReview {
         failed_key_sessions: Some(1),
         observed_at: (POS_MON + 14) * DAY_SEC,
         ..Default::default()
     });
     for (name, end) in [
         ("answered no", decline_checkin(0, 0, false, POS_MON + 14)),
-        ("left unanswered", unanswered),
         ("deleted", Event::ClearWeeklyCheckin),
     ] {
         let events = [
@@ -224,11 +224,18 @@ fn a_later_weekly_check_in_ends_the_decline_referral() {
                 ..Default::default()
             }),
             set_today_ev(POS_MON + 14),
+            blank.clone(),
+            decline_checkin(2, 1, false, POS_MON + 14),
         ];
         let (app, mut model) = replay_rendering(&events);
         assert!(
             hold(&app, &model).is_some(),
             "{name}: still held after 2 weeks"
+        );
+        assert_eq!(
+            app.view(&model).decline_reported_epoch_day,
+            Some(POS_MON),
+            "{name}"
         );
         assert!(
             app.view(&model)
@@ -239,13 +246,17 @@ fn a_later_weekly_check_in_ends_the_decline_referral() {
 
         app.update(end.clone(), &mut model).expect_only_render();
         assert_eq!(hold(&app, &model), None, "{name}");
+        assert_eq!(app.view(&model).decline_reported_epoch_day, None);
         assert!(
             app.view(&model)
                 .next_session
                 .is_some_and(|s| !s.items.is_empty()),
             "{name}: the plan is back"
         );
-        let ended: Vec<Event> = events.into_iter().chain([end]).collect();
+        // Once ended, a blank answer does not bring it back, compacted or not.
+        let ended: Vec<Event> = events.into_iter().chain([end, blank.clone()]).collect();
+        let (app, model) = replay(&ended);
+        assert_eq!(hold(&app, &model), None, "{name}, then a blank answer");
         assert_compaction_equivalent(name, ended);
     }
 }

@@ -205,6 +205,10 @@ pub struct Model {
     pub(super) weekly_history: Vec<SessionReview>,
     /// `ClearWeeklyCheckin` since the last weekly check-in: none is in force.
     pub(super) weekly_checkin_cleared: bool,
+    /// When the standing referral for an unexplained decline was reported, unix
+    /// seconds; `None` while none stands. Later check-ins keep the answer until
+    /// one says no.
+    pub(super) decline_reported_at: Option<i64>,
     /// The last race-time prediction query, if requested. Stored as the raw
     /// inputs so the two-method estimate is re-derived in `view`, like a logged
     /// run.
@@ -274,6 +278,7 @@ impl Model {
     /// `ClearWeeklyCheckin`: no check-in is in force until the next one.
     pub(super) fn clear_weekly_checkin(&mut self) {
         self.weekly_checkin_cleared = true;
+        self.decline_reported_at = None;
     }
 
     /// A family's clear event: empty every store the family's events write

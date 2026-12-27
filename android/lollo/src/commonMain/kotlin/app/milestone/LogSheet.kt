@@ -351,6 +351,7 @@ internal fun LogSheetContent(
             LogMode.WeeklyCheckin -> WeeklyCheckinSheet(
                 female = model.profile?.female,
                 checkinPresent = model.weekly_checkin_present,
+                declineReportedDay = model.decline_reported_epoch_day,
                 onClose = { onMode(LogMode.Chooser) },
                 onClear = { onEvent(Event.ClearWeeklyCheckin); onDismiss() },
             ) { checkin -> onEvent(checkin); onDismiss() }

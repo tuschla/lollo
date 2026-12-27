@@ -5,8 +5,10 @@
 use serde::{Deserialize, Serialize};
 use shared_derive::ReviewParts;
 
+use crate::autoreg;
 use crate::feedback::SafetyScreen;
 use crate::sanitize::Sanitize;
+use crate::schema::AdjustmentCall;
 
 /// Lifting-set execution context for post-session feedback.
 #[derive(Serialize, Deserialize, crate::wire::Wire, Debug, Clone, PartialEq, Sanitize)]
@@ -282,6 +284,28 @@ impl SessionReview {
         let mut w = self.clone();
         w.take_session_fields(&Self::default());
         w
+    }
+
+    /// What the answer about an unexplained decline calls for: rest and a
+    /// referral. Safety-042 outranks autoreg-042, so at most one fires.
+    pub(crate) fn decline_referral(&self) -> Option<AdjustmentCall> {
+        let weeks = self.decline_weeks.unwrap_or(0);
+        let domains = self.suppressed_wellness_domains.unwrap_or(0);
+        autoreg::unexplained_decline_rest_defer(weeks, domains >= 1, self.despite_deload)
+            .or_else(|| autoreg::nfor_cluster_defer(weeks, domains))
+    }
+
+    /// Whether this check-in ends a referral an earlier one raised: the decline
+    /// answered no. A blank answer, or a yes with too few signs, does not.
+    pub(crate) fn ends_decline(&self) -> bool {
+        self.decline_weeks == Some(0)
+    }
+
+    /// Takes over the decline answer of `standing`.
+    pub(crate) fn keep_decline(&mut self, standing: &Self) {
+        self.decline_weeks = standing.decline_weeks;
+        self.suppressed_wellness_domains = standing.suppressed_wellness_domains;
+        self.despite_deload = standing.despite_deload;
     }
 
     /// Whether a `SubmitReview` of this payload replaces the session review:

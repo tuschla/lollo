@@ -19,6 +19,7 @@ import app.milestone.resources.log_clinical_compulsive_ctx
 import app.milestone.resources.log_clinical_compulsive_q
 import app.milestone.resources.log_clinical_decline_ctx
 import app.milestone.resources.log_clinical_decline_lighter_week
+import app.milestone.resources.log_clinical_decline_paused
 import app.milestone.resources.log_clinical_decline_q
 import app.milestone.resources.log_clinical_decline_signs
 import app.milestone.resources.log_clinical_decline_tired
@@ -199,16 +200,18 @@ internal val OvertrainingWeeksMinQuantity: Int =
     OvertrainingWeeksMin.toInt().takeIf { it.toDouble() == OvertrainingWeeksMin } ?: 2
 
 /** The explicit "Nothing to report this week" check-in: every count stated as
- *  0, no sign ticked, every clinical screen answered no. Only ever sent by that
+ *  0, no sign ticked, every clinical screen answered no. While an earlier answer
+ *  about the decline still pauses training ([declinePauses]) that one is left
+ *  blank, which keeps the pause: only its own "No" ends it. Only ever sent by that
  *  button, never by Save on an untouched form. */
-internal fun weeklyAllClear(observedAt: Long): Event.SubmitWeeklyCheckin = Event.SubmitWeeklyCheckin(
+internal fun weeklyAllClear(observedAt: Long, declinePauses: Boolean = false): Event.SubmitWeeklyCheckin = Event.SubmitWeeklyCheckin(
     bonePainRedFlag = false,
     compulsiveFlag = false,
     redsSignalReported = false,
     overtrainingSigns = OvertrainingSigns(),
     failedKeySessions = 0,
     rpeLoadGapSessions = 0,
-    declineWeeks = 0,
+    declineWeeks = if (declinePauses) null else 0,
     observedAt = observedAt,
 )
 
@@ -228,6 +231,8 @@ fun WeeklyCheckinSheet(
     // false about sex drive / morning erections, null (not said) asks both.
     female: Boolean? = null,
     checkinPresent: Boolean = false,
+    // The day of the answer about the decline that still pauses training.
+    declineReportedDay: Long? = null,
     onClose: () -> Unit = {},
     onClear: () -> Unit = {},
     onSubmit: (Event.SubmitWeeklyCheckin) -> Unit,
@@ -316,7 +321,7 @@ fun WeeklyCheckinSheet(
                     onClick = {
                         if (!allClearSent) {
                             allClearSent = true
-                            submit(weeklyAllClear(time.sec))
+                            submit(weeklyAllClear(time.sec, declinePauses = declineReportedDay != null))
                         }
                     },
                     modifier = Modifier.offset(x = -TextActionInset),
@@ -431,6 +436,13 @@ fun WeeklyCheckinSheet(
                 RowHairline()
                 // safety-042 / autoreg-042: the decline itself, then what the two
                 // referrals need beside it. Mood and sleep are asked above.
+                declineReportedDay?.let { day ->
+                    Text(
+                        stringResource(Res.string.log_clinical_decline_paused, epochDayShortLabel(day, todayEpochDay())),
+                        color = OnBgBody,
+                        style = Type.Body,
+                    )
+                }
                 ClinicalQuestion(
                     question = stringResource(Res.string.log_clinical_decline_q, CoreConstants.NFOR_DECLINE_WEEKS),
                     context = stringResource(Res.string.log_clinical_decline_ctx, CoreConstants.NFOR_MIN_DOMAINS),

@@ -249,6 +249,8 @@
     <string name="log_clinical_decline_q">Has your performance been down for %1$d weeks or more with no clear cause?</string>
     <!-- %1$d = NFOR_MIN_DOMAINS (CoreConstants). -->
     <string name="log_clinical_decline_ctx">If yes along with %1$d of tiredness, low mood and worse sleep, or with one of them after a lighter week, training pauses. See a doctor.</string>
+    <!-- Above the question while an earlier yes still pauses training. %1$s = its date. -->
+    <string name="log_clinical_decline_paused">Your plan is still paused because you answered yes on %1$s. Answer no once this is over. A blank answer keeps it paused.</string>
     <!-- Asked under a yes. -->
     <string name="log_clinical_decline_tired">More tired than usual</string>
     <string name="log_clinical_decline_lighter_week">No better after a lighter week</string>

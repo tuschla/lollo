@@ -68,17 +68,8 @@ pub(in crate::app) fn review_deloads(r: &SessionReview) -> Vec<AdjustmentCall> {
             ),
         );
     }
-    // Overtraining escalations (File 08 safety-042 > File 06 autoreg-042): a
-    // ≥2-week unexplained decline that survived a deload is the Strong
-    // rest-and-defer rule; otherwise the ≥2-domain NFOR cluster mandates a
-    // recovery block + professional referral. At most one fires: the
-    // stronger-graded rule wins when both conditions hold.
-    let decline_weeks = r.decline_weeks.unwrap_or(0);
-    let domains = r.suppressed_wellness_domains.unwrap_or(0);
-    out.extend(
-        autoreg::unexplained_decline_rest_defer(decline_weeks, domains >= 1, r.despite_deload)
-            .or_else(|| autoreg::nfor_cluster_defer(decline_weeks, domains)),
-    );
+    // Overtraining escalations: rest and a referral.
+    out.extend(r.decline_referral());
     // Weekly red-flag answers defer exactly like the same signs entered as
     // readiness signals: bone-stress signs stop impact loading with an urgent
     // referral (safety-040); a positive RED-S screen or compulsive exercise
