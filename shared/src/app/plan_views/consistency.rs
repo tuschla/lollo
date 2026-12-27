@@ -11,7 +11,6 @@ use crate::app::view_types::{
 };
 use crate::evidence::{ClaimId, claims};
 use crate::individualization::FRESH_START_WEEKS;
-use crate::plan::race_dated;
 use crate::profile::PlanProfile;
 use crate::running::GoalDistance;
 use crate::schema::{Recommended, SessionType};
@@ -154,9 +153,10 @@ fn restart_note(pp: &PlanProfile, weeks: &[PlanWeekRecord]) -> Option<(String, C
     let (without, what, claim) = match (plan, programme) {
         (true, true) => ("training", "the plan starts", claims::REENTRY_001),
         (false, true) => ("running", "Couch to 5K starts", claims::RUN_REENTRY_001),
-        // The runs keep their weeks: Couch to 5K moves by its runs alone, and a
-        // race date places the others.
-        (true, false) if c25k || race_dated(pp, this_week.monday) => (
+        // The runs keep their weeks: Couch to 5K moves by its runs alone, a race
+        // date places the others, and someone who kept running keeps the spacing
+        // of the recovery weeks.
+        (true, false) if c25k || this_week.week.runs != this_week.week.block => (
             "strength training",
             "your lifting starts",
             claims::REENTRY_001,
