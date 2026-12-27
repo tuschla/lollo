@@ -55,7 +55,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +65,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun runStartCaption(startedAt: Long): String {
     if (startedAt <= 0L) return ""
     val clock = if (is24HourClock(currentPlatformContext())) "Hm" else "hm"
-    val at = Instant.fromEpochSeconds(startedAt).toLocalDateTime(TimeZone.currentSystemDefault())
+    val at = Instant.fromEpochSeconds(startedAt).toLocalDateTime(deviceTimeZone())
     return stringResource(Res.string.run_start_caption, localizedDayFormatter("EEEdMMM").format(at), localizedDayFormatter(clock).format(at))
 }
 

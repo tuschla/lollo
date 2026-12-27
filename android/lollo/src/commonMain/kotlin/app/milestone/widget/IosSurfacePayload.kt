@@ -12,6 +12,7 @@ import app.milestone.RunSurfacePhase
 import app.milestone.RunSurfaceState
 import app.milestone.canPause
 import app.milestone.countdownText
+import app.milestone.deviceTimeZone
 import app.milestone.getString
 import app.milestone.planDateLabel
 import app.milestone.resources.Res
@@ -29,7 +30,7 @@ import app.milestone.runSurfaceText
 import app.milestone.weekdayStripLabel
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.serialization.Serializable
@@ -262,7 +263,7 @@ internal fun iosWidgetPayload(
 ): IosWidgetPayload {
     val current = snapshot.currentOn(snapshot.epochDay)
     val day = current?.let {
-        val zone = if (it.zone.isEmpty()) TimeZone.currentSystemDefault() else TimeZone.of(it.zone)
+        val zone = if (it.zone.isEmpty()) deviceTimeZone() else TimeZoneContext.System.get(it.zone)
         val date = LocalDate.fromEpochDays(it.epochDay)
         IosCurrentDay(
             zone = zone.id,

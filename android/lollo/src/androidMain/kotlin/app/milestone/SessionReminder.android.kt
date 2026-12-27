@@ -27,7 +27,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 
 /**
  * The session reminder on Android ([SessionReminder]). At the chosen local time an
@@ -86,7 +85,7 @@ internal object AndroidReminder : SessionReminderPort {
         }
         // Inexact, which needs no exact-alarm grant: the system may deliver it an hour
         // late or more, so it carries the day it is for ([onAlarm]).
-        val zone = TimeZone.currentSystemDefault()
+        val zone = deviceTimeZone()
         val next = SessionReminder.nextFireMillis(AppClock.nowMillis(), s.minuteOfDay, zone)
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarmIntent(app, fire.putExtra(EXTRA_DAY, localEpochDayAtMillis(next, zone))))
     }
@@ -132,7 +131,7 @@ internal object AndroidReminder : SessionReminderPort {
      */
     internal fun post(ctx: Context, recording: Boolean = RunSession.tracking.value): Boolean {
         val today = todayEpochDay()
-        val zone = TimeZone.currentSystemDefault().id
+        val zone = deviceTimeZone().id
         val app = ctx.applicationContext
         if (!SessionReminder.setting(app).enabled || !canNotify(app)) return false
         val days = remindedDays(app)
@@ -160,7 +159,7 @@ internal object AndroidReminder : SessionReminderPort {
             return
         }
         if (snapshot.stale || snapshot.epochDay != today) return
-        val reminder = SessionReminder.due(snapshot, today, today, TimeZone.currentSystemDefault().id, RunSession.tracking.value)
+        val reminder = SessionReminder.due(snapshot, today, today, deviceTimeZone().id, RunSession.tracking.value)
         if (reminder == null || !canNotify(app)) {
             nm.cancel(AndroidIds.REMINDER_NOTIFICATION)
         } else {

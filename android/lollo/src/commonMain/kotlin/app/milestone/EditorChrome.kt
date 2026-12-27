@@ -69,7 +69,6 @@ import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.offsetAt
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -604,7 +603,7 @@ fun ObservedAtRow(
             // value lands on the previous UTC day and highlights the wrong cell.
             // Shift by the local offset so the highlighted day matches local time.
             initialSelectedDateMillis = (epochSec * 1000L).let {
-                it + TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(it)).totalSeconds * 1000L
+                it + deviceTimeZone().offsetAt(Instant.fromEpochMilliseconds(it)).totalSeconds * 1000L
             },
             selectableDates = object : SelectableDates {
                 // Future dates blocked: DatePicker days are UTC-midnight stamps of
@@ -614,7 +613,7 @@ fun ObservedAtRow(
                     utcTimeMillis <= latestSelectableDayUtcMillis(AppClock.nowMillis())
 
                 override fun isSelectableYear(year: Int): Boolean =
-                    year <= Instant.fromEpochMilliseconds(AppClock.nowMillis()).toLocalDateTime(TimeZone.currentSystemDefault()).year
+                    year <= Instant.fromEpochMilliseconds(AppClock.nowMillis()).toLocalDateTime(deviceTimeZone()).year
             },
         )
         AppDatePickerDialog(state, onDismiss = { showDate = false }, onConfirm = {
@@ -625,7 +624,7 @@ fun ObservedAtRow(
                     pendingDayUtcMillis = sel
                     showTime = true
                 } else {
-                    val cur = Instant.fromEpochSeconds(epochSec).toLocalDateTime(TimeZone.currentSystemDefault())
+                    val cur = Instant.fromEpochSeconds(epochSec).toLocalDateTime(deviceTimeZone())
                     commit(sel, cur.hour, cur.minute)
                 }
             }
@@ -633,7 +632,7 @@ fun ObservedAtRow(
     }
 
     if (showTime) {
-        val cur = Instant.fromEpochSeconds(epochSec).toLocalDateTime(TimeZone.currentSystemDefault())
+        val cur = Instant.fromEpochSeconds(epochSec).toLocalDateTime(deviceTimeZone())
         AppTimePickerDialog(
             title = stringResource(Res.string.log_logged_at),
             initialHour = cur.hour,
@@ -646,7 +645,7 @@ fun ObservedAtRow(
 
 /** The DatePicker stamp (UTC midnight) of today's LOCAL calendar date at
  *  [nowMillis]: the latest day a log may be dated. */
-internal fun latestSelectableDayUtcMillis(nowMillis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): Long =
+internal fun latestSelectableDayUtcMillis(nowMillis: Long, zone: TimeZone = deviceTimeZone()): Long =
     Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone).date
         .atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
@@ -654,7 +653,7 @@ internal fun latestSelectableDayUtcMillis(nowMillis: Long, zone: TimeZone = Time
  *  uses the locale's day/month order ([localizedDayFormatter]) and the time the
  *  device 12/24-hour setting ([use24h], resolved from the Context by the caller). */
 private fun formatObservedAt(epochSec: Long, withTime: Boolean, use24h: Boolean, todayLabel: String): String {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = deviceTimeZone()
     val then = Instant.fromEpochSeconds(epochSec).toLocalDateTime(zone)
     val today = Instant.fromEpochMilliseconds(AppClock.nowMillis()).toLocalDateTime(zone).date
     val day = if (then.date == today) todayLabel else localizedDayFormatter("MMMd").format(then)

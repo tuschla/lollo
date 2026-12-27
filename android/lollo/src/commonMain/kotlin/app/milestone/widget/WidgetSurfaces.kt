@@ -11,12 +11,12 @@ import app.milestone.EventDispatcher
 import app.milestone.PlatformContext
 import app.milestone.RunSession
 import app.milestone.ViewModel
+import app.milestone.deviceTimeZone
 import app.milestone.distanceUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 
 /** The look the app's surfaces outside its window draw in. */
 internal data class SurfaceLook(val theme: AppTheme, val darkMode: DarkMode, val dynamicAccent: Boolean)
@@ -40,7 +40,7 @@ internal data class WidgetInputs(
     val ticks: Long,
 ) {
     /** The day snapshot of [model] in [zone]; null before the first model. */
-    fun snapshot(zone: String = TimeZone.currentSystemDefault().id): WidgetSnapshot? =
+    fun snapshot(zone: String = deviceTimeZone().id): WidgetSnapshot? =
         model?.let { widgetSnapshotOf(it, unit, zone) }
 
     /** [other] derives the same snapshot: the same model, unit and tick. */

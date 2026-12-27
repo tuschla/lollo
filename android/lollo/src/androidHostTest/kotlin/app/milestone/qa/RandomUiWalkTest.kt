@@ -25,6 +25,7 @@ import app.milestone.DarkMode
 import app.milestone.EventDispatcher
 import app.milestone.R
 import app.milestone.ViewModel
+import app.milestone.deviceTimeZone
 import app.milestone.groupLiftSessions
 import app.milestone.loggedWeeks
 import app.milestone.showLifting
@@ -349,7 +350,7 @@ class RandomUiWalkTest : UiProbeTest() {
         if (listPane == null && overviewPane != null) fail("History shows its overview pane without the list pane")
         val count = historyItemCount(listPane ?: lists.maxByOrNull { it.boundsInRoot.height } ?: return) ?: return
         val overviewCount = overviewPane?.let { historyItemCount(it) ?: return }
-        val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
+        val zone = deviceTimeZone()
         val lifts = groupLiftSessions(m.lifts, zone, m.lift_sessions)
         val hasAny = m.lifts.isNotEmpty() || m.runs.isNotEmpty()
         if (listPane != null && !hasAny) fail("History splits into two panes with nothing logged")

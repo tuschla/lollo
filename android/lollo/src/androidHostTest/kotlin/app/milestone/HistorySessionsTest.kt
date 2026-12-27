@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDateTime
 import java.time.ZoneId
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toJavaZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class HistorySessionsTest {
 
-    private val berlin = TimeZone.of("Europe/Berlin")
+    private val berlin = TimeZoneContext.System.get("Europe/Berlin")
 
     private fun at(local: String, zone: ZoneId = berlin.toJavaZoneId()): Long =
         LocalDateTime.parse(local).atZone(zone).toEpochSecond()

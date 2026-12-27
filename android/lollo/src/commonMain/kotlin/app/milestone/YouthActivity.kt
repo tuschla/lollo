@@ -151,7 +151,7 @@ internal fun YouthWeek(view: YouthActivityView, scope: TodayScope) {
 @Composable
 private fun WeekActivityList(entries: List<ActivityResultView>, onEvent: (Event) -> Unit) {
     val res = currentResources()
-    val zone = TimeZone.currentSystemDefault()
+    val zone = deviceTimeZone()
     Column(verticalArrangement = Arrangement.spacedBy(Space.Xs.dp)) {
         TileOverline(stringResource(Res.string.activity_logged_this_week))
         entries.forEach { a ->

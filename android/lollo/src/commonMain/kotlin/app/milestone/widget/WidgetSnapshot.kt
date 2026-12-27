@@ -12,6 +12,7 @@ import app.milestone.SessionStatus
 import app.milestone.TodayState
 import app.milestone.ViewModel
 import app.milestone.actionable
+import app.milestone.deviceTimeZone
 import app.milestone.mark
 import app.milestone.runFaceHead
 import app.milestone.today
@@ -135,7 +136,7 @@ internal data class WidgetWeekDay(val epochDay: Long, val mark: DayMark)
 internal fun widgetSnapshotOf(
     model: ViewModel,
     distanceUnit: DistanceUnit,
-    zone: String = TimeZone.currentSystemDefault().id,
+    zone: String = deviceTimeZone().id,
 ): WidgetSnapshot {
     val today = model.today()
     val surface = model.today_surface

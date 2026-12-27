@@ -3,7 +3,6 @@ package app.milestone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlinx.datetime.TimeZone
 import platform.Foundation.NSCalendarIdentifierGregorian
 import platform.Foundation.timeIntervalSince1970
 import platform.UserNotifications.UNCalendarNotificationTrigger
@@ -19,6 +18,6 @@ class IosReminderTest {
         assertEquals(NSCalendarIdentifierGregorian, components.calendar?.calendarIdentifier)
         val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = false)
         val next = assertNotNull(trigger.nextTriggerDate(), "the reminder is still to come")
-        assertEquals(SessionReminder.fireMillis(day, minute, TimeZone.currentSystemDefault()), (next.timeIntervalSince1970 * 1000).toLong())
+        assertEquals(SessionReminder.fireMillis(day, minute, deviceTimeZone()), (next.timeIntervalSince1970 * 1000).toLong())
     }
 }

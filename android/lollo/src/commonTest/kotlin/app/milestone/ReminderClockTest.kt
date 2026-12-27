@@ -3,7 +3,7 @@ package app.milestone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * The session reminder's next fire time and the local-midnight tick, on both
@@ -13,7 +13,7 @@ import kotlinx.datetime.TimeZone
 class ReminderClockTest {
     private fun at(utc: String) = Instant.parse(utc).toEpochMilliseconds()
 
-    private val berlin = TimeZone.of("Europe/Berlin")
+    private val berlin = TimeZoneContext.System.get("Europe/Berlin")
 
     @Test
     fun nextFireIsTheNextLocalTimeInTheZone() {
@@ -24,7 +24,7 @@ class ReminderClockTest {
         assertEquals(at("2026-10-30T06:30:00Z"), SessionReminder.nextFireMillis(at("2026-10-29T06:30:00Z"), m, berlin))
         assertEquals(at("2026-10-30T06:30:00Z"), SessionReminder.nextFireMillis(at("2026-10-29T20:00:00Z"), m, berlin))
         // The same instant in another zone: that zone's 07:30 (New York is still EDT, -04:00).
-        assertEquals(at("2026-10-29T11:30:00Z"), SessionReminder.nextFireMillis(at("2026-10-29T05:00:00Z"), m, TimeZone.of("America/New_York")))
+        assertEquals(at("2026-10-29T11:30:00Z"), SessionReminder.nextFireMillis(at("2026-10-29T05:00:00Z"), m, TimeZoneContext.System.get("America/New_York")))
         // A time the spring-forward jump skips moves forward by the gap: 02:30 on
         // 2026-03-29 does not exist in Berlin (02:00 CET -> 03:00 CEST), so 03:30 CEST.
         assertEquals(at("2026-03-29T01:30:00Z"), SessionReminder.nextFireMillis(at("2026-03-29T00:00:00Z"), 2 * 60 + 30, berlin))
@@ -46,11 +46,11 @@ class ReminderClockTest {
         assertEquals(at("2026-03-29T05:30:00Z"), SessionReminder.nextFireMillis(at("2026-03-29T00:00:00Z"), 7 * 60 + 30, berlin))
         // Lord Howe springs forward 02:00 -> 02:30 (+10:30 -> +11:00) on 2026-10-04:
         // 02:15 is skipped, so 02:45 +11:00. Now is 00:30 local (14:00Z on the 3rd).
-        val lordHowe = TimeZone.of("Australia/Lord_Howe")
+        val lordHowe = TimeZoneContext.System.get("Australia/Lord_Howe")
         assertEquals(at("2026-10-03T15:45:00Z"), SessionReminder.nextFireMillis(at("2026-10-03T14:00:00Z"), 2 * 60 + 15, lordHowe))
         // Havana springs forward at midnight (00:00 -05:00 -> 01:00 -04:00) on
         // 2026-03-08: a 00:30 reminder fires at 01:30 -04:00.
-        assertEquals(at("2026-03-08T05:30:00Z"), SessionReminder.nextFireMillis(at("2026-03-07T17:00:00Z"), 30, TimeZone.of("America/Havana")))
+        assertEquals(at("2026-03-08T05:30:00Z"), SessionReminder.nextFireMillis(at("2026-03-07T17:00:00Z"), 30, TimeZoneContext.System.get("America/Havana")))
     }
 
     /** The midnight tick is the first instant of the next local day: an hour
@@ -66,9 +66,9 @@ class ReminderClockTest {
         assertEquals(at("2026-10-24T22:00:00Z"), nextLocalMidnightMillis(at("2026-10-24T21:59:30Z"), berlin))
         assertEquals(at("2026-10-25T23:00:00Z"), nextLocalMidnightMillis(at("2026-10-24T22:00:00Z"), berlin))
         // Havana skips 2026-03-08 00:00: the day starts at 01:00 -04:00.
-        assertEquals(at("2026-03-08T05:00:00Z"), nextLocalMidnightMillis(at("2026-03-07T17:00:00Z"), TimeZone.of("America/Havana")))
+        assertEquals(at("2026-03-08T05:00:00Z"), nextLocalMidnightMillis(at("2026-03-07T17:00:00Z"), TimeZoneContext.System.get("America/Havana")))
         // Santiago falls back at 24:00 -03:00 on 2026-04-04 to 23:00 -04:00: at
         // 23:45 -03:00 (02:45Z) the day still has its repeated hour to run.
-        assertEquals(at("2026-04-05T04:00:00Z"), nextLocalMidnightMillis(at("2026-04-05T02:45:00Z"), TimeZone.of("America/Santiago")))
+        assertEquals(at("2026-04-05T04:00:00Z"), nextLocalMidnightMillis(at("2026-04-05T02:45:00Z"), TimeZoneContext.System.get("America/Santiago")))
     }
 }

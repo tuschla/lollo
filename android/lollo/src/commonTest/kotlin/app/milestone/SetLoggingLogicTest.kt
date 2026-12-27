@@ -9,6 +9,8 @@ import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 
@@ -183,9 +185,9 @@ class SetLoggingLogicTest : PlatformTest() {
 
     @Test
     fun theLatestLoggableDayIsTodaysLocalDate() {
-        val zone = TimeZone.of("America/New_York")
+        val zone = TimeZoneContext.System.get("America/New_York")
         // 23:30 local on Oct 16 is already Oct 17 in UTC; tomorrow must stay unselectable.
-        val now = LocalDateTime(2026, 10, 16, 23, 30).toInstant(zone).toEpochMilliseconds()
+        val now = LocalDateTime(2026, 10, 16, 23, 30).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         val oct16 = LocalDate(2026, 10, 16).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         assertEquals(oct16, latestSelectableDayUtcMillis(now, zone))
     }
