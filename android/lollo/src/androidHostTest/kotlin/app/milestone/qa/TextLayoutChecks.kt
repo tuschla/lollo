@@ -18,6 +18,17 @@ val TextLayoutResult.cutsOffText: Boolean
         (0 until lineCount).any { isLineEllipsized(it) } ||
         (!layoutInput.softWrap && multiParagraph.intrinsics.maxIntrinsicWidth > size.width + 0.5f)
 
+/** A soft line break fell INSIDE a word ("DISTA / NCE"): the box is
+ *  narrower than one of the text's words. */
+internal val TextLayoutResult.splitsAWord: Boolean
+    get() {
+        val text = layoutInput.text.text
+        return (0 until lineCount - 1).any { i ->
+            val end = getLineEnd(i)
+            end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()
+        }
+    }
+
 /**
  * Visible text the layout cut off ([cutsOffText]) or that overlaps another visible
  * text in the same window, across every window. A text containing one of [typed]

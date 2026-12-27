@@ -2,8 +2,6 @@ package app.milestone
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -189,7 +187,6 @@ internal fun UiMessageHost(modifier: Modifier = Modifier) {
             title = shownDetailsTitle?.let { t -> @Composable { Text(t) } },
             text = {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Space.Sm.dp),
                 ) {
                     lines.forEach { Text(it, color = OnBgBody, style = Type.Body) }

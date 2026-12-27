@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -165,8 +163,7 @@ internal fun SessionMoveAction(s: SessionPlanView, today: Long, onMove: (Long, L
         AppDialog(
             onDismiss = { picking = false },
             title = { Text(stringResource(Res.string.main_move_blocked_title, s.title)) },
-            // Scrolls: in landscape at 200 % font the reason is taller than the slot.
-            text = { Text(blockedReason.orEmpty(), style = Type.Body, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            text = { Text(blockedReason.orEmpty(), style = Type.Body) },
             confirmButton = {
                 TextButton(onClick = { picking = false }) { Text(stringResource(Res.string.log_ok)) }
             },
@@ -182,8 +179,7 @@ internal fun SessionMoveAction(s: SessionPlanView, today: Long, onMove: (Long, L
         onDismiss = { picking = false },
         title = { Text(stringResource(Res.string.main_move_session_title, s.title)) },
         text = {
-            // Scrolls: in landscape at 200 % font the target rows overflow the slot.
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 Text(stringResource(Res.string.main_move_session_body), style = Type.Body)
                 Spacer(Modifier.height(Space.Sm.dp))
                 // Each target day is a whole-row option with a chevron (the

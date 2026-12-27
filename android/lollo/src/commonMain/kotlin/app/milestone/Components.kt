@@ -95,7 +95,8 @@ internal fun guidanceTitle(row: GuidanceView): String =
     if (row.training_age.isNotEmpty()) stringResource(Res.string.main_training_age_row, row.training_age) else row.summary
 
 /** The app's [AlertDialog]: the card shape, its title a heading, and a
- *  [traversalGroup] so an RTL locale hears the buttons start to end. Every dialog window goes through it,
+ *  [traversalGroup] so an RTL locale hears the buttons start to end. [text] scrolls where the
+ *  window is too short for it (landscape, a large font). Every dialog window goes through it,
  *  [AppDatePickerDialog] or [AppTimePickerDialog]. */
 @Composable
 internal fun AppDialog(
@@ -111,7 +112,7 @@ internal fun AppDialog(
         modifier = Modifier.traversalGroup(),
         dismissButton = dismissButton,
         title = title?.let { { Box(Modifier.semantics(mergeDescendants = true) { heading() }) { it() } } },
-        text = text,
+        text = text?.let { { Box(Modifier.verticalScroll(rememberScrollState())) { it() } } },
         shape = AppShapes.Card,
     )
 }

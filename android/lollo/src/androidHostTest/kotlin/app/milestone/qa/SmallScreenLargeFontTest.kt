@@ -158,17 +158,6 @@ class SmallScreenLargeFontTest {
     private fun TextLayoutResult.needsMoreLinesAt(widthPx: Int): Boolean =
         layoutInput.softWrap && layoutInput.maxLines != Int.MAX_VALUE && linesAt(widthPx) > layoutInput.maxLines
 
-    /** A soft line break fell INSIDE a word ("DISTA / NCE"): the box is
-     *  narrower than one of the text's words. */
-    private val TextLayoutResult.splitsAWord: Boolean
-        get() {
-            val text = layoutInput.text.text
-            return (0 until lineCount - 1).any { i ->
-                val end = getLineEnd(i)
-                end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()
-            }
-        }
-
     private fun Rect.encloses(o: Rect) =
         o.left >= left - 1f && o.top >= top - 1f && o.right <= right + 1f && o.bottom <= bottom + 1f
 
