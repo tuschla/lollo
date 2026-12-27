@@ -885,8 +885,8 @@ sc_reminder() {
   mark reminder-profile
   tap_nav "${STR[main_dest_profile]}"
   scroll_to eq "${STR[reminder_label]}" 12
-  # The switch sits at the fold: one more swipe brings up its Time row too.
-  swipe_content
+  # The switch sits at the fold: a short swipe brings up its Time row too.
+  swipe_content short
   evidence rem-profile-off
   q on "${STR[reminder_label]}" <"$OUT/ui/rem-profile-off.xml"; rc=$?
   a0="$(rem_alarm)"

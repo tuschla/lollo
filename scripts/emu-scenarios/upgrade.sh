@@ -100,7 +100,7 @@ report_pain() {
 reminder_row() {
   tap_nav "${STR[main_dest_profile]}"
   scroll_to eq "${STR[reminder_label]}" 12 || return 1
-  swipe_content
+  swipe_content short
   evidence "$1"
 }
 reminder_on() {

@@ -179,12 +179,14 @@ _discard_or_closed() {
 node_label() { find_node "$1" "$2" 2>/dev/null | cut -d' ' -f7-; }
 # swipe_content: one upward swipe inside the largest vertically scrollable node
 # (else the whole screen), from 3/4 to 1/4 of its height: reveals what is below.
+# `swipe_content short` stops at 1/2: a row just scrolled to stays on screen.
 swipe_content() {
-  local b
+  local b end=1
+  [[ "${1:-}" != short ]] || end=2
   b="$(find_node scroll)" || b="0 0 $(screen_size)"
   read -r -a b <<<"$b"
   adb_ shell input swipe $(( (b[0] + b[2]) / 2 )) $(( b[1] + (b[3] - b[1]) * 3 / 4 )) \
-    $(( (b[0] + b[2]) / 2 )) $(( b[1] + (b[3] - b[1]) / 4 )) 350
+    $(( (b[0] + b[2]) / 2 )) $(( b[1] + (b[3] - b[1]) * end / 4 )) 350
 }
 # scroll_to MODE TEXT [swipes]: swipe until MODE TEXT is on screen (default 8 swipes).
 scroll_to() {
