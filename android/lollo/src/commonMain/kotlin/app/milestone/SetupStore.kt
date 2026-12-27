@@ -1,8 +1,12 @@
 package app.milestone
 
-/** The shell's setup store ([AppFileNames.SETUP_STORE]). Excluded from Auto Backup
- *  (it describes the event log, which is excluded too). */
+/** The shell's setup store ([AppFileNames.SETUP_STORE]). It goes where the event log it
+ *  describes goes: to a new phone, never to a cloud backup. */
 internal fun PlatformContext.setupStore(): KeyValueStore = keyValueStore(AppFileNames.SETUP_STORE)
+
+/** The store of what holds for this phone only ([AppFileNames.DEVICE_STORE]). A new phone
+ *  starts without it: a permission prompt it never showed must not count as shown. */
+internal fun PlatformContext.deviceStore(): KeyValueStore = keyValueStore(AppFileNames.DEVICE_STORE)
 
 /** [setupStore] key: how many entries a data import restored, written just
  *  before the reboot into the imported log ([AppRuntime.requestReboot]) so that boot can

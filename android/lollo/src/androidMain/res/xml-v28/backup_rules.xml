@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup rules for Android 9 to 11: the same split as data_extraction_rules.xml. An
+     include with requireFlags is left out of every backup that is not a direct transfer
+     to another phone. Android 8.1 and earlier reject the attribute and would back up
+     nothing, so they have their own file (xml/backup_rules.xml). -->
+<full-backup-content>
+    <include domain="sharedpref" path="theme.xml" />
+    <include domain="file" path="event-log.ndjson" requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="event-log.ndjson.bak" requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="milestone_setup.xml" requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="milestone_modality.xml" requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="milestone_run_level.xml" requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="session_reminder.xml" requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

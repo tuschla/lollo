@@ -124,11 +124,12 @@ fun RunTrackingScreen(
     // itself the moment the exemption is granted.
     var batteryUnrestricted by remember { mutableStateOf(grants?.isBatteryUnrestricted(ctx) ?: true) }
     val setupPrefs = remember { ctx.setupStore() }
+    val devicePrefs = remember { ctx.deviceStore() }
     // Whether the system location prompt was ever shown, persisted: after a permanent
     // denial shouldShowRequestPermissionRationale is false exactly as before the first
     // ask, and only this tells the two apart. The rationale's Continue sets it and
     // opens the system prompt; saveable, so a rotation never re-fires the prompt.
-    var permAsked by rememberSaveable { mutableStateOf(setupPrefs.getBoolean(KEY_LOCATION_ASKED, false)) }
+    var permAsked by rememberSaveable { mutableStateOf(devicePrefs.getBoolean(KEY_LOCATION_ASKED, false)) }
     // Permanently denied ("don't ask again"): the system dialog won't show, so
     // re-launching it silently no-ops; the panel's allow button deep-links to app
     // settings instead, the only place the grant can then be restored. Asked before
@@ -149,7 +150,7 @@ fun RunTrackingScreen(
 
     fun requestPermissions() {
         permAsked = true
-        setupPrefs.edit { putBoolean(KEY_LOCATION_ASKED, true) }
+        devicePrefs.edit { putBoolean(KEY_LOCATION_ASKED, true) }
         requestLocation()
     }
 
@@ -903,5 +904,5 @@ private val TrackerPanelWidth = 400.dp
  *  the two optional, stackable start gates, both default false. */
 private const val KEY_START_PRECISE = "run_start_precise"
 private const val KEY_START_MOVING = "run_start_moving"
-/** Set once the system location prompt has been shown (same prefs, default false). */
+/** [deviceStore] key: the system location prompt was shown on this phone (default false). */
 private const val KEY_LOCATION_ASKED = "run_location_asked"

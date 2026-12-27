@@ -40,7 +40,7 @@
 
     <!-- Location permission panel. The rationale shows before the system prompt;
          the other three captions match what the user actually allowed. -->
-    <string name="track_perm_rationale">lollo needs precise location to measure distance and pace. Your route stays on this phone.</string>
+    <string name="track_perm_rationale">lollo needs precise location to measure distance and pace. Your route is stored on this phone.</string>
     <string name="track_perm_denied_caption">lollo can\'t record a route without location. Allow precise location to track this run, or log it by hand.</string>
     <string name="track_perm_coarse_caption">lollo only has approximate location, which can\'t measure a route. Allow precise location to track this run, or log it by hand.</string>
     <string name="track_perm_blocked_caption">Location is blocked for lollo. Allow it in app settings to track this run, or log it by hand.</string>

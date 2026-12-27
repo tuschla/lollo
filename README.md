@@ -52,8 +52,13 @@ The device scripts boot AVD `e37` (API 37) on console port 5582; `--avd` and
 
 ## Privacy
 
-Everything stays on the device. The only network use is OpenStreetMap tiles for
-run maps, which can be turned off in Profile.
+The training log is stored on the phone and sent to no server. The only network use of
+the app itself is OpenStreetMap tiles for run maps, which can be turned off in Profile.
+
+On Android, a phone-to-phone transfer during the setup of a new phone moves the log,
+the profile and the settings (Android 9 and later). Google's cloud backup gets the
+display and tracking settings only, never the log or the profile. On iOS, the log is
+part of the device's iCloud or computer backup if you have one.
 
 ## License
 

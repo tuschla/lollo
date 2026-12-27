@@ -28,9 +28,9 @@ import app.milestone.RunSession
 import app.milestone.RunTrackingService
 import app.milestone.core.CoreBridge
 import app.milestone.core.JniCore
+import app.milestone.deviceStore
 import app.milestone.exportDataTo
 import app.milestone.northFix
-import app.milestone.setupPrefs
 import app.milestone.toJson
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -173,7 +173,7 @@ class BootResilienceTest {
      *  through the stream), with the tracker back in front after the settings. */
     private fun recordingLostItsGrant() {
         QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()))
-        ctx.setupPrefs().edit().putBoolean("run_location_asked", true).commit()
+        ctx.deviceStore().edit { putBoolean("run_location_asked", true) }
         QaHarness.seedRecordingRun()
         ActiveRunStore.begin()
         RunSession.points.value.forEach { ActiveRunStore.append(it, RunSession.isSegmentStart(it)) }

@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
+import app.milestone.AppFileNames
 import app.milestone.AppProcess
 import app.milestone.PlatformLog
 import app.milestone.keyValueStore
@@ -31,7 +32,6 @@ internal actual val widgetSurfacePort: WidgetSurfacePort = AndroidWidgets
  */
 internal object AndroidWidgets : WidgetSurfacePort {
     private const val TAG = "WidgetSurfaces"
-    private const val PREVIEW_PREFS = "widget_preview"
     private const val KEY_PREVIEW = "published"
 
     override val ticks: Flow<Long> get() = WidgetSnapshotStore.staleMarks
@@ -118,7 +118,7 @@ internal object AndroidWidgets : WidgetSurfacePort {
                 .map { "$version/${it.theme}/${it.darkMode}/${it.dynamicAccent}" }
                 .distinctUntilChanged()
                 .collect { key ->
-                    val prefs = ctx.keyValueStore(PREVIEW_PREFS)
+                    val prefs = ctx.keyValueStore(AppFileNames.WIDGET_PREVIEW_STORE)
                     if (prefs.getString(KEY_PREVIEW, null) == key) return@collect
                     try {
                         val result = GlanceAppWidgetManager(ctx).setWidgetPreviews(TodayWidgetReceiver::class)

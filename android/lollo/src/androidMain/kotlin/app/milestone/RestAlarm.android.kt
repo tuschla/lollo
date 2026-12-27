@@ -35,7 +35,6 @@ internal actual object RestAlarmPlatform {
     private const val DONE_TIMEOUT_MS = 10 * 60_000L
     internal const val EXTRA_REST_START = "app.milestone.extra.REST_START"
 
-    private const val PREFS = "rest_alarm"
     // The notice about each grant is done with: not shown again.
     private const val KEY_EXACT_NOTICE_DONE = "exact_alarm_prompt_done"
     private const val KEY_NOTIFICATIONS_NOTICE_DONE = "notifications_notice_done"
@@ -165,7 +164,7 @@ internal actual object RestAlarmPlatform {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    private fun prefs(app: Context): KeyValueStore = app.keyValueStore(PREFS)
+    private fun prefs(app: Context): KeyValueStore = app.keyValueStore(AppFileNames.REST_STORE)
 
     // The countdown's channel shows on the lock screen without a sound
     // ([ensureLiveChannel]); the rest-done alert's is the one that alerts.

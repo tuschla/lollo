@@ -1,36 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backup & device-transfer rules (API 31+). Exclude the event log (the source of
-     truth, moved explicitly via Export/Import instead), its swap/import temporaries
-     (.tmp/.import/.bak), and the transient active-run sidecar and the widget snapshot (derived from the log)
-     from both cloud backup
-     and device-to-device transfer. All live in filesDir. A pre-existing install may
-     have left osmdroid tiles on external storage; exclude that legacy directory too
-     (new tiles live in cache/). The GPX export temp dir lives in cache/, which is
-     never transferred, so it needs no rule here. The milestone_setup prefs
-     (onboarding_done) describe the excluded log, so restoring them without it
-     would skip guided setup on an empty install.
-     The names are AppFileNames' (Kotlin); AppIdentifiersTest checks both sections. -->
+<!-- What leaves this phone on Android 12 and later. A section with an include copies
+     only what it names, so a file the rules don't know stays here.
+     Cloud backup gets the settings store alone: the log, and every store with answers
+     or days taken from it, never reach a server.
+     A transfer to a new phone also takes the log and those stores. The .bak is the log
+     itself while an import is being swapped in (EventLog.load puts it back). What
+     describes this phone stays: a run being recorded, a running rest, the widget's and
+     the tile's state, and the permission prompts shown.
+     The names are AppFileNames' (Kotlin); BackupRulesTest checks both sections. -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="event-log.ndjson" />
-        <exclude domain="file" path="event-log.ndjson.tmp" />
-        <exclude domain="file" path="event-log.ndjson.import" />
-        <exclude domain="file" path="event-log.ndjson.bak" />
-        <exclude domain="file" path="active-run.ndjson" />
-        <exclude domain="file" path="widget-today.json" />
-        <exclude domain="file" path="widget-today.json.tmp" />
-        <exclude domain="sharedpref" path="milestone_setup.xml" />
-        <exclude domain="external" path="osmdroid/" />
+        <include domain="sharedpref" path="theme.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="file" path="event-log.ndjson" />
-        <exclude domain="file" path="event-log.ndjson.tmp" />
-        <exclude domain="file" path="event-log.ndjson.import" />
-        <exclude domain="file" path="event-log.ndjson.bak" />
-        <exclude domain="file" path="active-run.ndjson" />
-        <exclude domain="file" path="widget-today.json" />
-        <exclude domain="file" path="widget-today.json.tmp" />
-        <exclude domain="sharedpref" path="milestone_setup.xml" />
-        <exclude domain="external" path="osmdroid/" />
+        <include domain="file" path="event-log.ndjson" />
+        <include domain="file" path="event-log.ndjson.bak" />
+        <include domain="sharedpref" path="theme.xml" />
+        <include domain="sharedpref" path="milestone_setup.xml" />
+        <include domain="sharedpref" path="milestone_modality.xml" />
+        <include domain="sharedpref" path="milestone_run_level.xml" />
+        <include domain="sharedpref" path="session_reminder.xml" />
     </device-transfer>
 </data-extraction-rules>

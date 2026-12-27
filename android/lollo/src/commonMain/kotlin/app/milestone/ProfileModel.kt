@@ -7,7 +7,6 @@ package app.milestone
  * the key-value store, not the crux event log.
  */
 internal object ModalityStash {
-    private const val PREFS = "milestone_modality"
     private const val K_DAYS = "stash_running_days"
     // Raw Double bits: a Float round-trip would re-send 24.1401 as 24.140100479….
     private const val K_KM_BITS = "stash_running_km_bits"
@@ -21,7 +20,7 @@ internal object ModalityStash {
     // A stored weekday mask of "Any days" (null on the draft).
     private const val ANY_WEEKDAYS = -1
 
-    private fun p(ctx: PlatformContext) = ctx.keyValueStore(PREFS)
+    private fun p(ctx: PlatformContext) = ctx.keyValueStore(AppFileNames.MODALITY_STORE)
 
     /** Keep [draft]'s running answers as running is switched off. */
     fun stashRun(ctx: PlatformContext, draft: Event.SetProfile) {
@@ -113,10 +112,9 @@ internal fun Event.SetProfile.resumedSide(target: Modality, lift: StashedLift?, 
  * still agrees with that flag.
  */
 internal object RunLevelAnswer {
-    private const val PREFS = "milestone_run_level"
     private const val K_LEVEL = "run_level"
 
-    private fun p(ctx: PlatformContext) = ctx.keyValueStore(PREFS)
+    private fun p(ctx: PlatformContext) = ctx.keyValueStore(AppFileNames.RUN_LEVEL_STORE)
 
     fun save(ctx: PlatformContext, level: SetupLevel) {
         p(ctx).edit { putString(K_LEVEL, level.name) }

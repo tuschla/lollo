@@ -89,6 +89,7 @@ object QaHarness {
         // The rest's alarm, notifications and saved rest outlive a process.
         app.milestone.RestAlarm.cancel(ctx)
         ctx.setupPrefs().edit().clear().commit()
+        ctx.getSharedPreferences(AppFileNames.DEVICE_STORE, Context.MODE_PRIVATE).edit().clear().commit()
         ctx.getSharedPreferences(AppFileNames.SETTINGS_STORE, Context.MODE_PRIVATE).edit().clear().commit()
 
         logFile(ctx).delete()

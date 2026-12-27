@@ -18,7 +18,7 @@ internal class SavedRest(val run: RestRun, val nextExercise: String?, val nextDe
         private const val KEY_NEXT_DETAIL = "next_detail"
         private const val KEY_DISMISSED = "dismissed"
 
-        private fun store(ctx: PlatformContext) = ctx.keyValueStore("rest_alarm")
+        private fun store(ctx: PlatformContext) = ctx.keyValueStore(AppFileNames.REST_STORE)
 
         fun read(ctx: PlatformContext): SavedRest? {
             val s = store(ctx)

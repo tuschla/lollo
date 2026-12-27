@@ -278,7 +278,7 @@ private fun TileRouteLayer(
 internal object OsmdroidTiles : AppFeature {
     override fun start(ctx: Context) {
         val config = org.osmdroid.config.Configuration.getInstance()
-        config.load(ctx, ctx.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+        config.load(ctx, ctx.getSharedPreferences(AppFileNames.OSMDROID_STORE, Context.MODE_PRIVATE))
         config.osmdroidBasePath = java.io.File(ctx.cacheDir, "osmdroid")
         config.osmdroidTileCache = java.io.File(ctx.cacheDir, "osmdroid/tiles")
         config.userAgentValue = ctx.packageName

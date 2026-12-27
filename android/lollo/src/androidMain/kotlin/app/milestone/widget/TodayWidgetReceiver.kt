@@ -10,6 +10,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import app.milestone.AndroidIds
 import app.milestone.AppClock
+import app.milestone.AppFileNames
 import app.milestone.AppRuntime
 import app.milestone.keyValueStore
 import app.milestone.nextLocalMidnightMillis
@@ -53,7 +54,6 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
  * or the tile is placed, and only then: [update] decides from both.
  */
 internal object MidnightTick {
-    private const val TILE_PREFS = "quick_tile"
     private const val KEY_TILE_PLACED = "added"
 
     fun widgetPlaced(ctx: Context): Boolean =
@@ -62,11 +62,11 @@ internal object MidnightTick {
             ?.isNotEmpty() == true
 
     /** Whether the tile is on the user's Quick Settings panel. */
-    fun tilePlaced(ctx: Context): Boolean = ctx.keyValueStore(TILE_PREFS).getBoolean(KEY_TILE_PLACED, false)
+    fun tilePlaced(ctx: Context): Boolean = ctx.keyValueStore(AppFileNames.TILE_STORE).getBoolean(KEY_TILE_PLACED, false)
 
     /** The tile was put on the panel ([placed]) or taken off it; then [update]. */
     fun setTilePlaced(ctx: Context, placed: Boolean) {
-        val prefs = ctx.keyValueStore(TILE_PREFS)
+        val prefs = ctx.keyValueStore(AppFileNames.TILE_STORE)
         if (prefs.getBoolean(KEY_TILE_PLACED, false) != placed) prefs.edit { putBoolean(KEY_TILE_PLACED, placed) }
         update(ctx)
     }

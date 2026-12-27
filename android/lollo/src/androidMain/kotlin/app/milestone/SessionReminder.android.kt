@@ -275,7 +275,7 @@ internal actual fun rememberNotificationPermissionRequest(ctx: Context, onResult
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onResult() }
     return {
         if (!canPostNotifications(ctx)) {
-            ctx.setupStore().edit { putBoolean(KEY_NOTIFICATIONS_ASKED, true) }
+            ctx.deviceStore().edit { putBoolean(KEY_NOTIFICATIONS_ASKED, true) }
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -288,11 +288,11 @@ internal actual fun rememberNotificationPermissionRequest(ctx: Context, onResult
 internal fun notificationPromptBlocked(ctx: Context): Boolean {
     if (canPostNotifications(ctx)) return true
     val activity = generateSequence(ctx) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull() ?: return false
-    return ctx.setupStore().getBoolean(KEY_NOTIFICATIONS_ASKED, false) &&
+    return ctx.deviceStore().getBoolean(KEY_NOTIFICATIONS_ASKED, false) &&
         !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
 }
 
-/** [setupStore] key: the notification prompt was launched on this install. */
+/** [deviceStore] key: the notification prompt was launched on this phone. */
 private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
 
 /** The app's notification settings; its details page where a build lacks them. */

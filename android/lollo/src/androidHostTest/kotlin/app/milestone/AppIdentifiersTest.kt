@@ -12,44 +12,14 @@ import org.xml.sax.InputSource
 /**
  * The copies of the app's identifiers that live where Kotlin can't be referenced
  * (Android XML, the iOS Info.plists, entitlements and Swift, the iOS CI) match their
- * one definition: [AppFileNames], [RunFileType], [OpenDest] / [OPEN_URL_SCHEME] and
- * the identifiers in iosApp/project.yml.
+ * one definition: [RunFileType], [OpenDest] / [OPEN_URL_SCHEME] and
+ * the identifiers in iosApp/project.yml. BackupRulesTest has the file and store names.
  */
 class AppIdentifiersTest {
 
     private val repo = File(REPO_ROOT)
     private val android = File(repo, "android/lollo/src/androidMain")
     private val ios = File(repo, "iosApp")
-
-    /** Every file and store backup and device transfer leave out, as (domain, path). */
-    private val backupExcluded: Set<Pair<String, String>> = buildSet {
-        add("file" to AppFileNames.EVENT_LOG)
-        for (suffix in AppFileNames.LOG_SUFFIXES) add("file" to AppFileNames.EVENT_LOG + suffix)
-        add("file" to AppFileNames.ACTIVE_RUN)
-        add("file" to AppFileNames.WIDGET_SNAPSHOT)
-        add("file" to AppFileNames.WIDGET_SNAPSHOT + AppFileNames.TMP_SUFFIX)
-        add("sharedpref" to AppFileNames.SETUP_STORE + ".xml")
-        // Map tiles an old install may have left on external storage; the app no longer writes there.
-        add("external" to "osmdroid/")
-    }
-
-    @Test
-    fun autoBackupLeavesOutTheRegisteredFiles() {
-        val legacy = xml(File(android, "res/xml/backup_rules.xml"))
-        assertEquals("backup_rules.xml", backupExcluded, rules(legacy))
-        val modern = xml(File(android, "res/xml/data_extraction_rules.xml"))
-        for (section in listOf("cloud-backup", "device-transfer")) {
-            val e = children(modern).single { it.tagName == section }
-            assertEquals("data_extraction_rules.xml $section", backupExcluded, rules(e))
-        }
-    }
-
-    /** The (domain, path) of each `exclude` under [e]; no `include` (that would back up only those). */
-    private fun rules(e: Element): Set<Pair<String, String>> {
-        val kids = children(e)
-        assertTrue("${e.tagName}: only excludes", kids.all { it.tagName == "exclude" })
-        return kids.map { it.getAttribute("domain") to it.getAttribute("path") }.toSet()
-    }
 
     @Test
     fun androidImportFiltersAcceptTheRunFileTypes() {

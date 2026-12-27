@@ -86,7 +86,7 @@ internal actual object RestAlarmPlatform {
 
         override fun setNoticeDone(ctx: PlatformContext) = prefs(ctx).edit { putBoolean(KEY_NOTIFICATIONS_NOTICE_DONE, true) }
 
-        private fun prefs(ctx: PlatformContext): KeyValueStore = ctx.keyValueStore("rest_alarm")
+        private fun prefs(ctx: PlatformContext): KeyValueStore = ctx.keyValueStore(AppFileNames.REST_STORE)
     }
 
     /** (Re)schedule the rest-done alert [leftMs] from now, naming [exercise] ("" none). */
