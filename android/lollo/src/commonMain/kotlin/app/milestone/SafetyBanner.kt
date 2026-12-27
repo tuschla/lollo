@@ -225,6 +225,7 @@ internal fun SafetyBannerHost(
         onClear = { onEvent(Event.ClearReadiness) },
     )
     if (confirmWeekly) DeleteWeeklyCheckinDialog(
+        endsPause = true,
         onDismiss = { confirmWeekly = false },
         onDelete = { onEvent(Event.ClearWeeklyCheckin) },
     )

@@ -270,3 +270,85 @@ fn a_weekly_check_in_without_the_decline_answer_raises_no_referral() {
     app.update(ev, &mut model).expect_only_render();
     assert_eq!(hold(&app, &model), None);
 }
+
+/// Bone-stress signs (safety-040, urgent) and RED-S (safety-049) lead over the
+/// decline, whose row says that its own no does not end the pause.
+#[test]
+fn a_more_urgent_referral_leads_over_the_decline() {
+    for (bone, reds, reason) in [
+        (true, false, HoldReason::MedicalSignal),
+        (false, true, HoldReason::Reds),
+    ] {
+        let screened = |weeks: u8, day: i64| {
+            let Event::SubmitWeeklyCheckin(mut r) = decline_checkin(weeks, 2, false, day) else {
+                unreachable!()
+            };
+            r.safety.bone_pain_red_flag = bone;
+            r.safety.reds_signal_reported = reds;
+            Event::SubmitWeeklyCheckin(r)
+        };
+        let (app, mut model) = planned_on(strength_profile(), [], POS_MON);
+        app.update(screened(2, POS_MON), &mut model)
+            .expect_only_render();
+        let vm = app.view(&model);
+        assert_eq!(vm.hold_reason, Some(reason));
+        assert!(!vm.today_headline.summary.contains("no clear cause"));
+        let screens = vm.standing_screens.expect("a standing answer");
+        assert_eq!((screens.bone_pain, screens.reds), (bone, reds));
+        let decline = vm
+            .review_adjustments
+            .iter()
+            .find(|a| a.summary.contains("no clear cause"))
+            .expect("the decline row");
+        assert!(
+            decline
+                .summary
+                .contains("also stays paused for your other answers")
+                && !decline.summary.contains("until you answer no"),
+            "{}",
+            decline.summary
+        );
+        // A no to the decline alone leaves the other pause.
+        app.update(screened(0, POS_MON + 1), &mut model)
+            .expect_only_render();
+        let vm = app.view(&model);
+        assert_eq!(vm.hold_reason, Some(reason));
+        assert_eq!(vm.decline_reported_epoch_day, None);
+    }
+}
+
+/// A check-in filled in later for an earlier day says nothing about a decline
+/// reported since.
+#[test]
+fn a_no_dated_before_the_yes_does_not_end_the_decline_referral() {
+    let blank = Event::SubmitWeeklyCheckin(SessionReview {
+        failed_key_sessions: Some(1),
+        observed_at: (POS_MON + 15) * DAY_SEC,
+        ..Default::default()
+    });
+    for (no_day, held) in [(POS_MON + 7, true), (POS_MON + 14, false)] {
+        let mut events = vec![
+            Event::SetProfile(strength_profile()),
+            Event::GeneratePlan {
+                start_epoch_day: POS_MON,
+            },
+            set_today_ev(POS_MON + 15),
+            decline_checkin(2, 2, false, POS_MON + 14),
+            decline_checkin(0, 0, false, no_day),
+        ];
+        let (app, model) = replay(&events);
+        assert_eq!(hold(&app, &model).is_some(), held, "no on {no_day}");
+        assert_eq!(
+            app.view(&model).decline_reported_epoch_day,
+            held.then_some(POS_MON + 14)
+        );
+        let next = app.view(&model).next_session.expect("a next session");
+        assert_eq!(next.status == SessionStatus::Blocked, held);
+        assert_compaction_equivalent("no before yes", events.clone());
+        // A clear ends it for good, also in the compacted log.
+        events.extend([Event::ClearWeeklyCheckin, blank.clone()]);
+        let (app, model) = replay(&events);
+        assert_eq!(hold(&app, &model), None);
+        assert_compaction_equivalent("no before yes, deleted", events);
+    }
+}

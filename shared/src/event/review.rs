@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use shared_derive::ReviewParts;
 
 use crate::autoreg;
+use crate::day::is_undated;
 use crate::feedback::SafetyScreen;
 use crate::sanitize::Sanitize;
 use crate::schema::AdjustmentCall;
@@ -295,17 +296,15 @@ impl SessionReview {
             .or_else(|| autoreg::nfor_cluster_defer(weeks, domains))
     }
 
-    /// Whether this check-in ends a referral an earlier one raised: the decline
-    /// answered no. A blank answer, or a yes with too few signs, does not.
-    pub(crate) fn ends_decline(&self) -> bool {
-        self.decline_weeks == Some(0)
-    }
-
-    /// Takes over the decline answer of `standing`.
-    pub(crate) fn keep_decline(&mut self, standing: &Self) {
-        self.decline_weeks = standing.decline_weeks;
-        self.suppressed_wellness_domains = standing.suppressed_wellness_domains;
-        self.despite_deload = standing.despite_deload;
+    /// What this check-in does to a standing referral for an unexplained decline.
+    pub(crate) fn decline_step(&self) -> DeclineStep {
+        if self.decline_referral().is_some() {
+            DeclineStep::Raises(self.observed_at)
+        } else if self.decline_weeks == Some(0) {
+            DeclineStep::AnswersNo(self.observed_at)
+        } else {
+            DeclineStep::Keeps
+        }
     }
 
     /// Whether a `SubmitReview` of this payload replaces the session review:
@@ -321,5 +320,30 @@ impl SessionReview {
     /// lands here).
     pub(crate) fn sets_weekly(&self) -> bool {
         self.weekly_part() != Self::blank(self.observed_at)
+    }
+}
+
+/// What a weekly check-in does to the referral for an unexplained decline: the
+/// one rule `update` and log compaction share. The times are the check-in's own,
+/// unix seconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DeclineStep {
+    Raises(i64),
+    AnswersNo(i64),
+    /// Left blank, or a yes with too few signs (HARD RULE 3: neither lifts a
+    /// hold).
+    Keeps,
+}
+
+impl DeclineStep {
+    /// When the referral standing after this check-in was reported, given the one
+    /// `standing` before it. A no dated before the report it would answer says
+    /// nothing about it, and an earlier-dated yes does not replace a later one.
+    pub(crate) fn after(self, standing: Option<i64>) -> Option<i64> {
+        match self {
+            Self::Raises(at) => Some(standing.map_or(at, |s| s.max(at))),
+            Self::AnswersNo(at) => standing.filter(|s| !is_undated(at) && at < *s),
+            Self::Keeps => standing,
+        }
     }
 }

@@ -308,7 +308,7 @@ pub fn unexplained_decline_rest_defer(
 ) -> Option<AdjustmentCall> {
     (decline_weeks >= NFOR_DECLINE_WEEKS && wellness_disturbed && despite_deload).then(|| {
         AdjustmentKind::OvertrainingReferral.call(Adjustment::Defer {
-            reason: "Performance down for 2+ weeks with no clear cause, plus tiredness, low mood or poor sleep, even after a lighter week. Rest, and see a doctor to rule out overtraining, under-eating (RED-S) or another medical cause. Training is paused until you answer no to this in a weekly check-in."
+            reason: "Performance down for 2+ weeks with no clear cause, plus tiredness, low mood or poor sleep, even after a lighter week. Rest, and see a doctor to rule out overtraining, under-eating (RED-S) or another medical cause."
                 .into(),
         },
         claims::SAFE_OTS_001,)
@@ -326,7 +326,7 @@ pub fn nfor_cluster_defer(
 ) -> Option<AdjustmentCall> {
     (decrement_weeks >= NFOR_DECLINE_WEEKS && suppressed_wellness_domains >= NFOR_MIN_DOMAINS).then(|| {
         AdjustmentKind::NforReferral.call(Adjustment::Defer {
-            reason: "Possible overreaching: performance down for 2+ weeks with no clear cause, plus at least two of tiredness, low mood and poor sleep. Take a recovery break; see a doctor if it doesn't improve. Training is paused until you answer no to this in a weekly check-in."
+            reason: "Possible overreaching: performance down for 2+ weeks with no clear cause, plus at least two of tiredness, low mood and poor sleep. Take a recovery break; see a doctor if it doesn't improve."
                 .into(),
         },
         claims::AUTOREG_NFOR_001,)

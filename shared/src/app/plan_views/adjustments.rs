@@ -81,12 +81,24 @@ pub(super) struct ReviewWindow {
 }
 
 /// Every weekly check-in's recommendations with their windows, built once per
-/// view. Check-ins carrying no recommendation are skipped. Session reviews
+/// view, then the referrals for an unexplained decline, each over the days it
+/// stood. Check-ins carrying no recommendation are skipped. Session reviews
 /// carry no week-level recommendation, so they never open or close a window.
 pub(super) fn review_windows(model: &Model, today: i64, offset: i64) -> Vec<ReviewWindow> {
     let history = &model.weekly_history;
     let day_of =
         |r: &SessionReview| (!is_undated(r.observed_at)).then(|| local_day(r.observed_at, offset));
+    let declines = model.declines.iter().filter_map(|d| {
+        let start = day_of(&d.answer);
+        Some(ReviewWindow {
+            start,
+            current_until: d.until.map_or(today, |t| {
+                let end = local_day(t, offset);
+                end.max(start.unwrap_or(end)).min(today)
+            }),
+            recs: vec![d.answer.decline_referral()?],
+        })
+    });
     history
         .iter()
         .enumerate()
@@ -106,6 +118,7 @@ pub(super) fn review_windows(model: &Model, today: i64, offset: i64) -> Vec<Revi
                 recs,
             })
         })
+        .chain(declines)
         .collect()
 }
 

@@ -2454,6 +2454,13 @@ data class ViewModel(
      * still pauses training ([`HoldReason::Overtraining`]); `None` without one.
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val decline_reported_epoch_day: Long? = null,
+    /**
+     * The health questions the weekly check-in in force answers yes, each of
+     * which pauses training; `None` without one. A shell sends a question left
+     * blank in the next check-in as it stands here, so a blank never lifts a
+     * hold.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val standing_screens: StandingScreensView? = null,
     val input_count: Int = 0,
     val lifts: List<LiftResultView> = emptyList(),
     val runs: List<RunResultView> = emptyList(),
@@ -3044,6 +3051,14 @@ data class WhyView(
     val basis: List<String> = emptyList(),
     val grade_note: String = "",
     val improves: String? = null,
+)
+
+/** See [`ViewModel::standing_screens`]. */
+@Serializable
+data class StandingScreensView(
+    val bone_pain: Boolean = false,
+    val compulsive: Boolean = false,
+    val reds: Boolean = false,
 )
 
 /** One logged set with its derived strength metrics, flattened for shells. */

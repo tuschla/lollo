@@ -27,6 +27,7 @@ import app.milestone.resources.log_clinical_reds_ctx
 import app.milestone.resources.log_clinical_reds_q_any
 import app.milestone.resources.log_clinical_reds_q_female
 import app.milestone.resources.log_clinical_reds_q_male
+import app.milestone.resources.log_clinical_screen_paused
 import app.milestone.resources.log_field_decoupling_drift
 import app.milestone.resources.log_field_second_half_slowdown
 import app.milestone.resources.log_field_time_above_z2
@@ -43,6 +44,7 @@ import app.milestone.resources.log_unit_m_per_s
 import app.milestone.resources.log_value_pct
 import app.milestone.resources.log_weekly_clear
 import app.milestone.resources.log_weekly_clear_body
+import app.milestone.resources.log_weekly_clear_body_pause
 import app.milestone.resources.log_weekly_clear_confirm
 import app.milestone.resources.log_weekly_clear_title
 import app.milestone.resources.log_weekly_clinical_header
@@ -200,14 +202,18 @@ internal val OvertrainingWeeksMinQuantity: Int =
     OvertrainingWeeksMin.toInt().takeIf { it.toDouble() == OvertrainingWeeksMin } ?: 2
 
 /** The explicit "Nothing to report this week" check-in: every count stated as
- *  0, no sign ticked, every clinical screen answered no. While an earlier answer
- *  about the decline still pauses training ([declinePauses]) that one is left
- *  blank, which keeps the pause: only its own "No" ends it. Only ever sent by that
+ *  0, no sign ticked, every clinical screen answered no. An earlier yes that still
+ *  pauses training ([declinePauses], [standing]) stays as it was: only its own
+ *  "No" ends it. Only ever sent by that
  *  button, never by Save on an untouched form. */
-internal fun weeklyAllClear(observedAt: Long, declinePauses: Boolean = false): Event.SubmitWeeklyCheckin = Event.SubmitWeeklyCheckin(
-    bonePainRedFlag = false,
-    compulsiveFlag = false,
-    redsSignalReported = false,
+internal fun weeklyAllClear(
+    observedAt: Long,
+    declinePauses: Boolean = false,
+    standing: StandingScreensView = StandingScreensView(),
+): Event.SubmitWeeklyCheckin = Event.SubmitWeeklyCheckin(
+    bonePainRedFlag = standing.bone_pain,
+    compulsiveFlag = standing.compulsive,
+    redsSignalReported = standing.reds,
     overtrainingSigns = OvertrainingSigns(),
     failedKeySessions = 0,
     rpeLoadGapSessions = 0,
@@ -233,6 +239,8 @@ fun WeeklyCheckinSheet(
     checkinPresent: Boolean = false,
     // The day of the answer about the decline that still pauses training.
     declineReportedDay: Long? = null,
+    // The other health questions the check-in in force answers yes.
+    standing: StandingScreensView? = null,
     onClose: () -> Unit = {},
     onClear: () -> Unit = {},
     onSubmit: (Event.SubmitWeeklyCheckin) -> Unit,
@@ -262,6 +270,7 @@ fun WeeklyCheckinSheet(
     val velocityValid = velocityText.isEmpty() || (velocityParsed != null && velocityParsed in VelocityDropRange)
     var moreDetails by rememberSaveable { mutableStateOf(false) }
     val time = rememberEntryTime()
+    val screens = standing ?: StandingScreensView()
     var confirmClear by remember { mutableStateOf(false) }
     // In-flight latch for the all-clear, like EditorScaffold's Save: the sheet
     // takes a moment to hide, and a second tap must not send a second check-in.
@@ -293,10 +302,11 @@ fun WeeklyCheckinSheet(
         onSave = {
             submit(
                 Event.SubmitWeeklyCheckin(
-                    // An unanswered screen reports nothing (the wire's "no").
-                    bonePainRedFlag = bonePain == true,
-                    compulsiveFlag = compulsive == true,
-                    redsSignalReported = reds == true,
+                    // An unanswered screen reports nothing (the wire's "no"), but
+                    // a blank never lifts the pause of an earlier yes.
+                    bonePainRedFlag = bonePain ?: screens.bone_pain,
+                    compulsiveFlag = compulsive ?: screens.compulsive,
+                    redsSignalReported = reds ?: screens.reds,
                     overtrainingSigns = signs,
                     overtrainingSignalWeeks = if (signs.anyTicked) signWeeks else null,
                     // Whole-week deload triggers (autoreg-023/026/036); an
@@ -321,7 +331,7 @@ fun WeeklyCheckinSheet(
                     onClick = {
                         if (!allClearSent) {
                             allClearSent = true
-                            submit(weeklyAllClear(time.sec, declinePauses = declineReportedDay != null))
+                            submit(weeklyAllClear(time.sec, declinePauses = declineReportedDay != null, standing = screens))
                         }
                     },
                     modifier = Modifier.offset(x = -TextActionInset),
@@ -407,17 +417,20 @@ fun WeeklyCheckinSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(Space.Md.dp)) {
             SectionTitle(stringResource(Res.string.log_weekly_clinical_header))
+            val screenPaused = stringResource(Res.string.log_clinical_screen_paused)
             PlainCard(spacing = Space.Card.dp) {
                 ClinicalQuestion(
                     question = stringResource(Res.string.log_clinical_compulsive_q),
                     context = stringResource(Res.string.log_clinical_compulsive_ctx),
                     checked = compulsive,
+                    pausedNote = screenPaused.takeIf { screens.compulsive },
                 ) { compulsive = it }
                 RowHairline()
                 ClinicalQuestion(
                     question = stringResource(Res.string.log_clinical_bone_q),
                     context = stringResource(Res.string.log_clinical_bone_ctx),
                     checked = bonePain,
+                    pausedNote = screenPaused.takeIf { screens.bone_pain },
                 ) { bonePain = it }
                 RowHairline()
                 // AUTOREG-10 / REDS-SCREEN-001: the low-energy screen in the wording
@@ -432,21 +445,18 @@ fun WeeklyCheckinSheet(
                     ),
                     context = stringResource(Res.string.log_clinical_reds_ctx),
                     checked = reds,
+                    pausedNote = screenPaused.takeIf { screens.reds },
                 ) { reds = it }
                 RowHairline()
                 // safety-042 / autoreg-042: the decline itself, then what the two
                 // referrals need beside it. Mood and sleep are asked above.
-                declineReportedDay?.let { day ->
-                    Text(
-                        stringResource(Res.string.log_clinical_decline_paused, epochDayShortLabel(day, todayEpochDay())),
-                        color = OnBgBody,
-                        style = Type.Body,
-                    )
-                }
                 ClinicalQuestion(
                     question = stringResource(Res.string.log_clinical_decline_q, CoreConstants.NFOR_DECLINE_WEEKS),
                     context = stringResource(Res.string.log_clinical_decline_ctx, CoreConstants.NFOR_MIN_DOMAINS),
                     checked = decline,
+                    pausedNote = declineReportedDay?.let {
+                        stringResource(Res.string.log_clinical_decline_paused, epochDayShortLabel(it, todayEpochDay()))
+                    },
                 ) { decline = it }
                 if (decline == true) {
                     LabeledSwitchRow(stringResource(Res.string.log_clinical_decline_tired), declineTired) { declineTired = it }
@@ -467,15 +477,20 @@ fun WeeklyCheckinSheet(
             )
         }
     }
-    if (confirmClear) DeleteWeeklyCheckinDialog(onDismiss = { confirmClear = false }, onDelete = onClear)
+    if (confirmClear) DeleteWeeklyCheckinDialog(
+        endsPause = declineReportedDay != null || standing != null,
+        onDismiss = { confirmClear = false },
+        onDelete = onClear,
+    )
 }
 
 /** Confirms deleting the weekly check-in in force, from its sheet and from the
- *  banner of a hold it raised. */
+ *  banner of a hold it raised. [endsPause]: a yes in it, or one an earlier check-in
+ *  left standing, pauses training, and deleting it ends that too. */
 @Composable
-internal fun DeleteWeeklyCheckinDialog(onDismiss: () -> Unit, onDelete: () -> Unit) = ClearConfirmDialog(
+internal fun DeleteWeeklyCheckinDialog(endsPause: Boolean, onDismiss: () -> Unit, onDelete: () -> Unit) = ClearConfirmDialog(
     title = stringResource(Res.string.log_weekly_clear_title),
-    message = stringResource(Res.string.log_weekly_clear_body),
+    message = stringResource(if (endsPause) Res.string.log_weekly_clear_body_pause else Res.string.log_weekly_clear_body),
     confirmLabel = stringResource(Res.string.log_weekly_clear_confirm),
     onDismiss = onDismiss,
     onClear = onDelete,
@@ -511,16 +526,19 @@ private enum class YesNo { No, Yes, Unanswered }
  * sentence explaining what a "yes" means (so a medical-deferral trigger never reads
  * as a cryptic toggle), and a neutral "No | Yes" segmented answer. [checked] null
  * selects neither (unanswered; Save then reports nothing for it). The wire value
- * is the same boolean the core's File-08 gates consume.
+ * is the same boolean the core's File-08 gates consume. [pausedNote] says that an
+ * earlier yes still pauses training.
  */
 @Composable
 private fun ClinicalQuestion(
     question: String,
     context: String,
     checked: Boolean?,
+    pausedNote: String? = null,
     onCheck: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.Sm.dp)) {
+        pausedNote?.let { Text(it, color = OnBgBody, style = Type.Body) }
         Text(question, color = OnBgBody, style = Type.BodyBold)
         Text(context, color = OnBgMuted, style = Type.Caption)
         val no = stringResource(Res.string.log_no)
