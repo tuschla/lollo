@@ -15,10 +15,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import app.milestone.AppClock
 import app.milestone.CoreConstants
+import app.milestone.Event
 import app.milestone.EventDispatcher
 import app.milestone.HoldReason
 import app.milestone.R
+import app.milestone.ReadinessSignal
 import app.milestone.epochDayShortLabel
 import app.milestone.todayEpochDay
 import app.milestone.train_blocked
@@ -132,6 +135,78 @@ class WeeklyDeclineQuestionTest {
         assertEquals("ClearWeeklyCheckin", journeyLog().last().variant)
     }
 
+    private fun banner(@StringRes label: Int) = hasText(str(label)) and hasClickAction()
+
+    /** The banner offers deleting the check-in, says what ends the pause, and the
+     *  delete ends it. */
+    private fun assertBannerDeletesTheCheckin(reason: HoldReason) {
+        rule.waitForState { held() == reason }
+        rule.waitForNode(banner(R.string.log_weekly_clear))
+        rule.waitForNode(hasText(str(R.string.main_hold_paused_weekly)))
+        assertEquals(0, rule.countOf(banner(R.string.main_logged_by_mistake)))
+        assertEquals(0, rule.countOf(banner(R.string.main_hold_review_health)))
+        rule.onNode(banner(R.string.log_weekly_clear)).performClick()
+        rule.waitForNode(banner(R.string.log_weekly_clear_confirm))
+        rule.onNode(banner(R.string.log_weekly_clear_confirm)).performClick()
+        rule.waitForState { !EventDispatcher.model.value!!.train_blocked }
+    }
+
+    private fun reportWeekly(question: Int) {
+        openWeekly()
+        tap(hasText(str(R.string.log_yes)), question)
+        save()
+    }
+
+    private fun reportBoneStressReading() {
+        EventDispatcher.send(Event.SubmitReadiness(ReadinessSignal.BoneStress, 1.0, AppClock.nowSec()))
+        rule.waitForNode(banner(R.string.main_logged_by_mistake))
+    }
+
+    private fun clearReadings() {
+        rule.onNode(banner(R.string.main_logged_by_mistake)).performClick()
+        rule.waitForNode(hasText(str(R.string.main_clear_readiness_title)))
+        rule.onNode(banner(R.string.main_clear)).performClick()
+        rule.waitForState { journeyLog().last().variant == "ClearReadiness" }
+    }
+
+    @Test
+    fun theBannerDeletesTheCheckinThatReportedBonePain() {
+        reportWeekly(BONE_PAIN)
+        assertBannerDeletesTheCheckin(HoldReason.MedicalSignal)
+    }
+
+    @Test
+    fun theBannerDeletesTheCheckinThatReportedLowEnergy() {
+        reportWeekly(REDS)
+        assertBannerDeletesTheCheckin(HoldReason.Reds)
+    }
+
+    @Test
+    fun theBannerDeletesTheCheckinThatReportedCompulsiveExercise() {
+        reportWeekly(COMPULSIVE)
+        assertBannerDeletesTheCheckin(HoldReason.Reds)
+    }
+
+    @Test
+    fun aReadingsPauseKeepsItsOwnButton() {
+        reportBoneStressReading()
+        assertEquals(0, rule.countOf(banner(R.string.log_weekly_clear)))
+        clearReadings()
+        rule.waitForState { !EventDispatcher.model.value!!.train_blocked }
+    }
+
+    /** The reading is named first; once it is cleared the banner turns to the
+     *  check-in. */
+    @Test
+    fun withBothSources_theButtonActsOnTheOneTheBannerNames() {
+        reportWeekly(BONE_PAIN)
+        rule.waitForNode(banner(R.string.log_weekly_clear))
+        reportBoneStressReading()
+        assertEquals(0, rule.countOf(banner(R.string.log_weekly_clear)))
+        clearReadings()
+        assertBannerDeletesTheCheckin(HoldReason.MedicalSignal)
+    }
+
     /** Deleting a later check-in that left the question blank ends the pause too, and
      *  the dialog says so. */
     @Test
@@ -230,6 +305,8 @@ class WeeklyDeclineQuestionTest {
     private companion object {
         /** The question's place among the check-in's No / Yes questions. */
         const val DECLINE = 3
+        const val COMPULSIVE = 0
         const val BONE_PAIN = 1
+        const val REDS = 2
     }
 }

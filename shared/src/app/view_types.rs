@@ -395,6 +395,11 @@ pub struct ViewModel {
     /// Lets a shell show the banner line and the resolve action that fit the
     /// reason.
     pub hold_reason: Option<HoldReason>,
+    /// The hold `hold_reason` names comes from an answer in the weekly check-in: a
+    /// no in a later one or deleting the check-in ends it, `ClearReadiness` does
+    /// not. A profile answer or a reading that holds as well is named first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hold_from_weekly_checkin: bool,
     /// True when a morning check-in is dated today (the readiness strip is
     /// current); false before today's check-in.
     #[serde(default)]

@@ -253,6 +253,7 @@ impl App for Engine {
         let SafetySection {
             safety_tier,
             hold_reason,
+            hold_from_weekly_checkin,
             hold_resolutions,
             illness_check_prompt,
             plan_withheld,
@@ -272,6 +273,7 @@ impl App for Engine {
         let mut vm = ViewModel {
             safety_tier,
             hold_reason,
+            hold_from_weekly_checkin,
             checked_in_today,
             adjustments: adjustments.into_iter().map(|r| r.view).collect(),
             review_adjustments: review_adjustments.into_iter().map(|r| r.view).collect(),
@@ -435,6 +437,8 @@ struct SafetyState {
     /// The single source for Today's block, [`hold_reason`], the plan
     /// calculators and %1RM guidance ([`calculator_hold`]).
     hold: Option<AdjustmentCall>,
+    /// `hold` is the weekly check-in's.
+    hold_from_weekly_checkin: bool,
     safety_tier: Option<SafetyTier>,
     /// RED-S flagged on any channel as of today; feeds the safety-022 deficit
     /// refusal and the calculator hold.
@@ -453,12 +457,11 @@ fn safety_state(
         .profile()
         .map(|p| individualization::onboarding_gates(&p.health))
         .unwrap_or_default();
-    let hold = gates
-        .iter()
-        .chain(&review.recommended)
-        .chain(&review.review_recs)
-        .find(|r| blocks_training(r))
-        .cloned();
+    let first_block = |calls: &[AdjustmentCall]| calls.iter().find(|r| blocks_training(r)).cloned();
+    let own_hold = first_block(&gates).or_else(|| first_block(&review.recommended));
+    let weekly_hold = first_block(&review.review_recs).filter(|_| own_hold.is_none());
+    let hold_from_weekly_checkin = weekly_hold.is_some();
+    let hold = own_hold.or(weekly_hold);
 
     // Highest safety tier: the readiness ladder, raised to MedicalReferral when
     // an onboarding gate or a review-carried NFOR/OTS deferral fires: the KB
@@ -496,6 +499,7 @@ fn safety_state(
     SafetyState {
         gates,
         hold,
+        hold_from_weekly_checkin,
         safety_tier,
         reds_present,
     }
@@ -1035,6 +1039,7 @@ fn readiness_section(model: &Model, v: &Verdicts, hrv_streak_derived: bool) -> R
 struct SafetySection {
     safety_tier: Option<SafetyTier>,
     hold_reason: Option<HoldReason>,
+    hold_from_weekly_checkin: bool,
     hold_resolutions: Vec<HoldResolutionView>,
     illness_check_prompt: bool,
     plan_withheld: Option<PlanWithheld>,
@@ -1045,6 +1050,7 @@ fn safety_section(model: &Model, v: &Verdicts) -> SafetySection {
     SafetySection {
         safety_tier: v.safety.safety_tier,
         hold_reason: hold_reason(v.safety.hold.as_ref(), model.profile().map(|p| &p.health)),
+        hold_from_weekly_checkin: v.safety.hold_from_weekly_checkin,
         hold_resolutions: hold_resolutions(
             readiness_inputs,
             model.profile().is_some_and(|p| p.health.acute_illness),

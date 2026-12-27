@@ -59,6 +59,7 @@ import app.milestone.resources.main_evidence_prefix
 import app.milestone.resources.main_hold_check_age
 import app.milestone.resources.main_hold_paused_overtraining
 import app.milestone.resources.main_hold_paused_pregnancy
+import app.milestone.resources.main_hold_paused_weekly
 import app.milestone.resources.main_hold_paused_youth
 import app.milestone.resources.main_hold_reason_checkins
 import app.milestone.resources.main_hold_reason_doctor
@@ -100,7 +101,7 @@ import org.jetbrains.compose.resources.stringResource
  * (only that report), a self-reported illness on the profile ends at the core's
  * one illness action ("I'm better", which also resolves any illness report), an
  * age hold points at the age row, a health-answer hold at the health answers,
- * an overtraining hold deletes the weekly check-in that raised it,
+ * a hold from the weekly check-in ([fromWeeklyCheckin]) deletes that check-in,
  * anything else keeps the guarded clear of readiness inputs.
  */
 internal enum class HoldAction { RemovePain, RemoveIllness, EndIllness, CheckAge, ReviewHealth, DeleteWeeklyCheckin, ClearReadiness }
@@ -108,13 +109,16 @@ internal enum class HoldAction { RemovePain, RemoveIllness, EndIllness, CheckAge
 /** Profile health answers that hold training until a doctor's OK. */
 private val DoctorHoldReasons = setOf(HoldReason.Parq, HoldReason.Pregnancy, HoldReason.Reds, HoldReason.InjuryRehab, HoldReason.Symptomatic)
 
-internal fun holdAction(holdReason: HoldReason?, tier: SafetyTier?): HoldAction = when (holdReason) {
+internal fun holdAction(
+    holdReason: HoldReason?,
+    tier: SafetyTier?,
+    fromWeeklyCheckin: Boolean = false,
+): HoldAction = if (fromWeeklyCheckin) HoldAction.DeleteWeeklyCheckin else when (holdReason) {
     HoldReason.Pain -> HoldAction.RemovePain
     HoldReason.Illness -> HoldAction.RemoveIllness
     HoldReason.AcuteIllnessProfile -> HoldAction.EndIllness
     HoldReason.Youth -> HoldAction.CheckAge
     in DoctorHoldReasons -> HoldAction.ReviewHealth
-    HoldReason.Overtraining -> HoldAction.DeleteWeeklyCheckin
     HoldReason.MedicalSignal -> HoldAction.ClearReadiness
     else -> when (tier) {
         SafetyTier.Pain -> HoldAction.RemovePain
@@ -136,7 +140,7 @@ internal fun holdProfileRow(holdReason: HoldReason?, health: HealthScreen?): Pro
     HoldReason.Symptomatic -> ProfileRowId.ParqSymptom
     HoldReason.InjuryRehab -> ProfileRowId.ParqInjury
     HoldReason.Parq -> ProfileRowId.ParqClearance
-    // A RED-S hold may come from a weekly check-in answer, not the profile row.
+    // A RED-S hold may come from a reported sign, not the profile row.
     HoldReason.Reds -> if (health?.reds_signal == true) ProfileRowId.Reds else ProfileRowId.HealthQuestions
     HoldReason.AcuteIllnessProfile -> ProfileRowId.Ill
     else -> ProfileRowId.HealthQuestions
@@ -197,7 +201,7 @@ internal fun SafetyBannerHost(
     var confirmWeekly by rememberSaveable { mutableStateOf(false) }
     var removeReport by rememberSaveable { mutableStateOf<ReadinessSignal?>(null) }
     var resolveHoldSignal by rememberSaveable { mutableStateOf<ReadinessSignal?>(null) }
-    val action = holdAction(model.hold_reason, model.safety_tier)
+    val action = holdAction(model.hold_reason, model.safety_tier, model.hold_from_weekly_checkin)
     val onAction: (() -> Unit)? = when (action) {
         HoldAction.RemovePain -> { { removeReport = ReadinessSignal.Pain } }
         HoldAction.RemoveIllness -> { { removeReport = ReadinessSignal.Illness } }
@@ -388,6 +392,7 @@ private fun SafetyBanner(
                     when {
                         model.hold_reason == HoldReason.Pregnancy && !pregnancyWarning -> Res.string.main_hold_paused_pregnancy
                         model.hold_reason == HoldReason.Overtraining -> Res.string.main_hold_paused_overtraining
+                        action == HoldAction.DeleteWeeklyCheckin -> Res.string.main_hold_paused_weekly
                         else -> Res.string.main_programming_paused
                     },
                 ),

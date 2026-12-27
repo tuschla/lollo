@@ -2430,6 +2430,12 @@ data class ViewModel(
      */
     val hold_reason: HoldReason? = null,
     /**
+     * The hold `hold_reason` names comes from an answer in the weekly check-in: a
+     * no in a later one or deleting the check-in ends it, `ClearReadiness` does
+     * not. A profile answer or a reading that holds as well is named first.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val hold_from_weekly_checkin: Boolean = false,
+    /**
      * True when a morning check-in is dated today (the readiness strip is
      * current); false before today's check-in.
      */

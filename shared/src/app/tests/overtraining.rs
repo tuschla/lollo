@@ -352,3 +352,56 @@ fn a_no_dated_before_the_yes_does_not_end_the_decline_referral() {
         assert_compaction_equivalent("no before yes, deleted", events);
     }
 }
+
+/// The view says whether the hold it names is the weekly check-in's, so a shell
+/// offers the action that ends it. A reading or a profile answer is named first.
+#[test]
+fn the_view_says_when_the_weekly_check_in_holds_training() {
+    let screen = |set: fn(&mut crate::feedback::SafetyScreen)| {
+        let mut r = SessionReview {
+            observed_at: POS_MON * DAY_SEC,
+            ..Default::default()
+        };
+        set(&mut r.safety);
+        Event::SubmitWeeklyCheckin(r)
+    };
+    for (weekly, reason) in [
+        (
+            screen(|s| s.bone_pain_red_flag = true),
+            HoldReason::MedicalSignal,
+        ),
+        (screen(|s| s.reds_signal_reported = true), HoldReason::Reds),
+        (screen(|s| s.compulsive_flag = true), HoldReason::Reds),
+        (
+            decline_checkin(2, 2, false, POS_MON),
+            HoldReason::Overtraining,
+        ),
+    ] {
+        let (app, mut model) = planned_on(strength_profile(), [], POS_MON);
+        let source = |model: &Model| {
+            let vm = app.view(model);
+            (vm.hold_reason, vm.hold_from_weekly_checkin)
+        };
+        assert_eq!(source(&model), (None, false));
+        app.update(weekly, &mut model).expect_only_render();
+        assert_eq!(source(&model), (Some(reason), true));
+        // Bone-stress signs entered as a reading as well.
+        let reading = crate::schema::ReadinessInput {
+            observed_at: POS_MON * DAY_SEC,
+            ..input(ReadinessSignal::BoneStress, 1.0)
+        };
+        app.update(Event::SubmitReadiness(reading), &mut model)
+            .expect_only_render();
+        assert_eq!(
+            source(&model),
+            (Some(HoldReason::MedicalSignal), false),
+            "{reason:?}"
+        );
+        app.update(Event::ClearReadiness, &mut model)
+            .expect_only_render();
+        assert_eq!(source(&model), (Some(reason), true));
+        app.update(Event::ClearWeeklyCheckin, &mut model)
+            .expect_only_render();
+        assert_eq!(source(&model), (None, false));
+    }
+}

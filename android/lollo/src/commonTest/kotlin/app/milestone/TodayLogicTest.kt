@@ -36,8 +36,15 @@ class TodayLogicTest : PlatformTest() {
         // A reported illness removes only that report, not every readiness input.
         assertEquals(HoldAction.RemoveIllness, holdAction(HoldReason.Illness, SafetyTier.Illness))
         assertEquals(HoldAction.RemovePain, holdAction(HoldReason.Pain, SafetyTier.Pain))
-        // The weekly check-in raised it, so clearing today's readings would not end it.
-        assertEquals(HoldAction.DeleteWeeklyCheckin, holdAction(HoldReason.Overtraining, SafetyTier.MedicalReferral))
+        // The weekly check-in raised it, so neither clearing today's readings nor the
+        // profile would end it.
+        for (reason in listOf(HoldReason.Overtraining, HoldReason.MedicalSignal, HoldReason.Reds)) {
+            assertEquals(
+                HoldAction.DeleteWeeklyCheckin,
+                holdAction(reason, SafetyTier.MedicalReferral, fromWeeklyCheckin = true),
+                reason.wire,
+            )
+        }
         assertEquals(HoldAction.ClearReadiness, holdAction(HoldReason.MedicalSignal, SafetyTier.MedicalReferral))
     }
 
@@ -87,7 +94,7 @@ class TodayLogicTest : PlatformTest() {
         assertEquals(ProfileRowId.ParqInjury, holdProfileRow(HoldReason.InjuryRehab, HealthScreen()))
         assertEquals(ProfileRowId.ParqClearance, holdProfileRow(HoldReason.Parq, HealthScreen()))
         assertEquals(ProfileRowId.Reds, holdProfileRow(HoldReason.Reds, HealthScreen(reds_signal = true)))
-        assertEquals(ProfileRowId.HealthQuestions, holdProfileRow(HoldReason.Reds, HealthScreen()), "a weekly-check-in RED-S answer has no profile switch")
+        assertEquals(ProfileRowId.HealthQuestions, holdProfileRow(HoldReason.Reds, HealthScreen()), "a reported RED-S sign has no profile switch")
         assertEquals(ProfileRowId.Ill, holdProfileRow(HoldReason.AcuteIllnessProfile, HealthScreen(acute_illness = true)))
         assertEquals(ProfileRowId.HealthQuestions, holdProfileRow(null, null))
     }
