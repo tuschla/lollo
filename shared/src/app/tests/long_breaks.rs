@@ -282,6 +282,75 @@ fn a_hybrid_plan_keeps_its_week_at_exactly_eight_weeks() {
     assert_eq!(week(&app, &model), 1);
 }
 
+/// The day before the limit passes, next week already opens on week 1, as next
+/// Monday's own view will have it.
+#[test]
+fn next_week_takes_up_a_restart_due_later_this_week() {
+    let (app, mut model) = trained(hybrid_profile(), 3);
+    let last = LoggedDays::new(&model, &RunFacts::new(&model.runs)).by_discipline[0]
+        .last()
+        .copied()
+        .expect("lift days");
+    let today = last + EIGHT_WEEKS;
+    let next_monday = monday_of(today) + 7;
+    assert!(today + 1 < next_monday, "the limit passes inside the week");
+    set_today(&app, &mut model, today);
+    assert_eq!(week(&app, &model), 4, "this week is not over its limit yet");
+    assert_eq!(position_on(&model, next_monday), PlanWeek::at(0));
+    let preview = app.view(&model).next_week_plan;
+    set_today(&app, &mut model, next_monday);
+    let shown = app.view(&model).week_plan;
+    let sets = |rows: &[SessionPlanView]| -> Vec<(String, u8)> {
+        rows.iter()
+            .flat_map(|s| &s.items)
+            .map(|i| (i.exercise.clone(), i.sets))
+            .collect()
+    };
+    assert_eq!(sets(&preview), sets(&shown));
+
+    // Couch to 5K likewise.
+    let (app, mut model) = c25k_after(4);
+    set_today(&app, &mut model, POS_MON + 7 * 3 + 4 + EIGHT_WEEKS);
+    let days = LoggedDays::new(&model, &RunFacts::new(&model.runs));
+    let monday = monday_of(POS_MON + 25 + EIGHT_WEEKS) + 7;
+    assert_eq!(week(&app, &model), 5);
+    assert_eq!(
+        crate::app::logged_days::c25k_weeks_done(&model, &days, monday),
+        0
+    );
+}
+
+/// Moving only the return day in a later week replaces the day entered first; a
+/// second break of another length is a break of its own.
+#[test]
+fn a_corrected_return_day_replaces_the_earlier_one() {
+    let returning = |weeks: f64, back: i64| Profile {
+        weeks_off: Some(weeks),
+        layoff_returned_epoch_day: Some(back),
+        ..c25k_profile()
+    };
+    for (corrected_weeks, expected) in [(10.0, 5), (11.0, 4)] {
+        let (app, mut model) = planned_on(c25k_profile(), [], POS_MON);
+        // Entered in week 2 as if training had resumed then; it resumed on day 0.
+        for w in 0..4 {
+            for d in [0, 2, 4] {
+                let day = POS_MON + 7 * w + d;
+                set_today(&app, &mut model, day);
+                if (w, d) == (1, 0) {
+                    edit_profile(&app, &mut model, day, returning(10.0, day));
+                }
+                run_on(&app, &mut model, day);
+            }
+        }
+        let monday = POS_MON + 28;
+        set_today(&app, &mut model, monday);
+        assert_eq!(week(&app, &model), 4);
+        let fixed = returning(corrected_weeks, POS_MON);
+        edit_profile(&app, &mut model, monday, fixed);
+        assert_eq!(week(&app, &model), expected, "{corrected_weeks} weeks");
+    }
+}
+
 /// Runs that went on through the break: the plan starts over when the 8 weeks
 /// pass, moves on by the runs, and starts over once more when lifting is back.
 /// The recovery weeks keep their spacing, and no planned week asks for more than the runs logged so far allow.

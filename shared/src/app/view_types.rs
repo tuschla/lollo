@@ -378,6 +378,14 @@ pub struct SrpeLoadView {
     pub evidence: EvidenceTagView,
 }
 
+/// See [`ViewModel::standing_screens`].
+#[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct StandingScreensView {
+    pub bone_pain: bool,
+    pub compulsive: bool,
+    pub reds: bool,
+}
+
 #[derive(Serialize, Deserialize, Wire, Debug, Default, Clone, PartialEq)]
 pub struct ViewModel {
     /// Highest safety tier triggered, e.g. `"Pain"`; `None` when all clear.
@@ -407,6 +415,12 @@ pub struct ViewModel {
     /// still pauses training ([`HoldReason::Overtraining`]); `None` without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decline_reported_epoch_day: Option<i64>,
+    /// The health questions the weekly check-in in force answers yes, each of
+    /// which pauses training; `None` without one. A shell sends a question left
+    /// blank in the next check-in as it stands here, so a blank never lifts a
+    /// hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub standing_screens: Option<StandingScreensView>,
     pub input_count: usize,
     pub lifts: Vec<LiftResultView>,
     pub runs: Vec<RunResultView>,

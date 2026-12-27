@@ -68,8 +68,6 @@ pub(in crate::app) fn review_deloads(r: &SessionReview) -> Vec<AdjustmentCall> {
             ),
         );
     }
-    // Overtraining escalations: rest and a referral.
-    out.extend(r.decline_referral());
     // Weekly red-flag answers defer exactly like the same signs entered as
     // readiness signals: bone-stress signs stop impact loading with an urgent
     // referral (safety-040); a positive RED-S screen or compulsive exercise
@@ -83,6 +81,27 @@ pub(in crate::app) fn review_deloads(r: &SessionReview) -> Vec<AdjustmentCall> {
         out.push(autoreg::reds_referral());
     }
     out
+}
+
+/// The referral the standing decline `answer` calls for, with what ends it.
+/// `deloads` are the weekly check-in's own calls: a bone-stress or RED-S referral
+/// among them is the more urgent one and outlasts a no to the decline.
+pub(in crate::app) fn standing_decline_referral(
+    answer: &SessionReview,
+    deloads: &[AdjustmentCall],
+) -> Option<AdjustmentCall> {
+    let mut call = answer.decline_referral()?;
+    if let Adjustment::Defer { reason } = &mut call.value {
+        let referred = deloads
+            .iter()
+            .any(|c| matches!(c.value, Adjustment::Defer { .. }));
+        reason.push_str(if referred {
+            " Training also stays paused for your other answers in the weekly check-in, even once you answer no to this."
+        } else {
+            " Training is paused until you answer no to this in a weekly check-in."
+        });
+    }
+    Some(call)
 }
 
 /// A weekly check-in carries a RED-S signal: a positive RED-S screen or

@@ -32,10 +32,11 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::event::entry::{EntryEvent, EntryOp, EntryRef};
+use crate::event::review::DeclineStep;
 use crate::event::rules::{
     EndMarkerLineKey, Family, PlanStep, end_marker_line_key, readiness_removal,
 };
-use crate::event::{EntryKind, Event, RETIRED_TAGS, SessionReview};
+use crate::event::{EntryKind, Event, RETIRED_TAGS};
 use crate::sanitize::Sanitize;
 use crate::schema::{ReadinessInput, ReadinessSignal};
 
@@ -69,9 +70,9 @@ enum Rule {
     Review {
         sets_session: bool,
         /// `None` when the payload carries nothing weekly.
-        weekly: Option<Decline>,
+        weekly: Option<DeclineStep>,
     },
-    WeeklyCheckin(Decline),
+    WeeklyCheckin(DeclineStep),
     ClearReview,
     ClearWeeklyCheckin,
     GeneratePlan,
@@ -81,36 +82,6 @@ enum Rule {
     Today {
         utc_offset_sec: i64,
     },
-}
-
-/// What a weekly check-in does to the referral for an unexplained decline, as
-/// `update` applies it.
-#[derive(Clone, Copy, Debug)]
-enum Decline {
-    Raises,
-    Ends,
-    Keeps,
-}
-
-impl Decline {
-    fn of(r: &SessionReview) -> Self {
-        if r.decline_referral().is_some() {
-            Self::Raises
-        } else if r.ends_decline() {
-            Self::Ends
-        } else {
-            Self::Keeps
-        }
-    }
-
-    /// Whether a referral stands after this check-in.
-    fn applied(self, standing: bool) -> bool {
-        match self {
-            Self::Raises => true,
-            Self::Ends => false,
-            Self::Keeps => standing,
-        }
-    }
 }
 
 static PLAIN: Rule = Rule::Plain;
@@ -211,9 +182,9 @@ impl LineFacts {
                 },
                 Event::SubmitReview(r) => Rule::Review {
                     sets_session: r.sets_session(),
-                    weekly: r.sets_weekly().then(|| Decline::of(&r)),
+                    weekly: r.sets_weekly().then(|| r.decline_step()),
                 },
-                Event::SubmitWeeklyCheckin(r) => Rule::WeeklyCheckin(Decline::of(&r)),
+                Event::SubmitWeeklyCheckin(r) => Rule::WeeklyCheckin(r.decline_step()),
                 Event::ClearReview => Rule::ClearReview,
                 Event::ClearWeeklyCheckin => Rule::ClearWeeklyCheckin,
                 Event::GeneratePlan { .. } => Rule::GeneratePlan,
@@ -542,7 +513,7 @@ fn rule2_today(lines: &[LineFacts], remove: &mut [bool]) {
 /// follows, unless it ends a referral for an unexplained decline, which a later
 /// check-in would otherwise carry on.
 fn rule2_review_clears(lines: &[LineFacts], remove: &mut [bool]) {
-    let mut standing = false;
+    let mut standing = None;
     let ends_referral: Vec<bool> = lines
         .iter()
         .map(|line| match *line.rule() {
@@ -550,10 +521,10 @@ fn rule2_review_clears(lines: &[LineFacts], remove: &mut [bool]) {
             | Rule::Review {
                 weekly: Some(d), ..
             } => {
-                standing = d.applied(standing);
+                standing = d.after(standing);
                 false
             }
-            Rule::ClearWeeklyCheckin => std::mem::take(&mut standing),
+            Rule::ClearWeeklyCheckin => standing.take().is_some(),
             _ => false,
         })
         .collect();

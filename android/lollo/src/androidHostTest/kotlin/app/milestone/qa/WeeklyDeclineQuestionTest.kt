@@ -124,12 +124,61 @@ class WeeklyDeclineQuestionTest {
     @Test
     fun theBannerDeletesTheCheckinThatRaisedTheHold() {
         raiseHold()
-        for (label in listOf(R.string.log_weekly_clear, R.string.log_weekly_clear_confirm)) {
-            rule.waitForNode(hasText(str(label)) and hasClickAction())
-            rule.onNode(hasText(str(label)) and hasClickAction()).performClick()
-        }
+        rule.waitForNode(hasText(str(R.string.log_weekly_clear)) and hasClickAction())
+        rule.onNode(hasText(str(R.string.log_weekly_clear)) and hasClickAction()).performClick()
+        rule.waitForNode(hasText(str(R.string.log_weekly_clear_body_pause)))
+        rule.onNode(hasText(str(R.string.log_weekly_clear_confirm)) and hasClickAction()).performClick()
         rule.waitForState { !EventDispatcher.model.value!!.train_blocked }
         assertEquals("ClearWeeklyCheckin", journeyLog().last().variant)
+    }
+
+    /** Deleting a later check-in that left the question blank ends the pause too, and
+     *  the dialog says so. */
+    @Test
+    fun deletingALaterCheckinSaysThatThePauseEnds() {
+        raiseHold()
+        openWeekly()
+        tap(R.string.log_weekly_sign_sleep)
+        save()
+        openWeekly()
+        // The banner behind the sheet has the same action, before the sheet's.
+        val delete = hasText(str(R.string.log_weekly_clear)) and hasClickAction()
+        tap(delete, rule.countOf(delete) - 1)
+        rule.waitForNode(hasText(str(R.string.log_weekly_clear_body_pause)))
+    }
+
+    @Test
+    fun withoutAPause_theDeleteDialogNamesNone() {
+        openWeekly()
+        tap(R.string.log_weekly_sign_sleep)
+        save()
+        openWeekly()
+        tap(R.string.log_weekly_clear)
+        rule.waitForNode(hasText(str(R.string.log_weekly_clear_body)))
+    }
+
+    /** With bone pain reported as well, a no to the decline alone keeps training
+     *  paused, and the bone question says why. */
+    @Test
+    fun aNoToTheDeclineKeepsThePauseForBonePain() {
+        openWeekly()
+        tap(R.string.log_weekly_sign_mood)
+        tap(hasText(str(R.string.log_yes)), BONE_PAIN)
+        answerDecline(R.string.log_yes)
+        tap(R.string.log_clinical_decline_tired)
+        save()
+        rule.waitForState { held() == HoldReason.MedicalSignal }
+
+        openWeekly()
+        assertEquals(1, rule.countOf(hasText(str(R.string.log_clinical_screen_paused))))
+        answerDecline(R.string.log_no)
+        assertEquals("true", save()["bone_pain_red_flag"].toString())
+        assertEquals(HoldReason.MedicalSignal, held())
+
+        openWeekly()
+        tap(hasText(str(R.string.log_no)), BONE_PAIN)
+        save()
+        rule.waitForState { !EventDispatcher.model.value!!.train_blocked }
     }
 
     @Test
@@ -181,5 +230,6 @@ class WeeklyDeclineQuestionTest {
     private companion object {
         /** The question's place among the check-in's No / Yes questions. */
         const val DECLINE = 3
+        const val BONE_PAIN = 1
     }
 }

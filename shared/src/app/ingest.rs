@@ -5,7 +5,7 @@
 
 use crate::app::format::round_tenths;
 use crate::app::model::{
-    EndedMarker, LoggedActivity, LoggedRun, LoggedSet, Model, PlanRequest, RaceQuery,
+    DeclineHold, EndedMarker, LoggedActivity, LoggedRun, LoggedSet, Model, PlanRequest, RaceQuery,
     RetractedInput, SessionMove, profile_at,
 };
 use crate::app::profile_age::{PROFILE_EPOCH_DAY_RANGE, derive_age_gate, derive_birthday_age};
@@ -13,6 +13,7 @@ use crate::app::run_metrics::{in_spike_window, spike_km};
 use crate::app::{HrZoneInputView, HypertrophyInputView, ProteinInputView};
 use crate::day::is_undated;
 use crate::event::entry::{EntryRef, LoggedEntry, find_entry};
+use crate::event::review::DeclineStep;
 use crate::event::rules::{PlanStep, end_marker_key, readiness_removal};
 use crate::event::{EntryKind, Event, RunMeta, SessionReview};
 use crate::hypertrophy;
@@ -730,17 +731,19 @@ pub(crate) fn relog_event(
 /// Store `review`'s weekly part as the weekly check-in in force: the newest
 /// entry of the weekly history.
 fn store_weekly(model: &mut Model, review: &SessionReview) {
-    let mut weekly = review.weekly_part();
-    if weekly.decline_referral().is_some() {
-        model.decline_reported_at = Some(weekly.observed_at);
-    } else if weekly.ends_decline() {
-        model.decline_reported_at = None;
-    } else if let Some(standing) = model
-        .weekly_checkin()
-        .filter(|_| model.decline_reported_at.is_some())
-    {
-        // HARD RULE 3: a question left blank never lifts a hold.
-        weekly.keep_decline(standing);
+    let weekly = review.weekly_part();
+    // The referral outlives later check-ins, so it is kept beside them.
+    let standing = model.standing_decline().map(|a| a.observed_at);
+    let step = weekly.decline_step();
+    if step.after(standing) != standing {
+        model.end_decline(Some(weekly.observed_at));
+        if matches!(step, DeclineStep::Raises(_)) {
+            model.declines.push(DeclineHold {
+                answer: weekly.clone(),
+                standing: true,
+                until: None,
+            });
+        }
     }
     model.weekly_history.push(weekly);
     model.weekly_checkin_cleared = false;

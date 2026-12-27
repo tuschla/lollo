@@ -251,6 +251,8 @@
     <string name="log_clinical_decline_ctx">If yes along with %1$d of tiredness, low mood and worse sleep, or with one of them after a lighter week, training pauses. See a doctor.</string>
     <!-- Above the question while an earlier yes still pauses training. %1$s = its date. -->
     <string name="log_clinical_decline_paused">Your plan is still paused because you answered yes on %1$s. Answer no once this is over. A blank answer keeps it paused.</string>
+    <!-- Above any other health question the last weekly check-in answered yes. -->
+    <string name="log_clinical_screen_paused">Your last weekly check-in says yes to this, so your plan is still paused. Answer no once a doctor has cleared you. A blank answer keeps it paused.</string>
     <!-- Asked under a yes. -->
     <string name="log_clinical_decline_tired">More tired than usual</string>
     <string name="log_clinical_decline_lighter_week">No better after a lighter week</string>
@@ -259,6 +261,8 @@
     <string name="log_weekly_clear">Delete weekly check-in</string>
     <string name="log_weekly_clear_title">Delete this weekly check-in?</string>
     <string name="log_weekly_clear_body">Its suggestions, like a lighter week, go away. Past days keep what it changed.</string>
+    <!-- Instead, while a yes in this or an earlier check-in pauses training. -->
+    <string name="log_weekly_clear_body_pause">This also ends the training pause from your health answers, including one from an earlier check-in. Its suggestions, like a lighter week, go away. Past days keep what it changed.</string>
     <string name="log_weekly_clear_confirm">Delete</string>
 
     <!-- Log chooser: calisthenics movements -->

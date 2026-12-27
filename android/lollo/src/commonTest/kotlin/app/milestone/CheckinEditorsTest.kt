@@ -37,6 +37,13 @@ class CheckinEditorsTest {
     }
 
     @Test
+    fun theWeeklyAllClearKeepsAHealthAnswerThatPausesTraining() {
+        val sent = weeklyAllClear(1_700_000_000L, standing = StandingScreensView(bone_pain = true))
+        assertTrue(sent.bonePainRedFlag)
+        assertFalse(sent.compulsiveFlag || sent.redsSignalReported)
+    }
+
+    @Test
     fun theWeeklyAllClearStatesEveryAnswer() {
         val payload = (weeklyAllClear(1_700_000_000L).toJson() as JsonObject)
             .getValue("SubmitWeeklyCheckin").jsonObject

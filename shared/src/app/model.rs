@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::app::profile_age::aged_on;
+use crate::day::is_undated;
 use crate::event::entry::{EntryRef, LoggedEntry};
 use crate::event::rules::{Family, PlanStep};
 use crate::event::{ActivityKind, RunMeta, SessionReview};
@@ -205,10 +206,10 @@ pub struct Model {
     pub(super) weekly_history: Vec<SessionReview>,
     /// `ClearWeeklyCheckin` since the last weekly check-in: none is in force.
     pub(super) weekly_checkin_cleared: bool,
-    /// When the standing referral for an unexplained decline was reported, unix
-    /// seconds; `None` while none stands. Later check-ins keep the answer until
-    /// one says no.
-    pub(super) decline_reported_at: Option<i64>,
+    /// Every answer about an unexplained decline that raised a referral, in
+    /// submission order. The last one may still stand
+    /// ([`Model::standing_decline`]).
+    pub(super) declines: Vec<DeclineHold>,
     /// The last race-time prediction query, if requested. Stored as the raw
     /// inputs so the two-method estimate is re-derived in `view`, like a logged
     /// run.
@@ -253,6 +254,15 @@ pub struct Model {
     pub(super) session_moves: Vec<SessionMove>,
 }
 
+/// A weekly check-in's yes about an unexplained decline that raised a referral.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct DeclineHold {
+    pub(super) answer: SessionReview,
+    pub(super) standing: bool,
+    /// When it ended, unix seconds; `None` while it stands or without a date.
+    pub(super) until: Option<i64>,
+}
+
 impl Model {
     /// The athlete's current programming profile: the latest applied.
     pub(super) fn profile(&self) -> Option<&Profile> {
@@ -278,7 +288,25 @@ impl Model {
     /// `ClearWeeklyCheckin`: no check-in is in force until the next one.
     pub(super) fn clear_weekly_checkin(&mut self) {
         self.weekly_checkin_cleared = true;
-        self.decline_reported_at = None;
+        self.end_decline(None);
+    }
+
+    /// The answer about an unexplained decline that still pauses training. It
+    /// outlives later check-ins until one answers no.
+    pub(super) fn standing_decline(&self) -> Option<&SessionReview> {
+        self.declines
+            .last()
+            .filter(|d| d.standing)
+            .map(|d| &d.answer)
+    }
+
+    /// Ends the standing decline referral `at` (unix seconds; `None` when the
+    /// end has no date).
+    pub(super) fn end_decline(&mut self, at: Option<i64>) {
+        if let Some(d) = self.declines.last_mut().filter(|d| d.standing) {
+            d.standing = false;
+            d.until = at.filter(|t| !is_undated(*t));
+        }
     }
 
     /// A family's clear event: empty every store the family's events write

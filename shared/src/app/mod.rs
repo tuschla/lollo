@@ -29,7 +29,7 @@ use crate::app::readiness::{
     build_autoreg_source, build_headline, build_provisional, build_signal_groups, hold_reason,
     hold_resolutions, readiness_picture, suppression_active, to_baseline_status_view,
 };
-use crate::app::review_deloads::{review_deloads, weekly_reds_signal};
+use crate::app::review_deloads::{review_deloads, standing_decline_referral, weekly_reds_signal};
 use crate::app::reviews::{
     DerivedExec, FeedbackCtx, ReviewCtx, annotate_last_time, build_feedback, build_session_done,
     build_trend, derive_session_exec, detect_mastery, feedback_track_split, latest_run_spike,
@@ -42,7 +42,7 @@ use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{
     BlockView, CalisLadderView, HoldReason, HoldResolutionView, HrZoneBandView,
     HypertrophyFiguresView, RunProgressView, SessionDoneView, SessionStatus, SrpeLoadView,
-    TodaySurfaceView, WeekTraceView,
+    StandingScreensView, TodaySurfaceView, WeekTraceView,
 };
 use crate::app::youth_activity::{activity_views, build_youth_activity};
 use crate::day::{is_undated, local_day};
@@ -242,6 +242,7 @@ impl App for Engine {
             checked_in_today,
             weekly_checkin_present,
             decline_reported_epoch_day,
+            standing_screens,
             input_count,
             readiness_summary,
             autoreg_source,
@@ -276,6 +277,7 @@ impl App for Engine {
             review_adjustments: review_adjustments.into_iter().map(|r| r.view).collect(),
             weekly_checkin_present,
             decline_reported_epoch_day,
+            standing_screens,
             input_count,
             lifts,
             runs,
@@ -389,13 +391,18 @@ fn review_pipeline(model: &Model, recommended: Vec<AdjustmentCall>) -> ReviewPip
         .review
         .as_ref()
         .and_then(|r| review_age_days(r, model.today_epoch_day, offset));
-    let review_recs: Vec<AdjustmentCall> = model
+    let mut review_recs: Vec<AdjustmentCall> = model
         .weekly_checkin()
         .map(review_deloads)
         .unwrap_or_default()
         .into_iter()
         .filter(|rec| !review_adjustment_expired(&rec.value, weekly_age))
         .collect();
+    // Last, so that a bone-stress or RED-S referral leads as the hold.
+    let decline = model
+        .standing_decline()
+        .and_then(|answer| standing_decline_referral(answer, &review_recs));
+    review_recs.extend(decline);
 
     // Same-pipeline reconciliation, mirroring `autoreg::adjustments_in` but
     // across pipelines: when the review already recommends a protective
@@ -970,6 +977,7 @@ struct ReadinessSection {
     checked_in_today: bool,
     weekly_checkin_present: bool,
     decline_reported_epoch_day: Option<i64>,
+    standing_screens: Option<StandingScreensView>,
     input_count: usize,
     readiness_summary: Vec<ReadinessSignalView>,
     autoreg_source: Option<AdjustmentView>,
@@ -989,9 +997,18 @@ fn readiness_section(model: &Model, v: &Verdicts, hrv_streak_derived: bool) -> R
         }),
         weekly_checkin_present: model.weekly_checkin().is_some(),
         decline_reported_epoch_day: model
-            .decline_reported_at
+            .standing_decline()
+            .map(|a| a.observed_at)
             .filter(|at| !is_undated(*at))
             .map(|at| local_day(at, model.today_utc_offset_sec)),
+        standing_screens: model
+            .weekly_checkin()
+            .map(|r| StandingScreensView {
+                bone_pain: r.safety.bone_pain_red_flag,
+                compulsive: r.safety.compulsive_flag,
+                reds: r.safety.reds_signal_reported,
+            })
+            .filter(|s| *s != StandingScreensView::default()),
         input_count: model.inputs.len(),
         readiness_summary: v.picture.signal_rows(),
         autoreg_source: build_autoreg_source(
