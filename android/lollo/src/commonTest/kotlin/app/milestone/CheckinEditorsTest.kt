@@ -34,6 +34,7 @@ class CheckinEditorsTest {
             .getValue("SubmitWeeklyCheckin").jsonObject
         assertEquals(0, payload.getValue("failed_key_sessions").jsonPrimitive.content.toInt())
         assertEquals(0, payload.getValue("rpe_load_gap_sessions").jsonPrimitive.content.toInt())
+        assertEquals(0, payload.getValue("decline_weeks").jsonPrimitive.content.toInt())
         val signs = payload.getValue("overtraining_signs").jsonObject
         assertTrue(signs.values.none { it.jsonPrimitive.boolean })
         assertFalse(payload.getValue("bone_pain_red_flag").jsonPrimitive.boolean)

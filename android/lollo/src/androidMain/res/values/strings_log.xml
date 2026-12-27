@@ -245,6 +245,14 @@
     <string name="log_clinical_reds_q_male">For several weeks, have you noticed a clearly lower sex drive, or fewer morning erections than usual?</string>
     <string name="log_clinical_reds_q_any">Has either of these happened lately: periods stopping or coming further apart (not from pregnancy or contraception), or a clearly lower sex drive or fewer morning erections for several weeks?</string>
     <string name="log_clinical_reds_ctx">Possible early signs of under-eating for the training you do. If yes, training and weight-loss advice pause. See a doctor or registered dietitian.</string>
+    <!-- An unexplained drop in performance (safety-042, autoreg-042). %1$d = NFOR_DECLINE_WEEKS (CoreConstants). -->
+    <string name="log_clinical_decline_q">Has your performance been down for %1$d weeks or more with no clear cause?</string>
+    <!-- %1$d = NFOR_MIN_DOMAINS (CoreConstants). -->
+    <string name="log_clinical_decline_ctx">If yes along with %1$d of tiredness, low mood and worse sleep, or with one of them after a lighter week, training pauses. See a doctor.</string>
+    <!-- Asked under a yes. -->
+    <string name="log_clinical_decline_tired">More tired than usual</string>
+    <string name="log_clinical_decline_lighter_week">No better after a lighter week</string>
+    <string name="log_clinical_decline_signs">If your mood is low or you sleep worse, switch that on in the list further up.</string>
     <!-- Clear the weekly check-in in force -->
     <string name="log_weekly_clear">Delete weekly check-in</string>
     <string name="log_weekly_clear_title">Delete this weekly check-in?</string>

@@ -1,0 +1,167 @@
+package app.milestone.qa
+
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import app.milestone.CoreConstants
+import app.milestone.EventDispatcher
+import app.milestone.HoldReason
+import app.milestone.R
+import app.milestone.train_blocked
+import kotlinx.serialization.json.JsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The weekly check-in's question about an unexplained drop in performance, over the
+ * real core: what each answer sends, the hold it raises on Today, and the two ways
+ * that hold ends.
+ */
+@RunWith(RobolectricTestRunner::class)
+class WeeklyDeclineQuestionTest {
+
+    @get:Rule
+    val rule = createAppComposeRule()
+
+    private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before
+    fun setUp() {
+        QaHarness.reset(ctx)
+        QaHarness.seedLog(ctx, listOf(QaHarness.strengthProfile()))
+        rule.launchApp()
+    }
+
+    @After
+    fun tearDown() = QaHarness.teardown()
+
+    private fun tap(matcher: SemanticsMatcher, index: Int = 0) {
+        rule.onAllNodes(matcher and hasClickAction())[index].scrollClearOfChrome().performClick()
+        rule.waitForIdle()
+    }
+
+    private fun tap(@StringRes label: Int) = tap(hasText(str(label)))
+
+    private fun openWeekly() {
+        rule.openLogChooser()
+        tap(R.string.main_weekly_checkin_title)
+        rule.waitForNode(hasTestTag("weekly-failed"))
+    }
+
+    private fun answer(@StringRes label: Int) = rule.onAllNodes(hasText(str(label)) and hasClickAction())[DECLINE]
+
+    private fun answerDecline(@StringRes label: Int) = tap(hasText(str(label)), DECLINE)
+
+    private fun checkins() = journeyLog().filter { it.variant == "SubmitWeeklyCheckin" }.map { it.payload }
+
+    private fun save(): JsonObject {
+        val before = checkins().size
+        rule.tapEditorPrimary()
+        rule.waitForState { checkins().size == before + 1 }
+        rule.waitForIdle()
+        return checkins().last()
+    }
+
+    private fun held() = EventDispatcher.model.value!!.hold_reason
+
+    private fun raiseHold() {
+        openWeekly()
+        tap(R.string.log_weekly_sign_mood)
+        answerDecline(R.string.log_yes)
+        tap(R.string.log_clinical_decline_tired)
+        val sent = save()
+        assertEquals("${CoreConstants.NFOR_DECLINE_WEEKS}", sent["decline_weeks"].toString())
+        assertEquals("2", sent["suppressed_wellness_domains"].toString())
+        assertFalse("no lighter week reported: $sent", sent.containsKey("despite_deload"))
+        rule.waitForState { held() == HoldReason.Overtraining }
+    }
+
+    @Test
+    fun aDeclineWithTwoSignsPausesTraining_andALaterCheckinEndsIt() {
+        raiseHold()
+        rule.waitForNode(hasText(str(R.string.main_hold_reason_overtraining)))
+        rule.waitForNode(hasText(str(R.string.main_hold_paused_overtraining)))
+
+        openWeekly()
+        rule.onNode(hasText(str(R.string.log_weekly_nothing)) and hasClickAction()).performClick()
+        rule.waitForState { !EventDispatcher.model.value!!.train_blocked }
+    }
+
+    @Test
+    fun theBannerDeletesTheCheckinThatRaisedTheHold() {
+        raiseHold()
+        for (label in listOf(R.string.log_weekly_clear, R.string.log_weekly_clear_confirm)) {
+            rule.waitForNode(hasText(str(label)) and hasClickAction())
+            rule.onNode(hasText(str(label)) and hasClickAction()).performClick()
+        }
+        rule.waitForState { !EventDispatcher.model.value!!.train_blocked }
+        assertEquals("ClearWeeklyCheckin", journeyLog().last().variant)
+    }
+
+    @Test
+    fun oneSignAfterALighterWeekPausesTraining() {
+        openWeekly()
+        tap(R.string.log_weekly_sign_sleep)
+        answerDecline(R.string.log_yes)
+        tap(R.string.log_clinical_decline_lighter_week)
+        val sent = save()
+        assertEquals("1", sent["suppressed_wellness_domains"].toString())
+        assertEquals("true", sent["despite_deload"].toString())
+        rule.waitForState { held() == HoldReason.Overtraining }
+    }
+
+    @Test
+    fun leftUnanswered_theQuestionSendsNothing() {
+        openWeekly()
+        tap(R.string.log_weekly_sign_sleep)
+        assertEquals("asked only under a yes", 0, rule.countOf(hasText(str(R.string.log_clinical_decline_tired))))
+        val sent = save()
+        for (field in listOf("decline_weeks", "suppressed_wellness_domains", "despite_deload")) {
+            assertFalse("$field: $sent", sent.containsKey(field))
+        }
+        assertEquals(null, held())
+    }
+
+    /** What was switched on under a "Yes" is not sent once the answer is "No". */
+    @Test
+    fun aYesTakenBackSendsNo_andTheChosenAnswerIsSpoken() {
+        openWeekly()
+        assertEquals(
+            1,
+            rule.countOf(hasText(str(R.string.log_clinical_decline_q, CoreConstants.NFOR_DECLINE_WEEKS))),
+        )
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        for (label in listOf(R.string.log_no, R.string.log_yes)) answer(label).assert(radio).assertIsNotSelected()
+        answerDecline(R.string.log_yes)
+        answer(R.string.log_yes).assertIsSelected()
+        tap(R.string.log_clinical_decline_tired)
+        tap(R.string.log_clinical_decline_lighter_week)
+        answerDecline(R.string.log_no)
+        answer(R.string.log_no).assertIsSelected()
+        val sent = save()
+        assertEquals("0", sent["decline_weeks"].toString())
+        assertFalse("$sent", sent.containsKey("suppressed_wellness_domains") || sent.containsKey("despite_deload"))
+        assertEquals(null, held())
+    }
+
+    private companion object {
+        /** The question's place among the check-in's No / Yes questions. */
+        const val DECLINE = 3
+    }
+}

@@ -1252,7 +1252,7 @@ fn an_overtraining_referral_holds_through_a_great_morning() {
     s.report(ReadinessSignal::WellnessZ, 2.0, local(TODAY, 8));
     s.report(ReadinessSignal::Rpe, -2.0, local(TODAY, 8));
     let vm = s.vm();
-    assert_held(&vm, HoldReason::MedicalSignal, "OTS + great morning");
+    assert_held(&vm, HoldReason::Overtraining, "OTS + great morning");
     assert_eq!(vm.safety_tier, Some(SafetyTier::MedicalReferral));
     assert_upcoming_days_blank(&vm, "OTS");
     // A week later with no new check-in the referral is still in force.

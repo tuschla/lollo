@@ -133,4 +133,7 @@ constants! {
     /// Weeks of unexplained performance decline at which the overtraining
     /// referrals fire (safety-042, autoreg-042).
     crate::autoreg::NFOR_DECLINE_WEEKS as Int;
+    /// Of tiredness, low mood and worse sleep, how many alongside the decline
+    /// raise the overreaching referral (autoreg-042).
+    crate::autoreg::NFOR_MIN_DOMAINS as Int;
 }

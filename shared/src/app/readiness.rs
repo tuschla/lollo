@@ -223,6 +223,9 @@ pub(super) fn hold_reason(
     }
     Some(match hold.kind() {
         AdjustmentKind::RedsReferral | AdjustmentKind::Screen(ScreenGate::Reds) => HoldReason::Reds,
+        AdjustmentKind::OvertrainingReferral | AdjustmentKind::NforReferral => {
+            HoldReason::Overtraining
+        }
         kind => match kind.tier() {
             SafetyTier::Pain => HoldReason::Pain,
             SafetyTier::Illness => HoldReason::Illness,

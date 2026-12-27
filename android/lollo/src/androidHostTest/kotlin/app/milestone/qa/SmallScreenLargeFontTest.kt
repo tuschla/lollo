@@ -478,10 +478,21 @@ class SmallScreenLargeFontTest {
                 listOf("weekly-failed", "weekly-rpe-gap")
             }
             tags.forEach { assertEveryActionReachable("${str(title)} $it", hasTestTag(it) or (hasClickAction() and hasAnyAncestor(hasTestTag(it)))) }
+            if (title == R.string.main_weekly_checkin_title) {
+                rule.onAllNodes(hasText(str(R.string.log_yes)) and hasClickAction())[3].scrollClearOfChrome().performClick()
+                rule.waitForIdle()
+                assertEveryActionReachable("${str(title)} decline", hasText(str(R.string.log_yes)) and hasClickAction())
+                for (label in listOf(R.string.log_clinical_decline_tired, R.string.log_clinical_decline_lighter_week)) {
+                    assertEveryActionReachable("${str(title)} ${str(label)}", hasText(str(label)) and hasClickAction())
+                }
+            }
             assertClean("${str(title)} scrolled")
             val primary = rule.onNode(hasTestTag("editor-primary")).fetchSemanticsNode()
             assertEquals("${str(title)}: Save is whole", primary.size.height.toFloat(), primary.boundsInRoot.height, 1f)
             rule.onNode(hasContentDescription(str(R.string.main_close)) and hasClickAction()).performClick()
+            if (title == R.string.main_weekly_checkin_title) {
+                rule.onNode(hasText(str(R.string.log_discard_confirm)) and hasClickAction()).performClick()
+            }
             rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("editor-primary")).fetchSemanticsNodes().isEmpty() }
         }
         assertJourneyClean()

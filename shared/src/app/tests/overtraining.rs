@@ -2,6 +2,7 @@
 //! row they raise.
 
 use super::*;
+use crate::app::view_types::HoldReason;
 
 #[test]
 fn nfor_cluster_review_defers_at_medical_referral_tier() {
@@ -137,4 +138,124 @@ fn unscheduled_deload_row_rides_on_sustained_overtraining_signals() {
         .filter(|a| a.summary.contains("Lighter week"))
         .collect();
     assert_eq!(rows.len(), 1, "{:#?}", vm.review_adjustments);
+}
+
+/// A weekly check-in as the sheet sends its decline question: `weeks` the
+/// answer (0 = no), `domains` of tiredness, low mood and worse sleep beside it.
+fn decline_checkin(weeks: u8, domains: u8, after_lighter_week: bool, day: i64) -> Event {
+    Event::SubmitWeeklyCheckin(SessionReview {
+        decline_weeks: Some(weeks),
+        suppressed_wellness_domains: (weeks > 0).then_some(domains),
+        despite_deload: after_lighter_week,
+        observed_at: day * DAY_SEC + 12 * 3_600,
+        ..Default::default()
+    })
+}
+
+/// The hold on Today: its reason and the grade of the claim its headline cites.
+fn hold(app: &Engine, model: &Model) -> Option<(HoldReason, Option<EvidenceGrade>)> {
+    let vm = app.view(model);
+    let reason = vm.hold_reason?;
+    assert_eq!(vm.today_headline.kind, HeadlineKind::SafetyHold);
+    let text = &vm.today_headline.summary;
+    assert!(
+        text.contains("no clear cause") && text.contains("see a doctor"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Training is paused until a weekly check-in no longer reports this."),
+        "{text}"
+    );
+    Some((reason, vm.today_headline.evidence.grade))
+}
+
+#[test]
+fn the_weekly_decline_question_raises_each_referral_at_its_threshold() {
+    let strong = Some((HoldReason::Overtraining, Some(EvidenceGrade::Strong)));
+    let opinion = Some((HoldReason::Overtraining, Some(EvidenceGrade::ExpertOpinion)));
+    for (weeks, domains, after_lighter_week, expected) in [
+        (0, 0, false, None),
+        (2, 0, false, None),
+        (2, 1, false, None),
+        (2, 2, false, opinion),
+        (2, 0, true, None),
+        (2, 1, true, strong),
+        (2, 3, true, strong),
+    ] {
+        let (app, mut model) = planned_on(strength_profile(), [], POS_MON);
+        app.update(
+            decline_checkin(weeks, domains, after_lighter_week, POS_MON),
+            &mut model,
+        )
+        .expect_only_render();
+        assert_eq!(
+            hold(&app, &model),
+            expected,
+            "{weeks} weeks, {domains} domains, after a lighter week {after_lighter_week}"
+        );
+    }
+}
+
+/// The hold lasts until a later weekly check-in no longer reports the decline (or
+/// this one is deleted), and the plan is back that day.
+#[test]
+fn a_later_weekly_check_in_ends_the_decline_referral() {
+    let unanswered = Event::SubmitWeeklyCheckin(SessionReview {
+        failed_key_sessions: Some(1),
+        observed_at: (POS_MON + 14) * DAY_SEC,
+        ..Default::default()
+    });
+    for (name, end) in [
+        ("answered no", decline_checkin(0, 0, false, POS_MON + 14)),
+        ("left unanswered", unanswered),
+        ("deleted", Event::ClearWeeklyCheckin),
+    ] {
+        let events = [
+            Event::SetProfile(strength_profile()),
+            Event::GeneratePlan {
+                start_epoch_day: POS_MON,
+            },
+            set_today_ev(POS_MON),
+            decline_checkin(2, 2, false, POS_MON),
+            // A session review never touches the weekly answers.
+            Event::SubmitReview(SessionReview {
+                bad_day: true,
+                observed_at: (POS_MON + 7) * DAY_SEC,
+                ..Default::default()
+            }),
+            set_today_ev(POS_MON + 14),
+        ];
+        let (app, mut model) = replay_rendering(&events);
+        assert!(
+            hold(&app, &model).is_some(),
+            "{name}: still held after 2 weeks"
+        );
+        assert!(
+            app.view(&model)
+                .next_session
+                .is_none_or(|s| s.items.is_empty())
+        );
+        assert_compaction_equivalent(name, events.to_vec());
+
+        app.update(end.clone(), &mut model).expect_only_render();
+        assert_eq!(hold(&app, &model), None, "{name}");
+        assert!(
+            app.view(&model)
+                .next_session
+                .is_some_and(|s| !s.items.is_empty()),
+            "{name}: the plan is back"
+        );
+        let ended: Vec<Event> = events.into_iter().chain([end]).collect();
+        assert_compaction_equivalent(name, ended);
+    }
+}
+
+/// A check-in logged before the question existed reports no decline.
+#[test]
+fn a_weekly_check_in_without_the_decline_answer_raises_no_referral() {
+    let old = r#"{"SubmitWeeklyCheckin":{"bone_pain_red_flag":false,"compulsive_flag":false,"overtraining_signal_count":0,"overtraining_signs":{"worse_performance":true,"low_mood":false,"higher_resting_hr":false,"worse_sleep":false},"failed_key_sessions":0,"bad_day":false,"observed_at":1758528000}}"#;
+    let ev: Event = serde_json::from_str(old).expect("an older check-in decodes");
+    let (app, mut model) = planned_on(strength_profile(), [], POS_MON);
+    app.update(ev, &mut model).expect_only_render();
+    assert_eq!(hold(&app, &model), None);
 }
