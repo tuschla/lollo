@@ -52,8 +52,8 @@ The device scripts boot AVD `e37` (API 37) on console port 5582; `--avd` and
 
 ## Privacy
 
-The training log is stored on the phone and sent to no server. The only network use of
-the app itself is OpenStreetMap tiles for run maps, which can be turned off in Profile.
+The training log is stored on the phone, and lollo sends it to no server. The app's only
+network use is OpenStreetMap tiles for run maps, which can be turned off in Profile.
 
 On Android, a phone-to-phone transfer during the setup of a new phone moves the log,
 the profile and the settings (Android 9 and later). Google's cloud backup gets the

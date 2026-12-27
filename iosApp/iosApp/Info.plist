@@ -60,11 +60,11 @@
 	<!-- Run tracking (RunTracker on CoreLocation): When In Use only; recording
 	     continues with the screen locked through the location background mode. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>lollo records your route while you track a run, to measure distance and pace. Your route stays on this phone.</string>
+	<string>lollo records your route while you track a run, to measure distance and pace. Your route is stored on this phone.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
 	<dict>
 		<key>RunTracking</key>
-		<string>Precise location is needed to measure the distance and pace of this run. Your route stays on this phone.</string>
+		<string>Precise location is needed to measure the distance and pace of this run. Your route is stored on this phone.</string>
 	</dict>
 	<key>UIBackgroundModes</key>
 	<array>

@@ -257,7 +257,7 @@
     <string name="main_use_system_accent">Use system accent color</string>
     <string name="main_use_system_accent_sub">Match the app\'s accent to your phone\'s wallpaper color. Safety colors never change.</string>
     <string name="main_label_show_route_maps">Show route maps</string>
-    <string name="main_caption_route_maps">Map tiles load from OpenStreetMap. Your runs stay on this device.</string>
+    <string name="main_caption_route_maps">Map tiles load from OpenStreetMap. Your runs are stored on this device.</string>
     <string name="main_overline_units">Units</string>
     <string name="main_label_weight">Weight</string>
     <string name="main_label_distance_units">Distance units</string>
