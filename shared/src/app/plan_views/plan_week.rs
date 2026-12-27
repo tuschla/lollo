@@ -6,7 +6,7 @@ use std::rc::Rc;
 use crate::app::anchors::build_run_week_km;
 use crate::app::evidence_views::CallCtx;
 use crate::app::format::{monday_of, round_tenths};
-use crate::app::logged_days::plan_week_index;
+use crate::app::logged_days::plan_week_on;
 use crate::app::model::{Model, RetractedInput, profile_for_day};
 use crate::app::plan_views::adjustments::{
     PastReadiness, ReviewWindow, annotate_adjustments, annotate_and_rejudge,
@@ -28,7 +28,7 @@ use crate::app::readiness::{manual_inputs_on, return_step_on};
 use crate::app::view_ctx::ViewCtx;
 use crate::app::view_types::{ProgramSummaryView, SessionStatus};
 use crate::memo::{MemoId, fingerprint, memoized};
-use crate::plan::DayLoad;
+use crate::plan::{DayLoad, PlanWeek};
 use crate::profile::{PlanProfile, Profile};
 use crate::schema::{
     AdjustmentCall, AdjustmentKind, Mesocycle, Prescription, Program, ReadinessInput, Session,
@@ -43,7 +43,7 @@ use crate::schema::{
 struct WeekSnapshots {
     /// Completed plan weeks before this one: the block position it was
     /// synthesized at.
-    week_index: u32,
+    plan_week: PlanWeek,
     current: (crate::plan::Anchors, Program),
     past: Vec<(i64, crate::plan::Anchors, Program)>,
     gated: Vec<i64>,
@@ -83,7 +83,7 @@ struct PlanInputs<'m> {
     retracted: &'m [RetractedInput],
     today: i64,
     offset: i64,
-    week_index: u32,
+    plan_week: PlanWeek,
     start: i64,
     past_plans: &'m [(i64, i64)],
     off_day: Option<i64>,
@@ -107,7 +107,7 @@ struct PlanFrame<'a> {
     week_monday: i64,
     /// Completed plan weeks before this one: the block position the
     /// synthesizer periodizes on (a load week or the recovery week).
-    week_index: u32,
+    plan_week: PlanWeek,
 }
 
 impl<'a> PlanFrame<'a> {
@@ -126,7 +126,7 @@ impl<'a> PlanFrame<'a> {
 
     /// Anchors + program for the day after `through`, with `day_profile` (the
     /// profile effective on the day being prescribed), for the week starting
-    /// `monday` at block position `week_index` ([`plan_week_anchors`]). A day
+    /// `monday` at block position `plan_week` ([`plan_week_anchors`]). A day
     /// is prescribed with `through = day - 1`, so the sets logged ON it never
     /// move its own target.
     fn plan_through(
@@ -134,7 +134,7 @@ impl<'a> PlanFrame<'a> {
         through: i64,
         day_profile: &Profile,
         monday: i64,
-        week_index: u32,
+        plan_week: PlanWeek,
         run_week_km: &[f64],
     ) -> Option<(crate::plan::Anchors, Program)> {
         let anchors = plan_week_anchors(
@@ -145,8 +145,7 @@ impl<'a> PlanFrame<'a> {
             self.start,
             run_week_km,
         );
-        let program =
-            crate::plan::synthesize(&PlanProfile::new(day_profile), &anchors, week_index)?;
+        let program = crate::plan::synthesize(&PlanProfile::new(day_profile), &anchors, plan_week)?;
         Some((anchors, program))
     }
 
@@ -158,10 +157,10 @@ impl<'a> PlanFrame<'a> {
         today: i64,
         today_profile: &Profile,
         monday: i64,
-        week_index: u32,
+        plan_week: PlanWeek,
     ) -> Option<WeekSnapshots> {
         let run_week_km = build_run_week_km(&self.model.runs, &self.cx.runs, monday, self.offset);
-        let current = self.plan_through(today, today_profile, monday, week_index, &run_week_km)?;
+        let current = self.plan_through(today, today_profile, monday, plan_week, &run_week_km)?;
         let mut past = Vec::with_capacity(7);
         let mut gated = Vec::new();
         for d in 0..7u16 {
@@ -179,7 +178,7 @@ impl<'a> PlanFrame<'a> {
                 epoch_day.saturating_sub(1),
                 day_profile.as_deref().unwrap_or(self.profile),
                 monday,
-                week_index,
+                plan_week,
                 &run_week_km,
             ) {
                 Some((a, p)) => past.push((epoch_day, a, p)),
@@ -187,7 +186,7 @@ impl<'a> PlanFrame<'a> {
             }
         }
         Some(WeekSnapshots {
-            week_index,
+            plan_week,
             current,
             past,
             gated,
@@ -307,7 +306,7 @@ pub(in crate::app) fn build_plan_views(
         offset,
         weight_lb: profile.weight_lb,
         week_monday,
-        week_index: plan_week_index(model, &cx.days, week_monday).unwrap_or(0),
+        plan_week: plan_week_on(model, &cx.days, week_monday).unwrap_or_default(),
     };
     let Some((snapshots, past)) = plan_snapshots(&f) else {
         return PlanViews::default();
@@ -348,7 +347,7 @@ pub(in crate::app) fn build_plan_views(
         .map(|next| {
             let next_frame = PlanFrame {
                 week_monday: week_monday.saturating_add(7),
-                week_index: next.week_index,
+                plan_week: next.plan_week,
                 ..f
             };
             let edges = WeekEdges {
@@ -401,7 +400,7 @@ pub(in crate::app) fn build_plan_views(
         &PlanProfile::new(f.today_profile),
         cur_program,
         (position.week, position.weeks_total),
-        f.week_index,
+        f.plan_week.block,
     ));
     let block = build_block(
         model,
@@ -410,7 +409,7 @@ pub(in crate::app) fn build_plan_views(
         position,
         &snapshots.ahead,
         recs.illness_stop || defer_hold,
-        snapshots.next.as_ref().map(|n| n.week_index),
+        snapshots.next.as_ref().map(|n| n.plan_week),
     );
     let run_walk = cur_program
         .mesocycle
@@ -448,7 +447,7 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
         today,
         offset,
         week_monday,
-        week_index,
+        plan_week,
         ..
     } = *f;
 
@@ -460,7 +459,7 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
         retracted: &model.retracted_inputs,
         today,
         offset,
-        week_index,
+        plan_week,
         start,
         past_plans: &model.past_plans,
         off_day: crate::app::anchors::off_day(model, &cx.days, offset),
@@ -468,7 +467,7 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
         calis_placements: &model.calis_placements,
     });
     let snapshots = memoized(MemoId::PlanSnapshots, &plan_key, || {
-        let this = f.week_snapshots(today, today_profile, week_monday, week_index)?;
+        let this = f.week_snapshots(today, today_profile, week_monday, plan_week)?;
         // Next week as next Monday's own view builds it when nothing more
         // is logged.
         let next_monday = week_monday.saturating_add(7);
@@ -478,7 +477,7 @@ fn plan_snapshots(f: &PlanFrame) -> Option<(Rc<PlanSnapshots>, Rc<PastReadiness>
                 .as_deref()
                 .unwrap_or(profile),
             next_monday,
-            plan_week_index(model, &cx.days, next_monday).unwrap_or(0),
+            plan_week_on(model, &cx.days, next_monday).unwrap_or_default(),
         );
         let (anchors, program) = &this.current;
         let position = block_position(f, anchors, &program.mesocycle);
@@ -688,7 +687,7 @@ fn block_position(f: &PlanFrame, anchors: &crate::plan::Anchors, meso: &Mesocycl
         today_profile,
         start,
         week_monday,
-        week_index,
+        plan_week,
         ..
     } = *f;
     let race_weeks_out = today_profile
@@ -720,7 +719,7 @@ fn block_position(f: &PlanFrame, anchors: &crate::plan::Anchors, meso: &Mesocycl
             let cycle_len = (meso.weeks as i64).max(1);
             (
                 WeekCount::Finished,
-                (week_index as i64 % cycle_len) as u8 + 1,
+                (plan_week.block as i64 % cycle_len) as u8 + 1,
                 meso.weeks,
             )
         }
@@ -729,7 +728,7 @@ fn block_position(f: &PlanFrame, anchors: &crate::plan::Anchors, meso: &Mesocycl
         count,
         week,
         weeks_total,
-        week_index,
+        plan_week,
         monday: week_monday,
     }
 }

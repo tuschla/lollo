@@ -204,6 +204,12 @@ pub fn min_muscle_exposures_per_week() -> Recommended<u8> {
     Recommended::new(2, claims::SCALE_DOWN_001)
 }
 
+/// Weeks off up to which Table 3.4b scales what the athlete did before. Past
+/// them its last row applies: "treat as novice re-entry" for lifting, "rebuild
+/// base; walk/run intervals if needed" for running (REENTRY-001,
+/// RUN-REENTRY-001).
+pub const FRESH_START_WEEKS: u8 = 8;
+
 /// Conservative re-entry prescription after a training gap (one Table 3.4b row).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ReEntry {
@@ -249,7 +255,7 @@ pub fn resistance_reentry(weeks_off: f64) -> Recommended<ReEntry> {
             ramp_weeks: (1, 2),
             run_volume_frac: 0.75,
         }
-    } else if weeks_off <= 8.0 {
+    } else if weeks_off <= f64::from(FRESH_START_WEEKS) {
         ReEntry {
             load_frac: Some(0.70),
             ramp_weeks: (2, 4),

@@ -9,7 +9,7 @@ use crate::schema::{MesoPhase, Program, RepRecovery, RunIntensity, RunVolume, Se
 
 /// The run plan of week `week_index`.
 fn plan_of(p: &Profile, a: &Anchors, week_index: u32) -> RunWeekPlan {
-    run_plan(&PlanProfile::new(p), a, week_index)
+    run_plan(&PlanProfile::new(p), a, PlanWeek::at(week_index))
 }
 
 /// Week `week_index` as synthesized: its run plan and its run sessions in day
@@ -188,7 +188,7 @@ fn tenk_race_six_weeks_out_tapers_the_final_two_weeks_per_bosquet() {
             week_start_epoch_day: Some(MON0 + 7 * i as i64),
             ..Default::default()
         };
-        let plan = run_plan(&pp, &a, i);
+        let plan = run_plan(&pp, &a, PlanWeek::at(i));
         let prog = synthesize(&pp, &a, i).unwrap();
         let sessions: Vec<Session> = prog
             .mesocycle
@@ -266,7 +266,7 @@ fn synthesized_week(p: &Profile, i: u32) -> (f64, RunWeekPlan, Program) {
     let prog = synthesize(&pp, &a, i).expect("a plan");
     (
         sessions_km(&prog.mesocycle.sessions),
-        run_plan(&pp, &a, i),
+        run_plan(&pp, &a, PlanWeek::at(i)),
         prog,
     )
 }

@@ -6,6 +6,7 @@
 use super::*;
 use crate::app::plan_views::EASY_RUN_LABEL;
 use crate::app::run_views::PROGRESS_WEEKS;
+use crate::plan::PlanWeek;
 
 /// A recent-race runner: 10 km in 50:00 (VDOT ≈ 40) one week before `today`.
 fn racer_profile(today: i64) -> Profile {
@@ -908,12 +909,16 @@ fn hybrid_and_running_ramp_rows_agree_on_the_rebound_after_a_recovery_week() {
     let monday = |w: i64| 704 + w * 7;
     let rec = (2_i64..20)
         .find(|&w| {
-            crate::plan::planned_recovery_week(&PlanProfile::new(&profile), w as u32, monday(w))
+            crate::plan::planned_recovery_week(
+                &PlanProfile::new(&profile),
+                PlanWeek::at(w as u32),
+                monday(w),
+            )
         })
         .expect("the plan has a recovery week");
     assert!(!crate::plan::planned_recovery_week(
         &PlanProfile::new(&profile),
-        (rec + 1) as u32,
+        PlanWeek::at((rec + 1) as u32),
         monday(rec + 1)
     ));
     app.update(Event::SetProfile(profile), &mut model)

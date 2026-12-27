@@ -35,7 +35,7 @@
 //! - view build time stays bounded as the history grows.
 
 use super::*;
-use crate::app::logged_days::{LoggedDays, plan_week_index};
+use crate::app::logged_days::{LoggedDays, plan_week_on};
 use crate::app::view_types::ItemKind;
 use crate::profile::PlanProfile;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -1393,9 +1393,22 @@ impl Sim {
                 && last.week_monday_epoch_day + 7 == monday_of(self.today)
             {
                 // ADH-PROGRESS-001: a week under two-thirds done repeats,
-                // unless it was a lighter week or a health gate cut it short.
+                // unless it was a lighter week or a health gate cut it short, or
+                // more than 8 weeks without lifting start the plan over (Table
+                // 3.4b).
                 let short = u32::from(last.done) * 3 < u32::from(last.planned) * 2;
-                let repeat = short && !self.lighter_or_held(last.week_monday_epoch_day);
+                let monday = monday_of(self.today);
+                let last_lift = self
+                    .sets
+                    .iter()
+                    .map(|s| s.day)
+                    .filter(|d| *d < monday)
+                    .max();
+                let starts_over = last_lift.is_some_and(|d| {
+                    self.today - d - 1 > 56 && (last.done == 0 || d + 58 >= monday)
+                });
+                let repeat =
+                    short && !starts_over && !self.lighter_or_held(last.week_monday_epoch_day);
                 if c.repeating_week != repeat {
                     bad.push(format!(
                         "repeating_week {} after {} of {}",
@@ -1414,7 +1427,7 @@ impl Sim {
     fn lighter_or_held(&self, monday: i64) -> bool {
         let days = LoggedDays::new(&self.model, &RunFacts::new(&self.model.runs));
         (monday..monday + 7).any(|d| self.gated.contains(&d))
-            || plan_week_index(&self.model, &days, monday).is_some_and(|week| {
+            || plan_week_on(&self.model, &days, monday).is_some_and(|week| {
                 crate::plan::lighter_week(&PlanProfile::new(&self.profile), week, monday)
             })
     }

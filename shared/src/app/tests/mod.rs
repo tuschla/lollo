@@ -73,6 +73,7 @@ mod ingest_sanitize;
 mod kb_golden;
 mod lift_audit;
 mod lift_cues;
+mod long_breaks;
 mod long_horizon;
 mod midnight_sessions;
 mod mutation_guards;

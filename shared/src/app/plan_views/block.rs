@@ -6,7 +6,7 @@ use crate::app::logged_days::{LoggedDays, PlanWeekRecord};
 use crate::app::model::{Model, profile_for_day};
 use crate::app::plan_views::flatten::plan_session_title;
 use crate::app::view_types::PlannedSessionView;
-use crate::plan::Anchors;
+use crate::plan::{Anchors, PlanWeek};
 use crate::profile::{PlanProfile, Profile};
 use crate::schema::{Prescription, Session, SessionType};
 
@@ -58,8 +58,8 @@ pub(super) struct Position {
     pub(super) count: WeekCount,
     pub(super) week: u8,
     pub(super) weeks_total: u8,
-    /// The plan's block position ([`crate::plan::synthesize`]).
-    pub(super) week_index: u32,
+    /// How far the plan has advanced ([`crate::plan::synthesize`]).
+    pub(super) plan_week: PlanWeek,
     pub(super) monday: i64,
 }
 
@@ -81,17 +81,17 @@ pub(super) fn weeks_ahead(
     (1..=ahead)
         .map_while(|k| {
             let monday = pos.monday.saturating_add(7 * i64::from(k));
-            let index = pos.week_index.saturating_add(u32::from(k));
+            let week = pos.plan_week.ahead(u32::from(k));
             let profile = profile_for_day(model, monday);
             let pp = PlanProfile::new(profile.as_deref().unwrap_or(today_profile));
             anchors.week_start_epoch_day = Some(monday);
             anchors.c25k_weeks_done = c25k_weeks_done.saturating_add(u32::from(k));
-            let program = crate::plan::synthesize(&pp, &anchors, index)?;
+            let program = crate::plan::synthesize(&pp, &anchors, week)?;
             let sessions = &program.mesocycle.sessions;
             Some(BlockWeek {
                 monday,
                 number: pos.week.saturating_add(k),
-                lighter: crate::plan::named_lighter_week(&pp, index, monday),
+                lighter: crate::plan::named_lighter_week(&pp, week, monday),
                 planned: (0..7u16)
                     .map(|d| sessions.iter().find(|s| s.day == d).and_then(planned_ahead))
                     .collect(),
@@ -133,27 +133,35 @@ pub(super) fn build_block(
     pos: &Position,
     ahead: &[BlockWeek],
     held: bool,
-    next_week_index: Option<u32>,
+    next_week: Option<PlanWeek>,
 ) -> BlockPlan {
     let records = days
         .plan_weeks(model)
-        .map_or(&[][..], |w| w.before(pos.monday));
+        .map_or(&[][..], |w| w.before(pos.monday.saturating_add(7)));
+    // The weeks before the plan last started over belong to an earlier block.
+    let restarted = |r: &PlanWeekRecord| match pos.count {
+        WeekCount::Finished => r.plan_restarted,
+        WeekCount::C25k => r.c25k_restarted,
+        WeekCount::Calendar => false,
+    };
+    let records = &records[records.iter().rposition(restarted).unwrap_or(0)..];
+    let records = &records[..records.partition_point(|r| r.monday < pos.monday)];
     let step = |r: &PlanWeekRecord| match pos.count {
-        WeekCount::Finished => i64::from(r.index),
+        WeekCount::Finished => i64::from(r.week.block),
         WeekCount::C25k => i64::from(r.c25k_weeks),
         WeekCount::Calendar => r.monday.div_euclid(7),
     };
     let now = match pos.count {
-        WeekCount::Finished => i64::from(pos.week_index),
+        WeekCount::Finished => i64::from(pos.plan_week.block),
         WeekCount::C25k => i64::from(pos.week) - 1,
         WeekCount::Calendar => pos.monday.div_euclid(7),
     };
     let tries = |at: i64| records.iter().rev().filter(move |r| step(r) == at);
-    let lighter = |index: u32, monday: i64| {
+    let lighter = |week: PlanWeek, monday: i64| {
         let p = profile_for_day(model, monday);
         crate::plan::named_lighter_week(
             &PlanProfile::new(p.as_deref().unwrap_or(today_profile)),
-            index,
+            week,
             monday,
         )
     };
@@ -167,7 +175,7 @@ pub(super) fn build_block(
                 monday: r.monday,
                 number: pos.week - back,
                 attempts: count(tries(at).count()),
-                lighter: lighter(r.index, r.monday),
+                lighter: lighter(r.week, r.monday),
                 done: count(r.done.total()),
                 sessions: count(r.planned.total()),
                 planned: Vec::new(),
@@ -184,7 +192,7 @@ pub(super) fn build_block(
         monday: pos.monday,
         number: pos.week,
         attempts: count(earlier_tries + 1),
-        lighter: lighter(pos.week_index, pos.monday),
+        lighter: lighter(pos.plan_week, pos.monday),
         ..BlockWeek::default()
     });
     weeks.extend(ahead.iter().cloned().map(|w| BlockWeek {
@@ -195,6 +203,7 @@ pub(super) fn build_block(
         week: pos.week,
         weeks_total: pos.weeks_total,
         weeks,
-        next_week_as_shown: next_week_index == Some(pos.week_index.saturating_add(1)),
+        next_week_as_shown: next_week.map(|w| w.block)
+            == Some(pos.plan_week.block.saturating_add(1)),
     }
 }

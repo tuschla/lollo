@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::exercise::{is_isolation_lift, movement_pattern, same_movement};
-use crate::plan::{Anchors, synthesize};
+use crate::plan::{Anchors, PlanWeek, synthesize};
 use crate::schema::Prescription;
 
 /// A dated bench set with no recorded RPE (so `effective_reps` == `reps`).
@@ -95,8 +95,8 @@ fn novice_anchored_hypertrophy_reps_stay_in_the_reliable_window() {
         },
         ..Anchors::default()
     };
-    let prog =
-        synthesize(&PlanProfile::new(&profile), &anchors, 0).expect("a strength profile plans");
+    let prog = synthesize(&PlanProfile::new(&profile), &anchors, PlanWeek::at(0))
+        .expect("a strength profile plans");
     let bench = prog
         .mesocycle
         .sessions
@@ -178,8 +178,8 @@ fn a_lone_isolation_log_does_not_lead_the_dup_week() {
             },
             ..Anchors::default()
         };
-        let prog =
-            synthesize(&PlanProfile::new(&profile), &anchors, 0).expect("a strength profile plans");
+        let prog = synthesize(&PlanProfile::new(&profile), &anchors, PlanWeek::at(0))
+            .expect("a strength profile plans");
         let primary = prog
             .mesocycle
             .sessions
@@ -269,8 +269,8 @@ fn power_day_prescriptions_carry_the_velocity_intent() {
         },
         ..Anchors::default()
     };
-    let prog =
-        synthesize(&PlanProfile::new(&profile), &anchors, 0).expect("a strength profile plans");
+    let prog = synthesize(&PlanProfile::new(&profile), &anchors, PlanWeek::at(0))
+        .expect("a strength profile plans");
     let day_lift = |want: SessionType| {
         prog.mesocycle
             .sessions
@@ -659,10 +659,13 @@ fn the_weights_plan_never_prescribes_failure_or_a_max_attempt() {
                     meet_epoch_day: meet,
                     ..base_profile()
                 };
-                let names: Vec<String> =
-                    synthesize(&PlanProfile::new(&profile), &Anchors::default(), 0)
-                        .map(|p| lifts(&p).into_iter().map(|l| l.exercise).collect())
-                        .unwrap_or_default();
+                let names: Vec<String> = synthesize(
+                    &PlanProfile::new(&profile),
+                    &Anchors::default(),
+                    PlanWeek::at(0),
+                )
+                .map(|p| lifts(&p).into_iter().map(|l| l.exercise).collect())
+                .unwrap_or_default();
                 let anchored = Anchors {
                     lift: crate::plan::LiftAnchors {
                         e1rm: names.iter().map(|n| (n.clone(), 120.0)).collect(),
@@ -672,7 +675,8 @@ fn the_weights_plan_never_prescribes_failure_or_a_max_attempt() {
                 };
                 for anchors in [Anchors::default(), anchored] {
                     for week in 0..20 {
-                        let Some(p) = synthesize(&PlanProfile::new(&profile), &anchors, week)
+                        let Some(p) =
+                            synthesize(&PlanProfile::new(&profile), &anchors, PlanWeek::at(week))
                         else {
                             continue;
                         };
