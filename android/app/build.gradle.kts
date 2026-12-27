@@ -27,7 +27,11 @@ android {
     // The library owns `app.milestone` (its R class and every FQCN); the shell
     // only needs a namespace of its own.
     namespace = "app.milestone.shell"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
     buildToolsVersion = libs.versions.android.buildTools.get()
 
     defaultConfig {

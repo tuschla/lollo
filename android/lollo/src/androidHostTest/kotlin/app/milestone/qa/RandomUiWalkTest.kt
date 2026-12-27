@@ -1,5 +1,6 @@
 package app.milestone.qa
 
+import android.widget.Magnifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -33,6 +34,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 
 /**
  * Seeded, model-based random UI exploration ("monkey with an oracle") over the
@@ -58,6 +62,7 @@ import org.robolectric.RuntimeEnvironment
  * names the start state, seed and step, with the action trace that led there.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(shadows = [ShadowUnshownMagnifier::class])
 class RandomUiWalkTest : UiProbeTest() {
 
     @Test fun freshInstall() = walk(Start.FreshInstall)
@@ -476,4 +481,13 @@ class RandomUiWalkTest : UiProbeTest() {
             "a".repeat(400), "Line\nbreak", "\t", "' OR 1=1 --", "<b>bold</b>", "%s %d", "\u200B",
         )
     }
+}
+
+/** The magnifier of a text selection, never shown: Robolectric gives its window no
+ *  Surface, so dismissing a shown one throws a NullPointerException. */
+@Implements(Magnifier::class)
+class ShadowUnshownMagnifier {
+    @Implementation
+    @Suppress("unused", "UNUSED_PARAMETER")
+    protected fun show(sourceX: Float, sourceY: Float, magnifierX: Float, magnifierY: Float) = Unit
 }

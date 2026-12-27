@@ -75,15 +75,16 @@ class DatePickerKeyboardTest {
     }
 
     /**
-     * Bug (e37 emulator, `~/.cache/ux6/UxDevice5/live/shots/bd-strip.png`): a partly
-     * typed date ("06/15/") turns the field to its error state. With the title,
+     * Bug (e37 emulator, `~/.cache/ux6/UxDevice5/live/shots/bd-strip.png`): a date that
+     * does not exist turns the field to its error state (Material 3 1.4 did so for a
+     * partly typed one, "06/15/", too). With the title,
      * headline and Cancel/OK above and below the field, ~70dp were left: the label
      * and half the entry box showed, the error line that says why OK is off sat
      * below the window. The short dialog is the field alone, Cancel/OK beside it.
      */
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun keyboardUp_aPartlyTypedDateShowsTheWholeFieldAndItsError() {
+    fun keyboardUp_anImpossibleDateShowsTheWholeFieldAndItsError() {
         rule.setContent {
             MilestoneTheme {
                 CompositionLocalProvider(LocalWindowLayout provides WindowLayout(navRail = true, shortHeight = true, twoPane = true, sideControls = true)) {
@@ -95,7 +96,7 @@ class DatePickerKeyboardTest {
         val field = hasAnyAncestor(isDialog()) and hasSetTextAction()
         rule.onNode(field).performClick()
         rule.waitForIdle()
-        rule.onNode(field).performTextInput("0615")
+        rule.onNode(field).performTextInput("13452026")
         rule.waitForIdle()
         // The field's node runs from the label notch over the 56dp entry box to the
         // error line; the notch may sit at the scroll edge, never the box or the

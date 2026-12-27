@@ -27,7 +27,6 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -453,20 +452,20 @@ internal fun EditorSheet(
     // The editor may report itself locked again while the sheet closes (a save settles
     // its state): a close under way goes through.
     var closing by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { target ->
-            when {
-                target != SheetValue.Hidden || closing -> true
-                guard.locked -> false
-                guard.dirty -> {
-                    confirmDiscard = true
-                    false
-                }
-                else -> true
+    val touch = remember { SheetTouch() }
+    val sheetState = rememberExpandedSheetState { target ->
+        when {
+            target != SheetValue.Hidden || closing -> true
+            guard.locked -> false
+            guard.dirty -> {
+                // Material asks while the finger still drags, too: the dialog waits
+                // for the release.
+                if (!touch.pressed) confirmDiscard = true
+                false
             }
-        },
-    )
+            else -> true
+        }
+    }
     val scope = rememberCoroutineScope()
     val close: () -> Unit = {
         guard.release()
@@ -481,6 +480,7 @@ internal fun EditorSheet(
     AppSheet(
         onDismiss = { guard.release(); onClosed() },
         sheetState = sheetState,
+        touch = touch,
         sheetGesturesEnabled = !guard.locked,
         handle = !guard.fills,
     ) {
