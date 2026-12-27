@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Compose Multiplatform 1.13.0 is built on Jetpack Compose 1.13.0; compose-bom
 # pins its patch 1.13.1, so on Android both resolve to Google's 1.13.1. CMP's
 # material3 1.13.0 is androidx material3 1.5.0, the BOM's version. CMP 1.13.0
