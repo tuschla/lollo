@@ -252,6 +252,14 @@ object RunSession {
         session.restorePlan(recovered.plan, recovered.step)
     }
 
+    /** [restore] a run too old to record on ([resumable]), stopped and on its Finish
+     *  review, with the run type of its plan preselected as after a Stop. */
+    internal fun restoreForReview(recovered: RecoveredTrack) {
+        restore(recovered)
+        markStopped()
+        setFinish(FinishReview(FinishStep.Review, workoutType = recovered.plan?.workout_type))
+    }
+
     /** The id this run is logged under, the same for every try to save it: taken at
      *  the first call, written to the run's crash-safe file ([ActiveRunStore.begin]),
      *  back with [restore], forgotten by [reset]. */

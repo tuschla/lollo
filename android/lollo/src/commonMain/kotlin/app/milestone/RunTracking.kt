@@ -348,6 +348,8 @@ fun RunTrackingScreen(
         // while tracking, so a one-frame-stale click could demote a live run.
         if (RunSession.tracking.value) return
         if (RunSession.points.value.isNotEmpty()) return
+        // A new recording would empty the file of the interrupted run still on disk.
+        if (ResumeOffer.askBeforeNewRun()) return
         locationOn = tracker.isLocationEnabled(ctx)
         // A user Start is a fresh attempt even after a failed locate preview.
         RunSession.clearLocationFailed()
@@ -367,13 +369,14 @@ fun RunTrackingScreen(
     // confirm. Saveable so a rotation while it is up doesn't dismiss it silently.
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
-    // Stop the service, delete the crash-recovery sidecar, clear the session and close
-    // the screen. `exiting` first, so the locate-restart effect can't re-launch the
+    // Stop the service, delete the run's crash-recovery sidecar, clear the session and
+    // close the screen. The file of an interrupted run not answered yet stays: no run was
+    // recorded over it ([ResumeOffer.askBeforeNewRun]). `exiting` first, so the locate-restart effect can't re-launch the
     // service into the disposing screen.
     fun endSession() {
         exiting = true
         tracker.stop(ctx)
-        tracker.discardInterruptedRun()
+        if (!ResumeOffer.unanswered) tracker.discardInterruptedRun()
         RunSession.reset()
         onFinish()
     }

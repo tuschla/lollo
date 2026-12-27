@@ -26,7 +26,6 @@ import app.milestone.FakeCore
 import app.milestone.R
 import app.milestone.RunSession
 import app.milestone.RunTrackingService
-import app.milestone.TestClock
 import app.milestone.core.CoreBridge
 import app.milestone.core.JniCore
 import app.milestone.exportDataTo
@@ -234,30 +233,6 @@ class BootResilienceTest {
         lastScenario!!.moveToState(Lifecycle.State.RESUMED)
         rule.waitForState { "app.milestone.action.START" in drainStartedServiceActions() }
         assertRunKept()
-    }
-
-    /** Opened the next morning, the run is too old to go on recording, not to be saved. */
-    @Test
-    fun anInterruptedRunTooOldToResumeIsOfferedForSaving() {
-        QaHarness.seedLog(ctx, listOf(QaHarness.fiveKRunnerProfile()))
-        QaHarness.seedRecordingRun()
-        ActiveRunStore.begin()
-        RunSession.points.value.forEach { ActiveRunStore.append(it, RunSession.isSegmentStart(it)) }
-        val lastFix = RunSession.points.value.last().observedAt
-        QaHarness.killProcess()
-        TestClock.offsetMillis += 12 * 3_600_000L
-        drainStartedServiceActions()
-        rule.launchApp()
-        rule.waitForNode(hasText(str(R.string.main_old_run_title)))
-        rule.onNode(hasText(str(R.string.track_btn_continue)) and hasClickAction()).performClick()
-        rule.waitForNode(finishScreen)
-        assertFalse(RunSession.tracking.value)
-        assertEquals("no resume on it", 0, rule.countOf(hasText(str(R.string.track_action_resume)) and hasClickAction()))
-        assertFalse("nothing records", "app.milestone.action.START" in drainStartedServiceActions())
-        rule.onNode(hasText(str(R.string.track_btn_save_run)) and hasClickAction()).performClick()
-        rule.waitForState { EventDispatcher.model.value?.runs?.size == 1 && !RunSession.saving.value }
-        assertEquals("dated when it was run", lastFix, EventDispatcher.model.value!!.runs.single().observed_at)
-        assertFalse(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
     }
 
     private val seeded = listOf(

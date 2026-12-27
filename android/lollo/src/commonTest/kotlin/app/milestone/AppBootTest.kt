@@ -261,5 +261,18 @@ class AppBootTest : PlatformTest() {
         assertTrue(resumable(track(now - 60, now - 30), now))
         assertTrue(resumable(track(now - RESUME_STALE_SEC - 60, now - RESUME_STALE_SEC), now))
         assertFalse(resumable(track(now - RESUME_STALE_SEC - 2, now - RESUME_STALE_SEC - 1), now), "a dead run")
+        assertTrue(holdsRun(track(now - RESUME_STALE_SEC - 2, now - RESUME_STALE_SEC - 1)), "but one to save")
+        assertFalse(holdsRun(track(now)), "one fix: nothing to save")
+    }
+
+    @Test
+    fun aRunInTheLogIsKnownByItsIdOrInAnOlderBuildsFileByItsLastFix() {
+        fun track(entryId: Long) = RecoveredTrack(listOf(100L, 200L).map { GpsPoint(52.5, 13.4, it, 5.0) }, emptyList(), entryId)
+        val logged = ViewModel(runs = listOf(RunResultView(entry_id = 7, observed_at = 200)))
+        assertTrue(savedAlready(track(7), logged))
+        assertFalse(savedAlready(track(8), logged), "another run that ended in the same second")
+        assertTrue(savedAlready(track(0), logged), "a file without an id")
+        assertFalse(savedAlready(track(0), ViewModel(runs = listOf(RunResultView(entry_id = 7, observed_at = 199)))))
+        assertFalse(savedAlready(RecoveredTrack(emptyList(), emptyList()), logged))
     }
 }

@@ -309,7 +309,7 @@ class RunSaveRetryTest {
         ActiveRunStore.start(ctx)
         rule.launchApp()
         rule.waitForNode(resumeOffer)
-        rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction()).performClick()
+        rule.discardOfferedRun()
         rule.waitForState { !sidecar.exists() }
         assertEquals("after a restart", 0, QaHarness.reboot(ctx).view.runs.size)
     }

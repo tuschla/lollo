@@ -139,14 +139,18 @@ internal fun KeyValueStore.dropLegacyDistanceUnit() = edit { remove(LEGACY_DISTA
 internal fun showSetupOnBoot(fresh: Boolean, view: ViewModel, store: KeyValueStore): Boolean =
     fresh && !store.getBoolean(KEY_ONBOARDING_DONE, false) && view.profile == null
 
-/** How old a crash-recovery sidecar's newest fix may be for the run to be recorded on;
- *  an older run is offered for saving only. Beyond this the app was gone long enough that the run is almost certainly
- *  dead (a stale resume would let one Stop&save write a garbage multi-hour run). */
+/** How old a crash-recovery sidecar's newest fix may be for the run to be recorded on.
+ *  Beyond this the app was gone long enough that the run is almost certainly over, so it
+ *  is offered for saving only. */
 internal const val RESUME_STALE_SEC = 3L * 60L * 60L
 
 /** Whether [view], replayed from the log, already holds the [recovered] run. */
-internal fun savedAlready(recovered: RecoveredTrack, view: ViewModel): Boolean =
-    recovered.entryId != 0L && view.runs.any { it.entry_id == recovered.entryId }
+internal fun savedAlready(recovered: RecoveredTrack, view: ViewModel): Boolean {
+    if (recovered.entryId != 0L) return view.runs.any { it.entry_id == recovered.entryId }
+    // An older build's file names no id. A saved run is dated at its last fix.
+    val lastFixAt = recovered.lastOrNull()?.observedAt ?: return false
+    return view.runs.any { it.observed_at == lastFixAt }
+}
 
 /** Whether an interrupted run's [recovered] fixes make a run: with fewer than two there
  *  is nothing to save. */

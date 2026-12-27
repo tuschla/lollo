@@ -804,7 +804,7 @@ class UnsavedInputTest {
     @Test
     fun theNextRunDoesNotOpenOnAKilledRunsFinishScreen() {
         killedOnTheFinishScreen()
-        rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction()).performClick()
+        rule.discardOfferedRun()
         rule.waitForIdle()
         QaHarness.seedRecordingRun()
         checkNotNull(activity).newIntent(openIntent(ctx, OpenDest.Track))

@@ -17,18 +17,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.milestone.resources.Res
 import app.milestone.resources.main_data_unreadable
 import app.milestone.resources.main_discard
-import app.milestone.resources.main_restored_entries
+import app.milestone.resources.main_old_run_first_message
+import app.milestone.resources.main_old_run_later
 import app.milestone.resources.main_old_run_message
+import app.milestone.resources.main_old_run_review
 import app.milestone.resources.main_old_run_title
+import app.milestone.resources.main_restored_entries
 import app.milestone.resources.main_resume_run_message
 import app.milestone.resources.main_resume_run_title
 import app.milestone.resources.main_save_failed
 import app.milestone.resources.track_action_resume
-import app.milestone.resources.track_btn_continue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
@@ -221,42 +224,67 @@ internal fun rememberCoachSession(openRequest: OpenRequests): CoachSession {
 }
 
 /**
- * The interrupted run offered for resume, held for the process until the offer
+ * An interrupted run held for an answer. [beforeNewRun]: asked because the user started
+ * another run, not by the boot check.
+ */
+internal class InterruptedRun(val track: RecoveredTrack, val beforeNewRun: Boolean)
+
+/**
+ * The interrupted run offered for resume or saving, held for the process until the offer
  * is answered: boot's once-per-process check raises it, and the screen showing it
  * may close first (after an update Android reopens the app's screen just as the
  * user opens it, then closes the first), so any later screen shows it. Only the
  * most recently composed screen does, so two screens that exist at once never
- * both offer it.
+ * both offer it. An offer closed without an answer ([putOff]) leaves the run's file
+ * for the next start.
  */
 internal object ResumeOffer {
     private class State {
-        val pending = MutableStateFlow<RecoveredTrack?>(null)
+        val pending = MutableStateFlow<InterruptedRun?>(null)
+        val putOff = MutableStateFlow<RecoveredTrack?>(null)
         val hosts = mutableStateListOf<Any>()
     }
 
     private val state by ProcessLocal { State() }
 
-    val pending: StateFlow<RecoveredTrack?> get() = state.pending
+    val pending: StateFlow<InterruptedRun?> get() = state.pending
 
     internal val hosts: MutableList<Any> get() = state.hosts
 
+    /** The crash-safe file holds an interrupted run the user has not answered for. */
+    val unanswered: Boolean get() = state.pending.value != null || state.putOff.value != null
+
     fun raise(recovered: RecoveredTrack) {
-        state.pending.value = recovered
+        state.putOff.value = null
+        state.pending.value = InterruptedRun(recovered, beforeNewRun = false)
     }
 
     /** The offered run, for the first answer only; null once answered. */
-    fun take(): RecoveredTrack? = state.pending.getAndUpdate { null }
+    fun take(): RecoveredTrack? = state.pending.getAndUpdate { null }?.track
+
+    /** Close the offer without an answer. */
+    fun putOff() {
+        state.putOff.value = take() ?: return
+    }
+
+    /** Whether an interrupted run must be answered for before a new one records into
+     *  its file; one put off is offered again. */
+    fun askBeforeNewRun(): Boolean {
+        state.putOff.getAndUpdate { null }?.let { state.pending.value = InterruptedRun(it, beforeNewRun = true) }
+        return state.pending.value != null
+    }
 }
 
 /**
  * Crash-recovery consent: an interrupted run's sidecar is offered, never silently
- * resumed. Discard leaves nothing behind; Resume repopulates the track and
+ * resumed or deleted. Discard asks once more, then leaves nothing behind. Resume
+ * repopulates the track and
  * restarts the recording service, or, without a precise-location grant (revoked
  * while the app was gone), holds the run for the tracker, which asks for the grant
  * and restarts recording once it is given. A run too old to record on ([resumable])
- * opens stopped on its finish screen, to be saved or discarded. Composed at the very top of [CoachScaffold],
- * ahead of its full-screen setup/tracker returns, so a tracker screen restored
- * after process death can never hide it.
+ * opens stopped on its finish screen instead, or waits for the next start. Composed at
+ * the very top of [CoachScaffold], ahead of its full-screen setup/tracker returns, so a
+ * tracker screen restored after process death can never hide it.
  */
 @Composable
 internal fun ResumeRunDialog(session: CoachSession) {
@@ -271,39 +299,69 @@ internal fun ResumeRunDialog(session: CoachSession) {
     val pending by ResumeOffer.pending.collectAsState()
     val offered = pending
     if (offered == null || !isTop) return
-    val resumes = remember(offered) { resumable(offered, AppClock.nowSec()) }
+    // Read again when the app comes back: an offer left open can outlast the resume window.
+    var resumes by remember(offered) { mutableStateOf(resumable(offered.track, AppClock.nowSec())) }
+    LifecycleResumeEffect(offered) {
+        resumes = resumable(offered.track, AppClock.nowSec())
+        onPauseOrDispose {}
+    }
+    var confirmDiscard by remember(offered) { mutableStateOf(false) }
     // A run started since boot owns the sidecar now (Start truncated the
     // interrupted one): resuming would replace its live track and discarding would
     // delete its crash-recovery file, so both only drop the stale offer.
+    if (confirmDiscard) {
+        DiscardRunDialog(
+            enabled = true,
+            onCancel = { confirmDiscard = false },
+            onConfirm = {
+                if (ResumeOffer.take() != null && !RunSession.runActive) tracker.discardInterruptedRun()
+            },
+        )
+        return
+    }
     AppDialog(
-        onDismiss = { /* deliberate choice required */ },
+        // Leaving a run that can still record on takes a deliberate choice.
+        onDismiss = { if (!resumes) ResumeOffer.putOff() },
         title = { Text(stringResource(if (resumes) Res.string.main_resume_run_title else Res.string.main_old_run_title)) },
-        text = { Text(stringResource(if (resumes) Res.string.main_resume_run_message else Res.string.main_old_run_message)) },
+        text = {
+            Text(
+                stringResource(
+                    when {
+                        offered.beforeNewRun -> Res.string.main_old_run_first_message
+                        resumes -> Res.string.main_resume_run_message
+                        else -> Res.string.main_old_run_message
+                    },
+                ),
+            )
+        },
         confirmButton = {
             TextButton(onClick = {
                 val recovered = ResumeOffer.take() ?: return@TextButton
                 if (RunSession.runActive) return@TextButton
-                RunSession.restore(recovered)
                 if (!resumes) {
-                    RunSession.markStopped()
-                    RunSession.setFinish(FinishReview(FinishStep.Review))
-                } else if (tracker.hasLocationPermission(ctx)) {
-                    tracker.startRecording(ctx)
+                    // The open tracker's locate preview has nothing to locate for now.
+                    if (session.showTracker) tracker.stop(ctx)
+                    RunSession.restoreForReview(recovered)
                 } else {
-                    // No grant (revoked mid-run, or a lapsed one-time grant): a
-                    // start now would only fail the location service and strand the
-                    // run. Hold it as a capture; the tracker asks for location and
-                    // restarts recording once it is granted.
-                    RunSession.awaitLocationForResume()
+                    RunSession.restore(recovered)
+                    if (tracker.hasLocationPermission(ctx)) {
+                        tracker.startRecording(ctx)
+                    } else {
+                        // No grant (revoked mid-run, or a lapsed one-time grant): a
+                        // start now would only fail the location service and strand the
+                        // run. Hold it as a capture; the tracker asks for location and
+                        // restarts recording once it is granted.
+                        RunSession.awaitLocationForResume()
+                    }
                 }
                 session.showTracker = true
-            }) { Text(stringResource(if (resumes) Res.string.track_action_resume else Res.string.track_btn_continue)) }
+            }) { Text(stringResource(if (resumes) Res.string.track_action_resume else Res.string.main_old_run_review)) }
         },
         dismissButton = {
-            TextButton(onClick = {
-                ResumeOffer.take() ?: return@TextButton
-                if (!RunSession.runActive) tracker.discardInterruptedRun()
-            }) { Text(stringResource(Res.string.main_discard), color = DangerText) }
+            TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(Res.string.main_discard), color = DangerText) }
+            if (!resumes) {
+                TextButton(onClick = { ResumeOffer.putOff() }) { Text(stringResource(Res.string.main_old_run_later)) }
+            }
         },
     )
 }

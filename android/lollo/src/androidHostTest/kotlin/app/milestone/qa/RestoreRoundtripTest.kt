@@ -859,7 +859,7 @@ class RestoreRoundtripTest {
         assertEquals(0, rule.countOf(hasText(str(R.string.main_resume_run_title))))
         rule.waitForNode(hasText(str(R.string.main_old_run_title)))
         assertTrue(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
-        rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction()).performClick()
+        rule.discardOfferedRun()
         awaitRunFileWrites()
         assertFalse(File(ctx.filesDir, AppFileNames.ACTIVE_RUN).exists())
         assertEquals(0, model.runs.size)
@@ -939,7 +939,7 @@ class RestoreRoundtripTest {
 
         restored = launchWithSplashWatchdog { Robolectric.buildActivity(MainActivity::class.java).setup() }
         rule.assertCountEventually(title, 1)
-        rule.onNode(hasText(str(R.string.main_discard)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        rule.discardOfferedRun()
         rule.assertCountEventually(title, 0)
         awaitRunFileWrites()
         assertFalse("Discard drops the run's file", sidecar.exists())

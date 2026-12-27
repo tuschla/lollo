@@ -1,8 +1,11 @@
 package app.milestone.qa
 
 import android.content.Context
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +27,13 @@ internal fun ComposeTestRule.launchOnTracker() {
 
 /** The finish screen after Stop. */
 internal val finishScreen = hasTestTag("tracker-finish-review")
+
+/** On the offer of an interrupted run: Discard, and the confirm it asks for. */
+internal fun ComposeTestRule.discardOfferedRun() {
+    onNode(hasText(str(R.string.main_discard)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+    waitForNode(hasText(str(R.string.track_discard_title)))
+    onNode(hasText(str(R.string.log_discard_confirm)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+}
 
 /** On the recording tracker: Stop, and wait for the Finish review. */
 internal fun ComposeTestRule.stopToFinishReview() {
