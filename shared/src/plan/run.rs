@@ -343,8 +343,7 @@ fn repetition_set((reps, rep_m): (u8, u16)) -> QualitySet {
 /// What the scheduler asks of the run side for one week.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct RunWeekRequest {
-    /// Plan block index (completion-gated by the scheduler: a week with too
-    /// little done does not advance).
+    /// The run side's plan week ([`super::PlanWeek::runs`]).
     pub(super) week_index: u32,
     /// Run days the scheduler will actually place.
     pub(super) n_run_days: usize,

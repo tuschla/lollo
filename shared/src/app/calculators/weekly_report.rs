@@ -4,7 +4,7 @@ use crate::app::format::{
 };
 use crate::app::guidance::{push_guidance, stated_or_measured_weekly_km};
 use crate::app::lift_audit::set_intensity_pct;
-use crate::app::logged_days::plan_week_index;
+use crate::app::logged_days::plan_week_on;
 use crate::app::model::Model;
 use crate::app::run_metrics::RunFacts;
 use crate::app::view_ctx::ViewCtx;
@@ -225,8 +225,8 @@ impl WeekRuns {
         let is_recovery = |w: i64| -> bool {
             cx.plan_profile.as_ref().is_some_and(|pp| {
                 let monday = week_monday(w);
-                plan_week_index(model, &cx.days, monday)
-                    .is_some_and(|wi| crate::plan::planned_recovery_week(pp, wi, monday))
+                plan_week_on(model, &cx.days, monday)
+                    .is_some_and(|week| crate::plan::planned_recovery_week(pp, week, monday))
             })
         };
         let recovery_this_week = is_recovery(cur_week);

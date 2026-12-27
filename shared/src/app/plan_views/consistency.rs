@@ -9,7 +9,9 @@ use crate::app::plan_views::week_moves::MISSED_SESSION_COSTS_LITTLE;
 use crate::app::view_types::{
     ConsistencyView, ConsistencyWeekView, GuidanceView, SessionPlanView, SessionStatus,
 };
-use crate::evidence::claims;
+use crate::evidence::{ClaimId, claims};
+use crate::individualization::FRESH_START_WEEKS;
+use crate::plan::race_dated;
 use crate::profile::PlanProfile;
 use crate::running::GoalDistance;
 use crate::schema::{Recommended, SessionType};
@@ -54,13 +56,16 @@ pub(in crate::app) fn build_consistency(
     let profile = model.profile()?;
     let start = req.start_epoch_day;
     let today = model.today_or_plan_start()?;
-    let records = days.plan_weeks(model)?.before(monday_of(today));
+    let monday = monday_of(today);
+    let through = days.plan_weeks(model)?.before(monday.saturating_add(7));
+    let records = &through[..through.partition_point(|r| r.monday < monday)];
+    let pp = PlanProfile::new(profile);
     let planned_rows: Vec<&SessionPlanView> = week
         .iter()
         .filter(|s| s.session_type != SessionType::Rest && s.epoch_day >= start)
         .collect();
     let this_week_planned = planned_rows.len();
-    let this_week_done = sessions_done(days, &planned_rows, monday_of(today).max(start), today);
+    let this_week_done = sessions_done(days, &planned_rows, monday.max(start), today);
     let recent = &records[records.len().saturating_sub(RECENT_WEEKS)..];
     let (done_sum, planned_sum) = recent
         .iter()
@@ -70,7 +75,9 @@ pub(in crate::app) fn build_consistency(
         });
     let share_pct = (planned_sum > 0).then(|| ((100 * done_sum) / planned_sum).min(100) as u8);
     let last = records.last().filter(|r| r.scored());
-    let repeat = last.and_then(repeat_note);
+    // A plan that starts over does not repeat the week before the break.
+    let restart = restart_note(&pp, through);
+    let repeat = last.filter(|_| restart.is_none()).and_then(repeat_note);
     let repeating_week = repeat.is_some();
 
     let mut notes: Vec<GuidanceView> = Vec::new();
@@ -87,9 +94,10 @@ pub(in crate::app) fn build_consistency(
         push_guidance(&mut notes, "Consistency", summary, &prog);
     }
     let idle_week = last.is_some_and(|r| r.done.total() == 0 && r.planned.total() > 0);
-    if idle_week
+    if restart.is_none()
+        && idle_week
         && profile.weeks_off.is_none_or(|w| w <= 0.0)
-        && let Some(lighter) = restarts_lighter(&PlanProfile::new(profile))
+        && let Some(lighter) = restarts_lighter(&pp)
     {
         let re = Recommended::new((), claims::REENTRY_001);
         push_guidance(
@@ -104,6 +112,11 @@ pub(in crate::app) fn build_consistency(
 
     if !hold {
         push_missed_session_note(&mut notes, days, week, start, today);
+    }
+    // Last, because the week card shows the last line without being opened.
+    if let Some((summary, claim)) = restart {
+        let re = Recommended::new((), claim);
+        push_guidance(&mut notes, "Consistency", summary, &re);
     }
 
     Some(ConsistencyView {
@@ -123,8 +136,45 @@ pub(in crate::app) fn build_consistency(
     })
 }
 
+/// Why the plan, or its Couch to 5K, is back at week 1, and the claim behind it
+/// (Table 3.4b, past [`FRESH_START_WEEKS`] weeks off). `weeks` ends with this
+/// week. The line stays until a week with training follows the restart.
+fn restart_note(pp: &PlanProfile, weeks: &[PlanWeekRecord]) -> Option<(String, ClaimId)> {
+    let (this_week, before) = weeks.split_last()?;
+    let shows = |restarted: fn(&PlanWeekRecord) -> bool, idle: fn(&PlanWeekRecord) -> bool| {
+        restarted(this_week)
+            || before
+                .iter()
+                .rposition(restarted)
+                .is_some_and(|at| before[at..].iter().all(idle))
+    };
+    let c25k = pp.runs() && pp.profile().goal_distance == GoalDistance::C25k;
+    let plan = pp.lifts() && shows(|r| r.plan_restarted, |r| r.done.total() == 0);
+    let programme = c25k && shows(|r| r.c25k_restarted, |r| r.done.run_days == 0);
+    let (without, what, claim) = match (plan, programme) {
+        (true, true) => ("training", "the plan starts", claims::REENTRY_001),
+        (false, true) => ("running", "Couch to 5K starts", claims::RUN_REENTRY_001),
+        // The runs keep their weeks: Couch to 5K moves by its runs alone, and a
+        // race date places the others.
+        (true, false) if c25k || race_dated(pp, this_week.monday) => (
+            "strength training",
+            "your lifting starts",
+            claims::REENTRY_001,
+        ),
+        (true, false) => ("strength training", "the plan starts", claims::REENTRY_001),
+        (false, false) => return None,
+    };
+    Some((
+        format!(
+            "After more than {FRESH_START_WEEKS} weeks without {without}, {what} again at week 1."
+        ),
+        claim,
+    ))
+}
+
 /// What a break entered in the profile makes lighter. Couch to 5K carries on at
-/// the week it had reached ([`PlanWeekRecord::next_c25k_weeks`]).
+/// the week it had reached unless the break is long enough to start it over
+/// ([`restart_note`]).
 fn restarts_lighter(pp: &PlanProfile) -> Option<&'static str> {
     if pp.is_c25k_alone() {
         None

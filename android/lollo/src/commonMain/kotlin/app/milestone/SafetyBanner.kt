@@ -48,6 +48,7 @@ import app.milestone.resources.Res
 import app.milestone.resources.coach_export_action
 import app.milestone.resources.ic_safety_warning_triangle
 import app.milestone.resources.log_undo
+import app.milestone.resources.log_weekly_clear
 import app.milestone.resources.main_add_details
 import app.milestone.resources.main_clear_readiness_message
 import app.milestone.resources.main_clear_readiness_title
@@ -56,6 +57,7 @@ import app.milestone.resources.main_do_not_train
 import app.milestone.resources.main_do_not_train_subject
 import app.milestone.resources.main_evidence_prefix
 import app.milestone.resources.main_hold_check_age
+import app.milestone.resources.main_hold_paused_overtraining
 import app.milestone.resources.main_hold_paused_pregnancy
 import app.milestone.resources.main_hold_paused_youth
 import app.milestone.resources.main_hold_reason_checkins
@@ -65,6 +67,7 @@ import app.milestone.resources.main_hold_reason_hrv
 import app.milestone.resources.main_hold_reason_ill_profile
 import app.milestone.resources.main_hold_reason_illness
 import app.milestone.resources.main_hold_reason_medical_signal
+import app.milestone.resources.main_hold_reason_overtraining
 import app.milestone.resources.main_hold_reason_pain
 import app.milestone.resources.main_hold_reason_performance
 import app.milestone.resources.main_hold_reason_pregnancy
@@ -97,9 +100,10 @@ import org.jetbrains.compose.resources.stringResource
  * (only that report), a self-reported illness on the profile ends at the core's
  * one illness action ("I'm better", which also resolves any illness report), an
  * age hold points at the age row, a health-answer hold at the health answers,
+ * an overtraining hold deletes the weekly check-in that raised it,
  * anything else keeps the guarded clear of readiness inputs.
  */
-internal enum class HoldAction { RemovePain, RemoveIllness, EndIllness, CheckAge, ReviewHealth, ClearReadiness }
+internal enum class HoldAction { RemovePain, RemoveIllness, EndIllness, CheckAge, ReviewHealth, DeleteWeeklyCheckin, ClearReadiness }
 
 /** Profile health answers that hold training until a doctor's OK. */
 private val DoctorHoldReasons = setOf(HoldReason.Parq, HoldReason.Pregnancy, HoldReason.Reds, HoldReason.InjuryRehab, HoldReason.Symptomatic)
@@ -110,6 +114,7 @@ internal fun holdAction(holdReason: HoldReason?, tier: SafetyTier?): HoldAction 
     HoldReason.AcuteIllnessProfile -> HoldAction.EndIllness
     HoldReason.Youth -> HoldAction.CheckAge
     in DoctorHoldReasons -> HoldAction.ReviewHealth
+    HoldReason.Overtraining -> HoldAction.DeleteWeeklyCheckin
     HoldReason.MedicalSignal -> HoldAction.ClearReadiness
     else -> when (tier) {
         SafetyTier.Pain -> HoldAction.RemovePain
@@ -160,6 +165,7 @@ internal fun holdReasonLineRes(holdReason: HoldReason?, tier: SafetyTier?, pregn
     HoldReason.Youth -> Res.string.main_hold_reason_youth
     HoldReason.Pregnancy -> if (pregnancyWarning) Res.string.main_hold_reason_pregnancy_warning else Res.string.main_hold_reason_pregnancy
     HoldReason.Parq, HoldReason.Reds, HoldReason.InjuryRehab, HoldReason.Symptomatic -> Res.string.main_hold_reason_doctor
+    HoldReason.Overtraining -> Res.string.main_hold_reason_overtraining
     HoldReason.MedicalSignal -> Res.string.main_hold_reason_medical_signal
     null -> when (tier) {
         SafetyTier.MedicalReferral -> Res.string.main_hold_reason_doctor
@@ -188,12 +194,14 @@ internal fun SafetyBannerHost(
     onOpenProfile: ((ProfileRowId) -> Unit)? = null,
 ) {
     var confirmReadiness by rememberSaveable { mutableStateOf(false) }
+    var confirmWeekly by rememberSaveable { mutableStateOf(false) }
     var removeReport by rememberSaveable { mutableStateOf<ReadinessSignal?>(null) }
     var resolveHoldSignal by rememberSaveable { mutableStateOf<ReadinessSignal?>(null) }
     val action = holdAction(model.hold_reason, model.safety_tier)
     val onAction: (() -> Unit)? = when (action) {
         HoldAction.RemovePain -> { { removeReport = ReadinessSignal.Pain } }
         HoldAction.RemoveIllness -> { { removeReport = ReadinessSignal.Illness } }
+        HoldAction.DeleteWeeklyCheckin -> { { confirmWeekly = true } }
         HoldAction.ClearReadiness -> { { confirmReadiness = true } }
         HoldAction.ReviewHealth ->
             onOpenProfile?.let { open -> { open(holdProfileRow(model.hold_reason, model.profile?.health)) } }
@@ -215,6 +223,10 @@ internal fun SafetyBannerHost(
         message = stringResource(Res.string.main_clear_readiness_message),
         onDismiss = { confirmReadiness = false },
         onClear = { onEvent(Event.ClearReadiness) },
+    )
+    if (confirmWeekly) DeleteWeeklyCheckinDialog(
+        onDismiss = { confirmWeekly = false },
+        onDelete = { onEvent(Event.ClearWeeklyCheckin) },
     )
     RemoveReportDialog(signal = removeReport, onDismiss = { removeReport = null }, onEvent = onEvent, model = model)
     HoldResolveDialog(
@@ -372,10 +384,10 @@ private fun SafetyBanner(
         val paused: @Composable () -> Unit = {
             Text(
                 pausedText ?: stringResource(
-                    if (model.hold_reason == HoldReason.Pregnancy && !pregnancyWarning) {
-                        Res.string.main_hold_paused_pregnancy
-                    } else {
-                        Res.string.main_programming_paused
+                    when {
+                        model.hold_reason == HoldReason.Pregnancy && !pregnancyWarning -> Res.string.main_hold_paused_pregnancy
+                        model.hold_reason == HoldReason.Overtraining -> Res.string.main_hold_paused_overtraining
+                        else -> Res.string.main_programming_paused
                     },
                 ),
                 color = DangerOn,
@@ -388,6 +400,7 @@ private fun SafetyBanner(
         val undoLabel = when (action) {
             HoldAction.RemovePain, HoldAction.RemoveIllness -> stringResource(Res.string.main_remove_report)
             HoldAction.ClearReadiness -> stringResource(Res.string.main_logged_by_mistake)
+            HoldAction.DeleteWeeklyCheckin -> stringResource(Res.string.log_weekly_clear)
             HoldAction.ReviewHealth -> stringResource(Res.string.main_hold_review_health)
             HoldAction.EndIllness, HoldAction.CheckAge -> null
         }

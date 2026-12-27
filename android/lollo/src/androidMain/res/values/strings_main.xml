@@ -679,6 +679,9 @@
     <string name="main_hold_reason_pregnancy_warning">You noted a pregnancy warning sign. Stop exercising and contact your doctor or midwife.</string>
     <string name="main_hold_paused_pregnancy">Your plan stays paused while this answer is on.</string>
     <string name="main_hold_reason_medical_signal">A warning sign you reported needs a doctor\'s OK before you train.</string>
+    <!-- Overtraining hold from the weekly check-in, and what ends it. -->
+    <string name="main_hold_reason_overtraining">Your weekly check-in says performance has been down for weeks with no clear cause.</string>
+    <string name="main_hold_paused_overtraining">Your plan is paused until a weekly check-in no longer reports this.</string>
     <string name="main_hold_reason_performance">Your performance dropped sharply.</string>
     <string name="main_hold_reason_checkins">Your check-ins have been low for several days.</string>
     <string name="main_hold_reason_hrv">Your HRV has been well below your normal.</string>

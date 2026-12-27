@@ -4,7 +4,7 @@
 
 use crate::app::evidence_views::{to_view, to_view_with};
 use crate::app::format::monday_of;
-use crate::app::logged_days::{DeloadDays, LoggedDays, lift_deload_days, plan_week_index};
+use crate::app::logged_days::{DeloadDays, LoggedDays, lift_deload_days, plan_week_on};
 use crate::app::model::{LoggedSet, Model};
 use crate::app::run_metrics::RunFacts;
 use crate::app::view_types::{
@@ -223,6 +223,9 @@ pub(super) fn hold_reason(
     }
     Some(match hold.kind() {
         AdjustmentKind::RedsReferral | AdjustmentKind::Screen(ScreenGate::Reds) => HoldReason::Reds,
+        AdjustmentKind::OvertrainingReferral | AdjustmentKind::NforReferral => {
+            HoldReason::Overtraining
+        }
         kind => match kind.tier() {
             SafetyTier::Pain => HoldReason::Pain,
             SafetyTier::Illness => HoldReason::Illness,
@@ -486,10 +489,10 @@ pub(super) fn effective_high_load_block(
     if profile.high_load_block {
         return true;
     }
-    let Some(idx) = plan_week_index(model, days, monday_of(day)) else {
+    let Some(week) = plan_week_on(model, days, monday_of(day)) else {
         return false;
     };
-    crate::plan::last_load_week(&crate::profile::PlanProfile::new(profile), idx)
+    crate::plan::last_load_week(&crate::profile::PlanProfile::new(profile), week)
 }
 
 /// Whether a row stamped `at` is dated on or before local day `day` (an undated

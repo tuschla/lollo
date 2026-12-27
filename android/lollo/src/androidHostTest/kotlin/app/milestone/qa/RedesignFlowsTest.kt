@@ -1154,11 +1154,12 @@ class ReviewSheetsSaveGateTest {
                     },
                     { keypad(hasContentDescription(str(R.string.ui_cd_delete_digit))) },
                 ),
-                // The three clinical screens, in reading order: compulsive, bone, RED-S;
-                // a "No" is as much an answer as a "Yes".
+                // The clinical screens, in reading order: compulsive, bone, RED-S, the
+                // unexplained decline; a "No" is as much an answer as a "Yes".
                 Answer("compulsive exercise = yes", { tap(yes, 0) }),
                 Answer("bone pain = no", { tap(no, 1) }),
                 Answer("low energy (RED-S) = yes", { tap(yes, 2) }),
+                Answer("performance down = no", { tap(no, 3) }),
             ),
         )
     }

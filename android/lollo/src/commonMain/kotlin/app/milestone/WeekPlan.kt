@@ -215,7 +215,8 @@ internal fun SessionMoveAction(s: SessionPlanView, today: Long, onMove: (Long, L
  * The one coaching note the week shows. After `notes[0]` (the count,
  * which the face states itself) the core emits, in order, the repeating-week
  * note and its re-entry hint (only while [ConsistencyView.repeating_week]),
- * then the missed-session note. The last note after the repeating-week note
+ * then the missed-session note, then why a long break took the plan back to week 1.
+ * The last note after the repeating-week note
  * wins, so the missed-session move beats the re-entry hint and the repeating-week
  * explanation stays behind the "?".
  */

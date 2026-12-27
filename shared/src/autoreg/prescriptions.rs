@@ -293,6 +293,10 @@ pub fn threshold_retest_due(weeks_sustained: u8) -> Recommended<bool> {
 /// AUTOREG-NFOR-001: both "≥2 weeks").
 pub(crate) const NFOR_DECLINE_WEEKS: u8 = 2;
 
+/// Suppressed wellness domains alongside the decline that make the autoreg-042
+/// NFOR cluster.
+pub(crate) const NFOR_MIN_DOMAINS: u8 = 2;
+
 /// File 08 safety-042: ≥2 weeks of unexplained performance decline plus
 /// elevated fatigue/mood/sleep disturbance DESPITE a deload → REST and DEFER
 /// (rule out NFOR/OTS/RED-S/medical cause). Monitoring inputs are trend flags,
@@ -304,7 +308,7 @@ pub fn unexplained_decline_rest_defer(
 ) -> Option<AdjustmentCall> {
     (decline_weeks >= NFOR_DECLINE_WEEKS && wellness_disturbed && despite_deload).then(|| {
         AdjustmentKind::OvertrainingReferral.call(Adjustment::Defer {
-            reason: "Performance down for 2+ weeks with no clear cause, plus tiredness, low mood or poor sleep, even after a lighter week. Rest, and see a doctor to rule out overtraining, under-eating (RED-S) or another medical cause."
+            reason: "Performance down for 2+ weeks with no clear cause, plus tiredness, low mood or poor sleep, even after a lighter week. Rest, and see a doctor to rule out overtraining, under-eating (RED-S) or another medical cause. Training is paused until a weekly check-in no longer reports this."
                 .into(),
         },
         claims::SAFE_OTS_001,)
@@ -320,9 +324,9 @@ pub fn nfor_cluster_defer(
     decrement_weeks: u8,
     suppressed_wellness_domains: u8,
 ) -> Option<AdjustmentCall> {
-    (decrement_weeks >= NFOR_DECLINE_WEEKS && suppressed_wellness_domains >= 2).then(|| {
+    (decrement_weeks >= NFOR_DECLINE_WEEKS && suppressed_wellness_domains >= NFOR_MIN_DOMAINS).then(|| {
         AdjustmentKind::NforReferral.call(Adjustment::Defer {
-            reason: "Possible overreaching: performance down for 2+ weeks with no clear cause, and 2+ check-in scores low. Take a recovery break; see a doctor if it doesn't improve."
+            reason: "Possible overreaching: performance down for 2+ weeks with no clear cause, plus at least two of tiredness, low mood and poor sleep. Take a recovery break; see a doctor if it doesn't improve. Training is paused until a weekly check-in no longer reports this."
                 .into(),
         },
         claims::AUTOREG_NFOR_001,)

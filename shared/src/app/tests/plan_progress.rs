@@ -3,7 +3,7 @@
 //! programme week, and what the plan says about each.
 
 use super::*;
-use crate::app::logged_days::{LoggedDays, plan_week_index};
+use crate::app::logged_days::{LoggedDays, plan_week_on};
 use crate::app::view_types::ItemKind;
 use crate::schema::PainKind;
 
@@ -11,7 +11,7 @@ fn send(app: &Engine, model: &mut Model, ev: Event) {
     app.update(ev, model).expect_only_render();
 }
 
-fn run_on(app: &Engine, model: &mut Model, day: i64) {
+pub(super) fn run_on(app: &Engine, model: &mut Model, day: i64) {
     send(
         app,
         model,
@@ -35,7 +35,7 @@ fn sets_on(app: &Engine, model: &mut Model, day: i64) {
     }
 }
 
-fn c25k_profile() -> Profile {
+pub(super) fn c25k_profile() -> Profile {
     Profile {
         goal_distance: GoalDistance::C25k,
         weekly_sets: 0,
@@ -46,7 +46,7 @@ fn c25k_profile() -> Profile {
 }
 
 /// The first line of each run day in the week strip.
-fn runs(app: &Engine, model: &Model) -> Vec<String> {
+pub(super) fn runs(app: &Engine, model: &Model) -> Vec<String> {
     app.view(model)
         .week_plan
         .iter()
@@ -56,7 +56,7 @@ fn runs(app: &Engine, model: &Model) -> Vec<String> {
 }
 
 /// The C25K strip of a plan whose first `weeks` weeks were all completed.
-fn c25k_after(weeks: i64) -> (Engine, Model) {
+pub(super) fn c25k_after(weeks: i64) -> (Engine, Model) {
     let (app, mut model) = planned_on(c25k_profile(), [], POS_MON);
     for w in 0..weeks {
         for d in [0, 2, 4] {
@@ -69,7 +69,7 @@ fn c25k_after(weeks: i64) -> (Engine, Model) {
     (app, model)
 }
 
-fn hybrid_calis_profile() -> Profile {
+pub(super) fn hybrid_calis_profile() -> Profile {
     Profile {
         resistance_modality: ResistanceModality::Calisthenics,
         lift_goal: LiftGoal::Hypertrophy,
@@ -87,7 +87,7 @@ fn hybrid_calis_profile() -> Profile {
 
 /// Log the planned work of every session in the week of `monday` (each day
 /// with today set to it).
-fn do_week(app: &Engine, model: &mut Model, monday: i64, skip: &[i64]) {
+pub(super) fn do_week(app: &Engine, model: &mut Model, monday: i64, skip: &[i64]) {
     for d in monday..monday + 7 {
         set_today(app, model, d);
         if skip.contains(&(d - monday)) {
@@ -672,7 +672,8 @@ fn a_week_held_on_monday_counts_what_was_done_after() {
 }
 
 /// A race date places the recovery weeks by the calendar, so a break crosses
-/// several of them; none may move the plan on.
+/// several of them; none may move the runs on. Past 8 weeks the lifting block starts
+/// over (Table 3.4b).
 #[test]
 fn a_long_break_does_not_advance_a_dated_race_plan() {
     let p = Profile {
@@ -691,11 +692,11 @@ fn a_long_break_does_not_advance_a_dated_race_plan() {
     for w in 1..14 {
         set_today(&app, &mut model, POS_MON + 7 * w);
         let days = LoggedDays::new(&model, &RunFacts::new(&model.runs));
-        assert_eq!(
-            plan_week_index(&model, &days, POS_MON + 7 * w),
-            Some(1),
-            "week {w}"
-        );
+        let at = plan_week_on(&model, &days, POS_MON + 7 * w).expect("a plan week");
+        // The last lift falls in week 0, so the ninth Monday after it is past
+        // the 8 weeks.
+        let block = if w < 9 { 1 } else { 0 };
+        assert_eq!((at.runs, at.block), (1, block), "week {w}");
     }
 }
 
@@ -783,8 +784,8 @@ fn one_run_after_a_sunday_start_does_not_finish_couch_to_5k_week_one() {
     assert_eq!(runs(&app, &model), vec![first; 3]);
 }
 
-/// A break leaves Couch to 5K at the week it had reached, so the card promises
-/// no lighter restart; next to it, only the lifting restarts lighter.
+/// A break of up to 8 weeks leaves Couch to 5K at the week it had reached, so
+/// the card promises no lighter restart; next to it, only the lifting restarts lighter.
 #[test]
 fn no_lighter_restart_is_promised_for_couch_to_5k() {
     let note = |p: Profile| {

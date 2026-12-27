@@ -36,6 +36,8 @@ class TodayLogicTest : PlatformTest() {
         // A reported illness removes only that report, not every readiness input.
         assertEquals(HoldAction.RemoveIllness, holdAction(HoldReason.Illness, SafetyTier.Illness))
         assertEquals(HoldAction.RemovePain, holdAction(HoldReason.Pain, SafetyTier.Pain))
+        // The weekly check-in raised it, so clearing today's readings would not end it.
+        assertEquals(HoldAction.DeleteWeeklyCheckin, holdAction(HoldReason.Overtraining, SafetyTier.MedicalReferral))
         assertEquals(HoldAction.ClearReadiness, holdAction(HoldReason.MedicalSignal, SafetyTier.MedicalReferral))
     }
 
@@ -115,7 +117,7 @@ class TodayLogicTest : PlatformTest() {
         // A plain pregnancy's card carries the activity reference; the other
         // health answers' cards name the answer behind the generic banner line.
         assertFalse(bannerStatesHold(HoldReason.Pregnancy, SafetyTier.MedicalReferral, pregnancyWarning = false))
-        for (reason in listOf(HoldReason.Parq, HoldReason.Symptomatic, HoldReason.InjuryRehab, HoldReason.Reds, HoldReason.MedicalSignal)) {
+        for (reason in listOf(HoldReason.Parq, HoldReason.Symptomatic, HoldReason.InjuryRehab, HoldReason.Reds, HoldReason.Overtraining, HoldReason.MedicalSignal)) {
             assertFalse(bannerStatesHold(reason, SafetyTier.MedicalReferral, pregnancyWarning = false), reason.wire)
         }
     }

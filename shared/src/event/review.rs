@@ -99,7 +99,7 @@ pub struct SessionReview {
     #[review(weekly)]
     pub mrv_sign_cluster: bool,
     /// Weeks of unexplained performance decline (safety-042 / autoreg-042
-    /// NFOR triggers; both need ≥2).
+    /// NFOR triggers; both need ≥2). `Some(0)`: asked and answered no.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[review(weekly)]
     pub decline_weeks: Option<u8>,

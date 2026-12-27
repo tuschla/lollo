@@ -3,6 +3,7 @@
 //! detraining taper) feeding the long run and interval structure.
 
 use super::*;
+use crate::plan::PlanWeek;
 
 fn planned_long_run_summary(model: &Model) -> String {
     planned_long_run_item(model).summary
@@ -122,11 +123,13 @@ fn a_race_ten_days_out_synthesizes_a_taper_week() {
         week_start_epoch_day: Some(PLAN_MONDAY),
         ..Default::default()
     };
-    let prog = crate::plan::synthesize(&PlanProfile::new(&p), &anchors, 3).expect("a plan");
+    let prog =
+        crate::plan::synthesize(&PlanProfile::new(&p), &anchors, PlanWeek::at(3)).expect("a plan");
     assert_eq!(prog.mesocycle.phase, MesoPhase::Taper);
     // Without the date the same week is an ordinary rolling-cycle week.
     p.goal_race_epoch_day = None;
-    let prog = crate::plan::synthesize(&PlanProfile::new(&p), &anchors, 3).expect("a plan");
+    let prog =
+        crate::plan::synthesize(&PlanProfile::new(&p), &anchors, PlanWeek::at(3)).expect("a plan");
     assert_ne!(prog.mesocycle.phase, MesoPhase::Taper);
 }
 

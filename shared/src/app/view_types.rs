@@ -1126,7 +1126,11 @@ pub enum HoldReason {
     Illness,
     /// A pain report that stops training.
     Pain,
-    /// Another medical red flag (cardiac, bone stress) or an overtraining referral.
+    /// A weekly check-in that reports weeks of unexplained lower performance
+    /// (safety-042, autoreg-042). It ends with a later weekly check-in that no
+    /// longer does, or by deleting this one.
+    Overtraining,
+    /// Another medical red flag (cardiac, bone stress).
     MedicalSignal,
 }
 

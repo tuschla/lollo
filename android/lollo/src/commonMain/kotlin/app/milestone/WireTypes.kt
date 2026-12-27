@@ -141,6 +141,11 @@ object CoreConstants {
      *  referrals fire (safety-042, autoreg-042).
      */
     const val NFOR_DECLINE_WEEKS: Int = 2
+    /**
+     * Of tiredness, low mood and worse sleep, how many alongside the decline
+     *  raise the overreaching referral (autoreg-042).
+     */
+    const val NFOR_MIN_DOMAINS: Int = 2
 }
 
 /** The muscles the core's hypertrophy landmarks cover, by the name a
@@ -854,7 +859,7 @@ sealed interface Event {
         @SerialName("mrv_sign_cluster") @EncodeDefault(EncodeDefault.Mode.NEVER) val mrvSignCluster: Boolean = false,
         /**
          * Weeks of unexplained performance decline (safety-042 / autoreg-042
-         * NFOR triggers; both need ≥2).
+         * NFOR triggers; both need ≥2). `Some(0)`: asked and answered no.
          */
         @SerialName("decline_weeks") @EncodeDefault(EncodeDefault.Mode.NEVER) val declineWeeks: Int? = null,
         /**
@@ -1077,7 +1082,7 @@ sealed interface Event {
         @SerialName("mrv_sign_cluster") @EncodeDefault(EncodeDefault.Mode.NEVER) val mrvSignCluster: Boolean = false,
         /**
          * Weeks of unexplained performance decline (safety-042 / autoreg-042
-         * NFOR triggers; both need ≥2).
+         * NFOR triggers; both need ≥2). `Some(0)`: asked and answered no.
          */
         @SerialName("decline_weeks") @EncodeDefault(EncodeDefault.Mode.NEVER) val declineWeeks: Int? = null,
         /**
@@ -2798,7 +2803,14 @@ enum class HoldReason {
     /** A pain report that stops training. */
     @SerialName("pain")
     Pain,
-    /** Another medical red flag (cardiac, bone stress) or an overtraining referral. */
+    /**
+     * A weekly check-in that reports weeks of unexplained lower performance
+     * (safety-042, autoreg-042). It ends with a later weekly check-in that no
+     * longer does, or by deleting this one.
+     */
+    @SerialName("overtraining")
+    Overtraining,
+    /** Another medical red flag (cardiac, bone stress). */
     @SerialName("medical_signal")
     MedicalSignal,
     ;
@@ -2815,6 +2827,7 @@ enum class HoldReason {
             AcuteIllnessProfile -> "acute_illness_profile"
             Illness -> "illness"
             Pain -> "pain"
+            Overtraining -> "overtraining"
             MedicalSignal -> "medical_signal"
         }
 }

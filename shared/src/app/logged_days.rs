@@ -3,13 +3,17 @@
 //! its planned lifting deload days).
 
 use crate::app::format::monday_of;
-use crate::app::model::{LoggedRun, LoggedSet, Model, profile_for_day};
+use crate::app::model::{LoggedRun, LoggedSet, Model, profile_for_day, stated_since};
 use crate::app::plan_views::Discipline;
 use crate::app::run_metrics::RunFacts;
 use crate::day::{DAY_SEC, is_undated};
+use crate::individualization::FRESH_START_WEEKS;
+use crate::plan::PlanWeek;
 use crate::profile::{PlanProfile, Profile, WeekShape};
 use crate::running::GoalDistance;
 use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 /// A set logged before this local time of day (04:00) may still belong to the
 /// previous evening's session.
@@ -78,9 +82,9 @@ pub(in crate::app) struct LoggedDays {
     /// Per-run session day (its start day), aligned to `model.runs`.
     pub(super) runs: Vec<Option<i64>>,
     /// Distinct days with lifting / running, indexed by `consistency::Discipline`.
-    pub(super) by_discipline: [std::collections::BTreeSet<i64>; 2],
+    pub(super) by_discipline: [BTreeSet<i64>; 2],
     /// Distinct days with any logged training.
-    pub(super) active: std::collections::BTreeSet<i64>,
+    pub(super) active: BTreeSet<i64>,
     /// The view's plan-week records through today's week, built on first use
     /// ([`LoggedDays::plan_weeks`]).
     plan_weeks: std::cell::OnceCell<Option<PlanWeeks>>,
@@ -91,7 +95,7 @@ impl LoggedDays {
         let offset = model.today_utc_offset_sec;
         let sets = attribute_session_days(&model.sets, offset);
         let runs = attribute_run_days(&model.runs, facts, offset);
-        let by_discipline: [std::collections::BTreeSet<i64>; 2] = [
+        let by_discipline: [BTreeSet<i64>; 2] = [
             sets.iter().flatten().copied().collect(),
             runs.iter().flatten().copied().collect(),
         ];
@@ -126,58 +130,219 @@ impl LoggedDays {
 /// integers.
 const WEEK_ADVANCE_SHARE: (usize, usize) = (2, 3);
 
-/// The plan's block position (0-based) for the week whose Monday is
-/// `week_monday`: the number of EARLIER plan weeks that were completed. The
+/// How far the plan has advanced (0-based) in the week whose Monday is
+/// `week_monday`: the number of EARLIER plan weeks that were completed since the
+/// plan last started over ([`Restarts`]). The
 /// plan moves forward by completed work, not the calendar: a week with fewer
 /// than [`WEEK_ADVANCE_SHARE`] of its planned sessions done is repeated,
 /// without penalty (ADH-PROGRESS-001). A partial first week (the plan started
 /// mid-week) and a planned lighter week ([`crate::plan::lighter_week`]) always
 /// count; a week a health answer held throughout never does. `None` without a plan request + profile. This is
-/// the SAME index `build_plan_views` periodizes on, exposed so the weekly
+/// the SAME position `build_plan_views` periodizes on, exposed so the weekly
 /// report can align a logged week to the plan and tell whether it was the
 /// planned recovery week.
-pub(in crate::app) fn plan_week_index(
+pub(in crate::app) fn plan_week_on(
     model: &Model,
     days: &LoggedDays,
     week_monday: i64,
-) -> Option<u32> {
-    after_weeks_before(model, days, week_monday, PlanWeekRecord::next_index)
+) -> Option<PlanWeek> {
+    position(
+        model,
+        days,
+        week_monday,
+        |r| r.week,
+        PlanWeekRecord::next_week,
+    )
 }
 
 /// The Couch to 5K programme weeks finished before the week of `week_monday`
-/// (0 without a plan): the weeks that had enough of the programme's runs.
+/// (0 without a plan): the weeks that had enough of the programme's runs, since
+/// the programme last started over.
 pub(in crate::app) fn c25k_weeks_done(model: &Model, days: &LoggedDays, week_monday: i64) -> u32 {
-    after_weeks_before(model, days, week_monday, PlanWeekRecord::next_c25k_weeks).unwrap_or(0)
+    position(
+        model,
+        days,
+        week_monday,
+        |r| r.c25k_weeks,
+        PlanWeekRecord::next_c25k_weeks,
+    )
+    .unwrap_or(0)
 }
 
-/// `count` of the last plan week before `week_monday` (0 before the first);
-/// `None` without a plan request + profile.
-fn after_weeks_before(
+/// What `own` reads off the record of `week_monday`, or `next` off the last one
+/// before it where the records end earlier; the default before the first plan
+/// week, `None` without a plan request + profile.
+fn position<T: Default>(
     model: &Model,
     days: &LoggedDays,
     week_monday: i64,
-    count: impl Fn(&PlanWeekRecord) -> u32,
-) -> Option<u32> {
+    own: impl Fn(&PlanWeekRecord) -> T,
+    next: impl Fn(&PlanWeekRecord) -> T,
+) -> Option<T> {
     let start = model.plan_request?.start_epoch_day;
     let weeks = days.plan_weeks(model)?;
-    if week_monday <= weeks.through_monday {
-        return Some(weeks.before(week_monday).last().map_or(0, count));
+    let after = week_monday.saturating_add(7);
+    let read = |records: &[PlanWeekRecord]| {
+        records.last().map_or_else(T::default, |r| {
+            if r.monday == week_monday {
+                own(r)
+            } else {
+                next(r)
+            }
+        })
+    };
+    if after <= weeks.through_monday {
+        return Some(read(weeks.before(after)));
     }
-    let records = plan_week_records(model, days, model.profile()?, start, week_monday);
-    Some(records.last().map_or(0, count))
+    Some(read(&plan_week_records(
+        model,
+        days,
+        model.profile()?,
+        start,
+        after,
+    )))
+}
+
+/// A stretch without one discipline that is longer than Table 3.4b scales
+/// ([`FRESH_START_WEEKS`]).
+struct LongBreak {
+    /// The day it starts the count over: the first one with more than
+    /// [`FRESH_START_WEEKS`] full weeks off behind it, or a later Monday
+    /// ([`Restarts::new`]).
+    restarts_on: i64,
+    /// The day the discipline was trained again; `None` while the break runs.
+    back: Option<i64>,
+}
+
+impl LongBreak {
+    /// From one training day to the first day past the limit: the full weeks
+    /// off lie between the two (`anchors::off_weeks`), and one more day off.
+    const PASSED_AFTER_DAYS: i64 = FRESH_START_WEEKS as i64 * 7 + 2;
+
+    /// The long breaks between the training days `days` and after the last one.
+    fn all(days: &BTreeSet<i64>) -> Vec<Self> {
+        let next = days.iter().skip(1).copied().map(Some).chain([None]);
+        days.iter()
+            .zip(next)
+            .map(|(&last, back)| Self {
+                restarts_on: last.saturating_add(Self::PASSED_AFTER_DAYS),
+                back,
+            })
+            .filter(|b| b.back.is_none_or(|back| back >= b.restarts_on))
+            .collect()
+    }
+}
+
+/// What starts the plan, or Couch to 5K, over at week 1 (File 08 Table 3.4b,
+/// past 8 weeks off): a break in the log, or one declared in the profile. Weeks
+/// a health answer held have no training, so they are breaks in the log.
+struct Restarts {
+    /// Breaks from strength training: they restart the plan of a profile that
+    /// lifts, its rolling run weeks included.
+    strength: Vec<LongBreak>,
+    /// Breaks from running: they restart Couch to 5K.
+    running: Vec<LongBreak>,
+    /// The days training resumed after a declared break: both restart.
+    declared: Vec<i64>,
+}
+
+impl Restarts {
+    fn new(model: &Model, days: &LoggedDays) -> Self {
+        let mut strength = LongBreak::all(&days.by_discipline[Discipline::Sets as usize]);
+        // Someone who kept running finishes the week under way as planned: new
+        // sessions in the middle of a lighter week would add distance to it.
+        for b in &mut strength {
+            let monday = monday_of(b.restarts_on);
+            if days.active.range(monday..b.restarts_on).next().is_some() {
+                b.restarts_on = monday.saturating_add(7);
+            }
+        }
+        Self {
+            strength,
+            running: LongBreak::all(&days.by_discipline[Discipline::Run as usize]),
+            declared: declared_returns(model),
+        }
+    }
+
+    /// Whether Couch to 5K starts over in `week`: a break from running passes the
+    /// limit in it. The programme moves by its runs alone, so it is still at
+    /// week 1 when the runner is back.
+    fn c25k_in(&self, week: &Range<i64>) -> bool {
+        self.running.iter().any(|b| week.contains(&b.restarts_on))
+            || self.declared.iter().any(|d| week.contains(d))
+    }
+
+    /// Whether the plan starts over in `week`: the break from strength training
+    /// passes the limit in it, or ended in the week before, `previous`, when
+    /// runs alone had moved the plan off week 1 by then.
+    fn plan_in(&self, week: &Range<i64>, previous: Option<&PlanWeekRecord>) -> bool {
+        let back_late = |b: &LongBreak| {
+            previous.is_some_and(|p| {
+                p.week.block != 0
+                    && b.back
+                        .is_some_and(|d| (p.monday..p.monday.saturating_add(7)).contains(&d))
+            })
+        };
+        self.strength
+            .iter()
+            .any(|b| week.contains(&b.restarts_on) || back_late(b))
+            || self.declared.iter().any(|d| week.contains(d))
+    }
+}
+
+/// The return days of the breaks longer than [`FRESH_START_WEEKS`] the profile
+/// history declares, ascending. A statement counts once it stood at the end of a
+/// week (or stands now), so an answer corrected right away starts nothing over;
+/// one cleared later keeps the restart it caused. The latest statement of a
+/// return day decides its length.
+fn declared_returns(model: &Model) -> Vec<i64> {
+    let history = &model.profile_history;
+    let mut long: BTreeMap<i64, bool> = BTreeMap::new();
+    for (i, p) in history.iter().enumerate() {
+        let (Some(weeks), Some(Some(stated))) = (p.weeks_off, p.declared_layoff_return()) else {
+            continue;
+        };
+        let replaced = history.get(i + 1).and_then(|n| n.effective_from_epoch_day);
+        let from = p.effective_from_epoch_day;
+        if let (Some(from), Some(replaced)) = (from, replaced)
+            && replaced < monday_of(from).saturating_add(7)
+        {
+            continue;
+        }
+        // Without its own date the return is the day the answer was first given,
+        // not the day of a later edit that repeats it.
+        let back = p
+            .layoff_returned_epoch_day
+            .or_else(|| stated_since(model, p, |q| q.weeks_off))
+            .unwrap_or(stated);
+        long.insert(back, weeks > f64::from(FRESH_START_WEEKS));
+    }
+    long.into_iter()
+        .filter(|(_, l)| *l)
+        .map(|(d, _)| d)
+        .collect()
 }
 
 /// How far back plan weeks are scored (20 years): bounds the per-view work
 /// for a corrupt far-future `today`.
 const MAX_TRACKED_WEEKS: i64 = 1_040;
 
-/// One finished plan week: planned vs done, and whether it moved the plan on.
+/// One plan week: planned vs done, and whether it moved the plan on.
 pub(super) struct PlanWeekRecord {
     pub(super) monday: i64,
-    /// The plan's block position that week: the earlier weeks that advanced it.
-    pub(super) index: u32,
-    /// The Couch to 5K weeks finished before this one.
+    /// Where the plan stood that week: the earlier weeks that advanced it since
+    /// it last started over.
+    pub(super) week: PlanWeek,
+    /// Every earlier week that advanced the plan, restarts aside: what the runs
+    /// of a race-dated week count.
+    advanced_weeks: u32,
+    /// The Couch to 5K weeks finished before this one, since the programme last
+    /// started over.
     pub(super) c25k_weeks: u32,
+    /// A long break took the plan back to week 1 this week.
+    pub(super) plan_restarted: bool,
+    /// A long break took Couch to 5K back to week 1 this week.
+    pub(super) c25k_restarted: bool,
     pub(super) done: WeekShape,
     pub(super) planned: WeekShape,
     /// The plan started mid-way through this week.
@@ -191,15 +356,12 @@ pub(super) struct PlanWeekRecord {
 }
 
 impl PlanWeekRecord {
-    /// The block position after this week.
-    fn next_index(&self) -> u32 {
-        self.index.saturating_add(u32::from(self.advanced))
+    /// Where the plan stands after this week.
+    fn next_week(&self) -> PlanWeek {
+        self.week.ahead(u32::from(self.advanced))
     }
 
-    /// The Couch to 5K weeks finished after this week, which every reader of the
-    /// programme's position counts from. A break takes none of them back yet:
-    /// Table 3.4b (08-individualization-safety.md) names no programme week to
-    /// return to. Once that is decided, the step back belongs here.
+    /// The Couch to 5K weeks finished after this week.
     pub(super) fn next_c25k_weeks(&self) -> u32 {
         self.c25k_weeks
             .saturating_add(u32::from(self.c25k == Some(true)))
@@ -214,7 +376,7 @@ impl PlanWeekRecord {
 }
 
 /// A view's plan-week records: every week of the active plan before
-/// `through_monday` (next week's Monday, so this week's own record is the
+/// `through_monday` (the Monday after next, so next week's record is the
 /// last; none without a plan), and the planned lifting deload days.
 pub(super) struct PlanWeeks {
     through_monday: i64,
@@ -264,7 +426,7 @@ pub(super) fn build_plan_weeks(model: &Model, days: &LoggedDays) -> Option<PlanW
     let today = model
         .today_or_plan_start()
         .or_else(|| model.past_plans.last().map(|&(_, end)| end))?;
-    let through_monday = monday_of(today).saturating_add(7);
+    let through_monday = monday_of(today).saturating_add(14);
     let records = active.map_or_else(Vec::new, |start| {
         plan_week_records(model, days, profile, start, through_monday)
     });
@@ -300,14 +462,14 @@ fn push_deload_days(
         for day in (r.monday..r.monday.saturating_add(7)).filter(|d| span.contains(d)) {
             let p = profile_for_day(model, day);
             let pp = PlanProfile::new(p.as_deref().unwrap_or(profile));
-            if crate::plan::lift_deload_week(&pp, r.index, r.monday) {
+            if crate::plan::lift_deload_week(&pp, r.week, r.monday) {
                 out.push(day);
             }
         }
     }
 }
 
-/// Every finished week of the plan starting `start`, up to, not including,
+/// Every week of the plan starting `start`, up to, not including,
 /// the week of `week_monday`. "Planned" is the week as laid out
 /// ([`crate::plan::planned_week`]) for the profile in force on its first day
 /// without a health hold (else `profile`); "done" counts the days with lifting
@@ -326,50 +488,73 @@ fn plan_week_records(
         .saturating_sub(start_monday)
         .div_euclid(7)
         .clamp(0, MAX_TRACKED_WEEKS);
-    let mut index = 0u32;
-    let mut c25k_weeks = 0u32;
-    (0..weeks)
-        .map(|w| {
-            let monday = start_monday.saturating_add(w * 7);
-            let (day_profile, held) = week_profile(model, profile, monday);
-            let pp = PlanProfile::new(&day_profile);
-            let planned = crate::plan::planned_week(&pp, index, monday, start);
-            let trained = |k: Discipline| {
-                days.by_discipline[k as usize]
-                    .range(monday.max(start)..monday.saturating_add(7))
-                    .count()
-            };
-            let done = WeekShape {
-                lift_days: trained(Discipline::Sets).min(planned.lift_days),
-                run_days: trained(Discipline::Run).min(planned.run_days),
-            };
-            let partial = monday < start;
-            let advanced = pp.withheld().is_none()
-                && (partial
-                    || crate::plan::lighter_week(&pp, index, monday)
-                    || enough_done(done.total(), planned.total()));
-            // Every Couch to 5K week needs two of its three runs, the partial
-            // first one included (12-adherence.md:43).
-            let c25k = (pp.withheld().is_none()
-                && pp.runs()
-                && day_profile.goal_distance == GoalDistance::C25k)
-                .then(|| enough_done(done.run_days, pp.shape().run_days));
-            let r = PlanWeekRecord {
-                monday,
-                index,
-                c25k_weeks,
-                done,
-                planned,
-                partial,
-                held,
-                advanced,
-                c25k,
-            };
-            index = r.next_index();
-            c25k_weeks = r.next_c25k_weeks();
-            r
-        })
-        .collect()
+    let restarts = Restarts::new(model, days);
+    let today = model.today_or_plan_start();
+    let mut records: Vec<PlanWeekRecord> = Vec::with_capacity(weeks as usize);
+    for w in 0..weeks {
+        let monday = start_monday.saturating_add(w * 7);
+        // A break passes its limit on a day of the week, so this week and a
+        // week ahead are read as of today and of their Monday.
+        let next_monday = monday.saturating_add(7);
+        let seen = monday..today.map_or(next_monday, |t| {
+            next_monday.min(t.max(monday).saturating_add(1))
+        });
+        let previous = records.last();
+        let (day_profile, held) = week_profile(model, profile, monday);
+        let pp = PlanProfile::new(&day_profile);
+        let before = previous.map_or(PlanWeek::default(), PlanWeekRecord::next_week);
+        let advanced_weeks = previous.map_or(0, |p| {
+            p.advanced_weeks.saturating_add(u32::from(p.advanced))
+        });
+        let c25k_before = previous.map_or(0, PlanWeekRecord::next_c25k_weeks);
+        let plan_restarted = before.block > 0 && pp.lifts() && restarts.plan_in(&seen, previous);
+        let c25k_restarted = c25k_before > 0 && restarts.c25k_in(&seen);
+        let block = if plan_restarted { 0 } else { before.block };
+        let week = PlanWeek {
+            block,
+            runs: if crate::plan::race_dated(&pp, monday) {
+                advanced_weeks
+            } else {
+                block
+            },
+        };
+        let planned = crate::plan::planned_week(&pp, week, monday, start);
+        let trained = |k: Discipline| {
+            days.by_discipline[k as usize]
+                .range(monday.max(start)..monday.saturating_add(7))
+                .count()
+        };
+        let done = WeekShape {
+            lift_days: trained(Discipline::Sets).min(planned.lift_days),
+            run_days: trained(Discipline::Run).min(planned.run_days),
+        };
+        let partial = monday < start;
+        let advanced = pp.withheld().is_none()
+            && (partial
+                || crate::plan::lighter_week(&pp, week, monday)
+                || enough_done(done.total(), planned.total()));
+        // Every Couch to 5K week needs two of its three runs, the partial
+        // first one included (12-adherence.md:43).
+        let c25k = (pp.withheld().is_none()
+            && pp.runs()
+            && day_profile.goal_distance == GoalDistance::C25k)
+            .then(|| enough_done(done.run_days, pp.shape().run_days));
+        records.push(PlanWeekRecord {
+            monday,
+            week,
+            advanced_weeks,
+            c25k_weeks: if c25k_restarted { 0 } else { c25k_before },
+            plan_restarted,
+            c25k_restarted,
+            done,
+            planned,
+            partial,
+            held,
+            advanced,
+            c25k,
+        });
+    }
+    records
 }
 
 /// Whether `done` of `planned` sessions finish a plan week

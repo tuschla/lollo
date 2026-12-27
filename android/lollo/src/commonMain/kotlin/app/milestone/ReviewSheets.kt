@@ -17,6 +17,11 @@ import app.milestone.resources.log_clinical_bone_ctx
 import app.milestone.resources.log_clinical_bone_q
 import app.milestone.resources.log_clinical_compulsive_ctx
 import app.milestone.resources.log_clinical_compulsive_q
+import app.milestone.resources.log_clinical_decline_ctx
+import app.milestone.resources.log_clinical_decline_lighter_week
+import app.milestone.resources.log_clinical_decline_q
+import app.milestone.resources.log_clinical_decline_signs
+import app.milestone.resources.log_clinical_decline_tired
 import app.milestone.resources.log_clinical_reds_ctx
 import app.milestone.resources.log_clinical_reds_q_any
 import app.milestone.resources.log_clinical_reds_q_female
@@ -203,14 +208,16 @@ internal fun weeklyAllClear(observedAt: Long): Event.SubmitWeeklyCheckin = Event
     overtrainingSigns = OvertrainingSigns(),
     failedKeySessions = 0,
     rpeLoadGapSessions = 0,
+    declineWeeks = 0,
     observedAt = observedAt,
 )
 
 /**
  * Weekly check-in: the whole-week counts, the four listed overtraining signs with
  * how long they've lasted, and the clinical screens (disordered exercise, bone
- * pain, the RED-S low-energy question). Each clinical item is a plain question
- * with a sentence on why it's asked, because all three are medical-referral
+ * pain, the RED-S low-energy question, an unexplained drop in performance). Each
+ * clinical item is a plain question
+ * with a sentence on why it's asked, because all of them are medical-referral
  * triggers; the answers reach the core's safety gates unchanged (HARD RULE 3).
  * Emits [Event.SubmitWeeklyCheckin]; while one is in force ([checkinPresent]) a
  * "Clear weekly check-in" action sends [Event.ClearWeeklyCheckin] after a confirm.
@@ -236,6 +243,10 @@ fun WeeklyCheckinSheet(
     var reds by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var bonePain by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var compulsive by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var decline by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // Asked only under a "Yes" to the decline, and sent only with it.
+    var declineTired by rememberSaveable { mutableStateOf(false) }
+    var declineAfterLighterWeek by rememberSaveable { mutableStateOf(false) }
     var failedKeySessions by rememberSaveable { mutableStateOf<Int?>(null) }
     var rpeLoadGapSessions by rememberSaveable { mutableStateOf<Int?>(null) }
     // Bar-speed drop, typed on the keypad (m/s); empty = not measured, nothing sent.
@@ -259,7 +270,7 @@ fun WeeklyCheckinSheet(
     // Anything the user has said this week. A typed-then-emptied bar speed or an
     // unticked sign says nothing, and nothing is what an all-"no" Save would invent.
     val answered = signs.anyTicked || failedKeySessions != null || rpeLoadGapSessions != null ||
-        velocityText.isNotEmpty() || compulsive != null || bonePain != null || reds != null
+        velocityText.isNotEmpty() || compulsive != null || bonePain != null || reds != null || decline != null
     val dirty = answered || time.otherDay
     val savedMessage = stringResource(Res.string.log_weekly_saved)
     fun submit(checkin: Event.SubmitWeeklyCheckin) {
@@ -285,6 +296,10 @@ fun WeeklyCheckinSheet(
                     overtrainingSignalWeeks = if (signs.anyTicked) signWeeks else null,
                     // Whole-week deload triggers (autoreg-023/026/036); an
                     // unanswered count is omitted, never sent as 0.
+                    declineWeeks = decline?.let { if (it) CoreConstants.NFOR_DECLINE_WEEKS else 0 },
+                    suppressedWellnessDomains =
+                        if (decline == true) listOf(declineTired, lowMood, worseSleep).count { it } else null,
+                    despiteDeload = decline == true && declineAfterLighterWeek,
                     failedKeySessions = failedKeySessions,
                     rpeLoadGapSessions = rpeLoadGapSessions,
                     weeklyVelocityDropMS = if (velocityText.isEmpty()) null else velocityParsed,
@@ -413,6 +428,21 @@ fun WeeklyCheckinSheet(
                     context = stringResource(Res.string.log_clinical_reds_ctx),
                     checked = reds,
                 ) { reds = it }
+                RowHairline()
+                // safety-042 / autoreg-042: the decline itself, then what the two
+                // referrals need beside it. Mood and sleep are asked above.
+                ClinicalQuestion(
+                    question = stringResource(Res.string.log_clinical_decline_q, CoreConstants.NFOR_DECLINE_WEEKS),
+                    context = stringResource(Res.string.log_clinical_decline_ctx, CoreConstants.NFOR_MIN_DOMAINS),
+                    checked = decline,
+                ) { decline = it }
+                if (decline == true) {
+                    LabeledSwitchRow(stringResource(Res.string.log_clinical_decline_tired), declineTired) { declineTired = it }
+                    LabeledSwitchRow(stringResource(Res.string.log_clinical_decline_lighter_week), declineAfterLighterWeek) {
+                        declineAfterLighterWeek = it
+                    }
+                    Text(stringResource(Res.string.log_clinical_decline_signs), color = OnBgMuted, style = Type.Caption)
+                }
             }
         }
         ObservedAtRow(time.sec, withTime = false) { time.picked = it }
@@ -425,14 +455,19 @@ fun WeeklyCheckinSheet(
             )
         }
     }
-    if (confirmClear) ClearConfirmDialog(
-        title = stringResource(Res.string.log_weekly_clear_title),
-        message = stringResource(Res.string.log_weekly_clear_body),
-        confirmLabel = stringResource(Res.string.log_weekly_clear_confirm),
-        onDismiss = { confirmClear = false },
-        onClear = onClear,
-    )
+    if (confirmClear) DeleteWeeklyCheckinDialog(onDismiss = { confirmClear = false }, onDelete = onClear)
 }
+
+/** Confirms deleting the weekly check-in in force, from its sheet and from the
+ *  banner of a hold it raised. */
+@Composable
+internal fun DeleteWeeklyCheckinDialog(onDismiss: () -> Unit, onDelete: () -> Unit) = ClearConfirmDialog(
+    title = stringResource(Res.string.log_weekly_clear_title),
+    message = stringResource(Res.string.log_weekly_clear_body),
+    confirmLabel = stringResource(Res.string.log_weekly_clear_confirm),
+    onDismiss = onDismiss,
+    onClear = onDelete,
+)
 
 @Composable
 private fun WeekSessionCountScale(

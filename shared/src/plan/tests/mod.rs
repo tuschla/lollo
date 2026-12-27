@@ -22,6 +22,16 @@ mod hypertrophy;
 mod lift;
 mod run;
 
+/// [`super::synthesize`] with both sides `week` weeks in.
+fn synthesize(pp: &PlanProfile, anchors: &Anchors, week: u32) -> Option<Program> {
+    super::synthesize(pp, anchors, PlanWeek::at(week))
+}
+
+/// [`super::planned_recovery_week`] with both sides `week` weeks in.
+fn planned_recovery_week(pp: &PlanProfile, week: u32, monday: i64) -> bool {
+    super::planned_recovery_week(pp, PlanWeek::at(week), monday)
+}
+
 #[test]
 fn a_gate_blocks_synthesis() {
     let mut p = base_profile();

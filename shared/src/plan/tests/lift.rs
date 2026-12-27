@@ -951,7 +951,7 @@ fn a_week_the_meet_taper_misses_keeps_its_deload() {
             "meet {meet_after_monday} days after the deload week's Monday"
         );
         assert_eq!(
-            lift_deload_week(&PlanProfile::new(&p), deload_week, MON0),
+            lift_deload_week(&PlanProfile::new(&p), PlanWeek::at(deload_week), MON0),
             deload
         );
         if deload {

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.resources.Res
 import app.milestone.resources.activity_minutes_invalid
+import app.milestone.resources.log_clinical_decline_ctx
+import app.milestone.resources.log_clinical_decline_q
 import app.milestone.resources.log_decoupling_hint
 import app.milestone.resources.log_protein_deficit_only
 import app.milestone.resources.log_switch_masters
@@ -95,6 +97,19 @@ class CoreThresholdCopyTest {
         assertEquals("Less than a week", getPluralString(Res.plurals.log_weekly_signs_lt1, OvertrainingWeeksMinQuantity, minWeeks))
         assertEquals("1–2 weeks", getString(Res.string.log_weekly_signs_1to2, minWeeks, nforWeeks))
         assertEquals("More than 2 weeks", getString(Res.string.log_weekly_signs_gt2, nforWeeks))
+    }
+
+    @Test
+    fun declineQuestionStatesTheCoreWeeksAndSigns() = runBlocking {
+        assertEquals(
+            "Has your performance been down for 2 weeks or more with no clear cause?",
+            getString(Res.string.log_clinical_decline_q, CoreConstants.NFOR_DECLINE_WEEKS),
+        )
+        assertEquals(
+            "If yes along with 2 of tiredness, low mood and worse sleep, or with one of them after a lighter week, " +
+                "training pauses. See a doctor.",
+            getString(Res.string.log_clinical_decline_ctx, CoreConstants.NFOR_MIN_DOMAINS),
+        )
     }
 
     @Test

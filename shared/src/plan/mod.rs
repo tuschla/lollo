@@ -70,6 +70,43 @@ fn lift_cycle_len(pp: &PlanProfile) -> u8 {
     }
 }
 
+/// How many weeks each side of the plan has advanced (completion-gated,
+/// ADH-PROGRESS-001).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct PlanWeek {
+    /// Weeks of the block, counted again from 0 when a long break restarts the
+    /// plan.
+    pub block: u32,
+    /// Weeks the run side periodizes on: `block`, except that a dated race
+    /// plan's runs keep counting through a restart, because the race date
+    /// places their weeks (RUN-PERIOD-001).
+    pub runs: u32,
+}
+
+impl PlanWeek {
+    /// Both sides `weeks` weeks in.
+    pub const fn at(weeks: u32) -> Self {
+        Self {
+            block: weeks,
+            runs: weeks,
+        }
+    }
+
+    pub(crate) fn ahead(self, weeks: u32) -> Self {
+        Self {
+            block: self.block.saturating_add(weeks),
+            runs: self.runs.saturating_add(weeks),
+        }
+    }
+
+    fn back(self, weeks: u32) -> Self {
+        Self {
+            block: self.block.saturating_sub(weeks),
+            runs: self.runs.saturating_sub(weeks),
+        }
+    }
+}
+
 /// Where a plan week sits in the lifting block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BlockPosition {
@@ -82,22 +119,22 @@ pub struct BlockPosition {
     pub recovery: bool,
 }
 
-/// Where `week_index` sits in the lifting block. The single source for the
+/// Where `block_week` ([`PlanWeek::block`]) sits in the lifting block. The single source for the
 /// lift builders and the program summary. A running-led hybrid holds week 1
 /// (maintenance dose, no set ramp: HYB-MAINT-001, and HYB-TENDON-001's
 /// "progress one side, hold the other"). A linear novice (no calendar deload)
 /// keeps counting weeks; `strength::pct_for_week` holds the band cap
 /// (STR-PCTPROG-001).
-pub fn lift_block_position(pp: &PlanProfile, week_index: u32) -> BlockPosition {
+pub fn lift_block_position(pp: &PlanProfile, block_week: u32) -> BlockPosition {
     let block_weeks = LIFT_LOAD_WEEKS;
     let cycle_len = lift_cycle_len(pp);
-    let pos = (week_index % u32::from(cycle_len)) as u8;
+    let pos = (block_week % u32::from(cycle_len)) as u8;
     let recovery = pos == block_weeks;
     let linear = cycle_len == block_weeks && !uses_double_progression(pp);
     let week_in_block = if pp.hybrid_lead() == Some(HybridLead::Running) {
         1
     } else if linear {
-        u8::try_from(week_index.saturating_add(1)).unwrap_or(u8::MAX)
+        u8::try_from(block_week.saturating_add(1)).unwrap_or(u8::MAX)
     } else if recovery {
         block_weeks
     } else {
@@ -110,19 +147,23 @@ pub fn lift_block_position(pp: &PlanProfile, week_index: u32) -> BlockPosition {
     }
 }
 
-/// Whether plan week `week_index` is the last load week before the planned
+/// Whether plan week `week` is the last load week before the planned
 /// recovery week of the block the plan periodizes on: the lifting block for
 /// anyone who lifts ([`lift_block_position`]), else the running deload
 /// cadence (3:1, or 2:1 for masters / novices, RUN-DELOAD-001). A block of
 /// fewer than two load weeks has no such peak week.
-pub fn last_load_week(pp: &PlanProfile, week_index: u32) -> bool {
-    let (load_weeks, cycle_len) = if pp.lifts() {
-        (u32::from(LIFT_LOAD_WEEKS), u32::from(lift_cycle_len(pp)))
+pub fn last_load_week(pp: &PlanProfile, week: PlanWeek) -> bool {
+    let (index, load_weeks, cycle_len) = if pp.lifts() {
+        (
+            week.block,
+            u32::from(LIFT_LOAD_WEEKS),
+            u32::from(lift_cycle_len(pp)),
+        )
     } else {
         let load_weeks = pp.run_load_weeks();
-        (load_weeks, load_weeks + 1)
+        (week.runs, load_weeks, load_weeks + 1)
     };
-    load_weeks >= 2 && cycle_len > 0 && week_index % cycle_len == load_weeks - 1
+    load_weeks >= 2 && cycle_len > 0 && index % cycle_len == load_weeks - 1
 }
 
 /// Days from the week's Monday `week_start` to the meet when a barbell
@@ -156,7 +197,7 @@ fn is_lift_deload(pp: &PlanProfile, recovery: bool, taper_offset: Option<i64>) -
     pp.lifts() && recovery && taper_offset.is_none()
 }
 
-/// Whether plan week `week_index` (Monday `week_monday`) is the planned lifting
+/// Whether plan week `week` (Monday `week_monday`) is the planned lifting
 /// deload week `synthesize` lays out ([`is_lift_deload`]; the lift days a meet
 /// taper is judged on are the week placed from the profile alone,
 /// [`Anchors::profile_only`]). Its light sets are prescribed, not a
@@ -164,20 +205,20 @@ fn is_lift_deload(pp: &PlanProfile, recovery: bool, taper_offset: Option<i64>) -
 /// e1RM-decline gate leave them out (autoreg-022 reads e1RM at fixed RPE;
 /// HYP-DELOAD-RX-001 deloads from the working weight, 03-hypertrophy.md:395;
 /// HYP-DOUBLEPROG-001, :361-362).
-pub fn lift_deload_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool {
-    if pp.withheld().is_some() || !lift_block_position(pp, week_index).recovery {
+pub fn lift_deload_week(pp: &PlanProfile, week: PlanWeek, week_monday: i64) -> bool {
+    if pp.withheld().is_some() || !lift_block_position(pp, week.block).recovery {
         return false;
     }
     let taper_offset = meet_taper_offset(pp, Some(week_monday), || {
         let anchors = Anchors::profile_only(Some(week_monday), None);
-        let run = (pp.shape().run_days > 0).then(|| run_plan(pp, &anchors, week_index));
+        let run = (pp.shape().run_days > 0).then(|| run_plan(pp, &anchors, week));
         let (_, placement) = place(pp, &anchors, run.as_ref());
         placement.lifts.iter().map(|(d, _)| *d).collect()
     });
     is_lift_deload(pp, true, taper_offset)
 }
 
-/// Whether plan week `week_index` is a planned lighter week that lasts one
+/// Whether plan week `week` is a planned lighter week that lasts one
 /// calendar week however much of it was trained (HYP-DELOAD-RX-001,
 /// 03-hypertrophy.md:394 "Execute a deload as one week"), so it never repeats.
 /// Any other week needs its sessions done (12-adherence.md:42), a run recovery
@@ -185,32 +226,38 @@ pub fn lift_deload_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> 
 /// calendar places those, and a break crosses several. The two sides are never
 /// lighter in consecutive plan weeks, so a break moves the plan on by one week
 /// at most.
-pub fn lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool {
-    named_lighter_week(pp, week_index, week_monday)
-        && (lift_recovery_week(pp, week_index)
+pub fn lighter_week(pp: &PlanProfile, week: PlanWeek, week_monday: i64) -> bool {
+    named_lighter_week(pp, week, week_monday)
+        && (lift_recovery_week(pp, week)
             || run::race_days_out(pp.profile(), Some(week_monday)).is_none())
 }
 
-/// Whether the program calls plan week `week_index` a lighter one: the lifting
+/// Whether the program calls plan week `week` a lighter one: the lifting
 /// block's deload, or the run cycle's recovery week unless lifting leads, whose
 /// lifts keep their full sets that week (`program_phase_weeks`).
-pub fn named_lighter_week(pp: &PlanProfile, week_index: u32, week_monday: i64) -> bool {
-    lift_recovery_week(pp, week_index)
+pub fn named_lighter_week(pp: &PlanProfile, week: PlanWeek, week_monday: i64) -> bool {
+    lift_recovery_week(pp, week)
         || (pp.hybrid_lead() != Some(HybridLead::Lifting)
-            && run::recovery_week(pp, week_index, Some(week_monday)))
+            && run::recovery_week(pp, week.runs, Some(week_monday)))
 }
 
-fn lift_recovery_week(pp: &PlanProfile, week_index: u32) -> bool {
-    pp.lifts() && lift_block_position(pp, week_index).recovery
+fn lift_recovery_week(pp: &PlanProfile, week: PlanWeek) -> bool {
+    pp.lifts() && lift_block_position(pp, week.block).recovery
 }
 
-/// The lift and run days laid out in plan week `week_index` (Monday
+/// Whether a race date places the run weeks of the week starting `week_monday`
+/// (RUN-PERIOD-001).
+pub fn race_dated(pp: &PlanProfile, week_monday: i64) -> bool {
+    pp.runs() && run::race_days_out(pp.profile(), Some(week_monday)).is_some()
+}
+
+/// The lift and run days laid out in plan week `week` (Monday
 /// `week_monday`) of the plan started on `plan_start`: the profile's week shape,
 /// except that the days before the plan's start hold nothing and that a race week
 /// and a meet taper drop sessions; those weeks are counted as synthesized. Zero while the plan is withheld.
 pub fn planned_week(
     pp: &PlanProfile,
-    week_index: u32,
+    week: PlanWeek,
     week_monday: i64,
     plan_start: i64,
 ) -> WeekShape {
@@ -229,7 +276,7 @@ pub fn planned_week(
         ..Anchors::profile_only(Some(week_monday), None)
     };
     let mut shape = WeekShape::default();
-    for s in synthesize(pp, &anchors, week_index)
+    for s in synthesize(pp, &anchors, week)
         .iter()
         .flat_map(|p| &p.mesocycle.sessions)
         .filter(|s| i64::from(s.day) >= first_day)
@@ -250,12 +297,12 @@ pub fn planned_week(
 /// - lifting-led hybrids hold weekly km steady instead of ramping it
 ///   (HYB-MAINT-002 maintenance at held intensity; HYB-TENDON-001 progress one
 ///   side at a time) and, with no race goal, keep a single quality session.
-fn run_request(pp: &PlanProfile, week_index: u32) -> RunWeekRequest {
+fn run_request(pp: &PlanProfile, week: PlanWeek) -> RunWeekRequest {
     let run_days = pp.shape().run_days;
     let volume_scale = (run_days as f64 / pp.goal_table_run_days() as f64).min(1.0);
     let lift_leads = pp.hybrid_lead() == Some(HybridLead::Lifting);
     RunWeekRequest {
-        week_index,
+        week_index: week.runs,
         n_run_days: run_days,
         volume_scale,
         hold_volume: lift_leads,
@@ -264,22 +311,22 @@ fn run_request(pp: &PlanProfile, week_index: u32) -> RunWeekRequest {
     }
 }
 
-/// The run side of plan week `week_index` ([`run_week_plan`]). A taper week
+/// The run side of plan week `week` ([`run_week_plan`]). A taper week
 /// cuts from the last full load week as it was prescribed: that week, `k`
 /// weeks back, is replayed through the same plan, lift days and placement
 /// ([`load_week_km`]).
-fn run_plan(pp: &PlanProfile, anchors: &Anchors, week_index: u32) -> RunWeekPlan {
-    run_week_plan(pp, anchors, &run_request(pp, week_index), &|k| {
-        load_week_km(pp, anchors, week_index, k)
+fn run_plan(pp: &PlanProfile, anchors: &Anchors, week: PlanWeek) -> RunWeekPlan {
+    run_week_plan(pp, anchors, &run_request(pp, week), &|k| {
+        load_week_km(pp, anchors, week, k)
     })
 }
 
-/// The run km prescribed in plan week `week_index − back` (Monday `back`
+/// The run km prescribed in plan week `week` minus `back` (Monday `back`
 /// weeks earlier, the weekly-km history seen from there). Only taper weeks
 /// ask, for their last load week, which is no taper, so this recurses once.
-fn load_week_km(pp: &PlanProfile, anchors: &Anchors, week_index: u32, back: u32) -> f64 {
+fn load_week_km(pp: &PlanProfile, anchors: &Anchors, week: PlanWeek, back: u32) -> f64 {
     let anchors = anchors.weeks_back(back);
-    let plan = run_plan(pp, &anchors, week_index.saturating_sub(back));
+    let plan = run_plan(pp, &anchors, week.back(back));
     let (_, placement) = place(pp, &anchors, Some(&plan));
     prescribed_run_km(
         &run_week_sessions(&plan, &placement.runs, pp.profile(), &anchors),
@@ -318,21 +365,20 @@ fn place(
 /// The evidence-cited weekly program for this profile, anchored to logged data.
 ///
 /// Returns `None` whenever [`PlanProfile::withheld`] names a reason.
-/// `week_index` is the plan week the caller has advanced to
-/// (completion-gated, ADH-PROGRESS-001).
-pub fn synthesize(pp: &PlanProfile, anchors: &Anchors, week_index: u32) -> Option<Program> {
+/// `week` is the plan week the caller has advanced to.
+pub fn synthesize(pp: &PlanProfile, anchors: &Anchors, week: PlanWeek) -> Option<Program> {
     if pp.withheld().is_some() {
         return None;
     }
 
-    let run_plan = (pp.shape().run_days > 0).then(|| run_plan(pp, anchors, week_index));
+    let run_plan = (pp.shape().run_days > 0).then(|| run_plan(pp, anchors, week));
     let run_recovery = run_plan.as_ref().is_some_and(|p| p.recovery);
     let (lower_cap, placement) = place(pp, anchors, run_plan.as_ref());
 
-    let week = LiftWeek {
+    let lift_week = LiftWeek {
         pp,
         anchors,
-        block: lift_block_position(pp, week_index),
+        block: lift_block_position(pp, week.block),
         regions: WeekRegions::new(
             &placement
                 .lifts
@@ -341,9 +387,9 @@ pub fn synthesize(pp: &PlanProfile, anchors: &Anchors, week_index: u32) -> Optio
                 .collect::<Vec<_>>(),
         ),
     };
-    let mut sessions = build_lift_sessions(&week, &placement.lifts);
+    let mut sessions = build_lift_sessions(&lift_week, &placement.lifts);
     let lift_deload =
-        apply_lift_week_modifiers(&week, &mut sessions, lower_cap.as_ref(), run_recovery);
+        apply_lift_week_modifiers(&lift_week, &mut sessions, lower_cap.as_ref(), run_recovery);
 
     if let Some(plan) = &run_plan {
         sessions.extend(run_week_sessions(
@@ -665,18 +711,14 @@ fn program_phase_weeks(
     })
 }
 
-/// Whether plan week `week_index` (Monday = `week_monday_epoch_day`) is a
+/// Whether plan week `week` (Monday = `week_monday_epoch_day`) is a
 /// planned cut for the weekly running report: the running side's recovery week
 /// when the profile runs, else the lifting deload week ([`lift_deload_week`]).
-pub fn planned_recovery_week(
-    pp: &PlanProfile,
-    week_index: u32,
-    week_monday_epoch_day: i64,
-) -> bool {
+pub fn planned_recovery_week(pp: &PlanProfile, week: PlanWeek, week_monday_epoch_day: i64) -> bool {
     if pp.runs() {
-        run::recovery_week(pp, week_index, Some(week_monday_epoch_day))
+        run::recovery_week(pp, week.runs, Some(week_monday_epoch_day))
     } else {
-        lift_deload_week(pp, week_index, week_monday_epoch_day)
+        lift_deload_week(pp, week, week_monday_epoch_day)
     }
 }
 
@@ -699,7 +741,7 @@ pub fn plan_run_intensity(pp: &PlanProfile, weekly_km: f64) -> Option<(u8, f64)>
     let anchors = Anchors::profile_only(None, Some(weekly_km));
     let mut peak = 0.0_f64;
     for w in 0..8u32 {
-        let plan = run_plan(pp, &anchors, w);
+        let plan = run_plan(pp, &anchors, PlanWeek::at(w));
         for &k in &plan.kinds {
             let band = run::vdot_band_for(k);
             peak = peak.max(running::vdot_band_vo2max_pct(band).0);

@@ -5,6 +5,7 @@
 //! REENTRY-RAMP-001).
 
 use super::*;
+use crate::plan::PlanWeek;
 
 /// A Monday (`day ≡ 4 mod 7` starts local weeks).
 const MON: i64 = 20_745;
@@ -402,8 +403,9 @@ fn assert_week_shrinks_only_at_the_known_steps(weekly_sets: u8) {
                         weekly_sets,
                         ..runner(days, km)
                     };
-                    let prog = crate::plan::synthesize(&PlanProfile::new(&p), &anchors, 0)
-                        .expect("a run plan");
+                    let prog =
+                        crate::plan::synthesize(&PlanProfile::new(&p), &anchors, PlanWeek::at(0))
+                            .expect("a run plan");
                     let w = sweep_week(&prog, &anchors);
                     if let Some((pk, pw)) = &prev
                         && w.km < pw.km - 1e-9
@@ -747,7 +749,7 @@ fn four_to_eight_weeks_off_judges_single_runs_differently_from_two_to_four() {
             }),
             ..Default::default()
         };
-        crate::plan::synthesize(&PlanProfile::new(&p), &a, 0).unwrap()
+        crate::plan::synthesize(&PlanProfile::new(&p), &a, PlanWeek::at(0)).unwrap()
     };
     let run_kms = |prog: &crate::schema::Program| -> Vec<f64> {
         use crate::schema::{Prescription, RunVolume};
