@@ -127,9 +127,10 @@ open class RustCore @Inject constructor(private val root: Project) {
     private fun Exec.runsCargo(command: List<String>) {
         workingDir = repoRoot
         commandLine(command)
-        inputs.dir(repoRoot.resolve("shared/src")).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(listOf("shared/src", "shared/derive/src").map(repoRoot::resolve))
+            .withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.files(
-            listOf("shared/Cargo.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", FACTS).map(repoRoot::resolve),
+            listOf("shared/Cargo.toml", "shared/build.rs", "shared/derive/Cargo.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", FACTS).map(repoRoot::resolve),
         ).withPathSensitivity(PathSensitivity.RELATIVE)
     }
 
