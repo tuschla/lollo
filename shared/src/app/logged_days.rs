@@ -295,31 +295,36 @@ impl Restarts {
 }
 
 /// The return days of the breaks longer than [`FRESH_START_WEEKS`] the profile
-/// history declares, ascending. A statement counts once it stood at the end of a
-/// week (or stands now), so an answer corrected right away starts nothing over;
-/// one cleared later keeps the restart it caused. The latest statement of a
-/// return day decides its length.
+/// history declares, ascending. An answer counts once it stood at the end of a
+/// week (or stands now), so one corrected right away starts nothing over; one
+/// cleared later keeps the restart it caused. The latest answer about a return
+/// day decides its length, and one that only moves the return day replaces the
+/// day before it.
 fn declared_returns(model: &Model) -> Vec<i64> {
     let history = &model.profile_history;
-    let mut long: BTreeMap<i64, bool> = BTreeMap::new();
-    for (i, p) in history.iter().enumerate() {
-        let (Some(weeks), Some(Some(stated))) = (p.weeks_off, p.declared_layoff_return()) else {
-            continue;
-        };
+    let stood = |i: usize| {
+        let from = history[i].effective_from_epoch_day;
         let replaced = history.get(i + 1).and_then(|n| n.effective_from_epoch_day);
-        let from = p.effective_from_epoch_day;
-        if let (Some(from), Some(replaced)) = (from, replaced)
-            && replaced < monday_of(from).saturating_add(7)
-        {
-            continue;
-        }
+        from.zip(replaced)
+            .is_none_or(|(from, replaced)| replaced >= monday_of(from).saturating_add(7))
+    };
+    let mut long: BTreeMap<i64, bool> = BTreeMap::new();
+    let mut previous: Option<(f64, i64)> = None;
+    for (_, p) in history.iter().enumerate().filter(|(i, _)| stood(*i)) {
         // Without its own date the return is the day the answer was first given,
         // not the day of a later edit that repeats it.
         let back = p
-            .layoff_returned_epoch_day
-            .or_else(|| stated_since(model, p, |q| q.weeks_off))
-            .unwrap_or(stated);
-        long.insert(back, weeks > f64::from(FRESH_START_WEEKS));
+            .declared_layoff_return()
+            .and(p.layoff_returned_epoch_day)
+            .or_else(|| stated_since(model, p, |q| q.weeks_off.filter(|w| *w > 0.0)));
+        let answer = p.weeks_off.zip(back);
+        if let Some((weeks, back)) = answer {
+            if let Some((_, moved)) = previous.filter(|(w, _)| *w == weeks) {
+                long.remove(&moved);
+            }
+            long.insert(back, weeks > f64::from(FRESH_START_WEEKS));
+        }
+        previous = answer;
     }
     long.into_iter()
         .filter(|(_, l)| *l)
@@ -500,11 +505,18 @@ fn plan_week_records(
     let mut records: Vec<PlanWeekRecord> = Vec::with_capacity(weeks as usize);
     for w in 0..weeks {
         let monday = start_monday.saturating_add(w * 7);
-        // A break passes its limit on a day of the week, so this week and a
-        // week ahead are read as of today and of their Monday.
+        // A break passes its limit on a day of the week, so this week is read as
+        // of today and a week ahead as of its Monday. Next week also takes up
+        // what falls due in the rest of this one.
         let next_monday = monday.saturating_add(7);
-        let seen = monday..today.map_or(next_monday, |t| {
-            next_monday.min(t.max(monday).saturating_add(1))
+        let seen = today.map_or(monday..next_monday, |t| {
+            let tomorrow = t.saturating_add(1);
+            let from = if (monday.saturating_sub(7)..monday).contains(&t) {
+                tomorrow
+            } else {
+                monday
+            };
+            from..next_monday.min(tomorrow.max(monday.saturating_add(1)))
         });
         let previous = records.last();
         let (day_profile, held) = week_profile(model, profile, monday);
