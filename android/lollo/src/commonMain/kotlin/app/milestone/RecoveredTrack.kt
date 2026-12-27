@@ -16,6 +16,8 @@ class RecoveredTrack(
      *  a file of a build that did not keep them. */
     val plan: PrescriptionView? = null,
     val step: StepMark? = null,
+    /** Reading the file failed, so the fixes here are not all it holds: it must be kept. */
+    val unreadable: Boolean = false,
 ) : AbstractList<GpsPoint>() {
     override val size: Int get() = points.size
     override fun get(index: Int): GpsPoint = points[index]

@@ -31,13 +31,18 @@ import app.milestone.resources.main_restored_entries
 import app.milestone.resources.main_resume_run_message
 import app.milestone.resources.main_resume_run_title
 import app.milestone.resources.main_save_failed
+import app.milestone.resources.main_unreadable_run_first_message
+import app.milestone.resources.main_unreadable_run_message
+import app.milestone.resources.main_unreadable_run_title
 import app.milestone.resources.track_action_resume
+import app.milestone.resources.track_btn_try_again
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.nullable
 import org.jetbrains.compose.resources.stringResource
@@ -182,16 +187,7 @@ internal fun rememberCoachSession(openRequest: OpenRequests): CoachSession {
                 // the process, so a screen closed while the run is read, or before an IO
                 // thread starts reading it (this effect cancelled), must still leave the
                 // offer for the next one.
-                withContext(Dispatchers.IO + NonCancellable) {
-                    val recovered = tracker.recoverInterruptedRun(ctx)
-                    when {
-                        // Saved, but the app died before the file was deleted. Not offered:
-                        // the runner had finished it. The file goes once the log is on disk.
-                        savedAlready(recovered, vm) -> if (AppCore.engine.syncLog()) tracker.discardInterruptedRun()
-                        holdsRun(recovered) -> ResumeOffer.raise(recovered)
-                        else -> tracker.discardInterruptedRun()
-                    }
-                }
+                withContext(Dispatchers.IO + NonCancellable) { offerInterruptedRun(ctx, tracker, vm, beforeNewRun = false) }
             }
         }
         session.loaded = true
@@ -224,10 +220,34 @@ internal fun rememberCoachSession(openRequest: OpenRequests): CoachSession {
 }
 
 /**
- * An interrupted run held for an answer. [beforeNewRun]: asked because the user started
- * another run, not by the boot check.
+ * An interrupted run held for an answer. [track] is null while its file cannot be read.
+ * [beforeNewRun]: asked because the user started another run, not by the boot check.
  */
-internal class InterruptedRun(val track: RecoveredTrack, val beforeNewRun: Boolean)
+internal class InterruptedRun(val track: RecoveredTrack?, val beforeNewRun: Boolean)
+
+/**
+ * Read the interrupted run's file and offer what it holds. Without asking, only a file
+ * whose run is in the log ([view]) or that was read whole and holds no run is deleted.
+ * Blocking file I/O: call it off the main thread.
+ */
+private fun offerInterruptedRun(ctx: PlatformContext, tracker: RunTracker, view: ViewModel, beforeNewRun: Boolean) {
+    val recovered = tracker.recoverInterruptedRun(ctx)
+    val offer = when {
+        // Saved, but the app died before the file was deleted. Not offered: the runner had
+        // finished it. The file goes once the log is on disk.
+        savedAlready(recovered, view) -> {
+            if (AppCore.engine.syncLog()) tracker.discardInterruptedRun()
+            null
+        }
+        recovered.unreadable -> InterruptedRun(track = null, beforeNewRun)
+        holdsRun(recovered) -> InterruptedRun(recovered, beforeNewRun)
+        else -> {
+            tracker.discardInterruptedRun()
+            null
+        }
+    }
+    ResumeOffer.raise(offer)
+}
 
 /**
  * The interrupted run offered for resume or saving, held for the process until the offer
@@ -241,7 +261,7 @@ internal class InterruptedRun(val track: RecoveredTrack, val beforeNewRun: Boole
 internal object ResumeOffer {
     private class State {
         val pending = MutableStateFlow<InterruptedRun?>(null)
-        val putOff = MutableStateFlow<RecoveredTrack?>(null)
+        val putOff = MutableStateFlow<InterruptedRun?>(null)
         val hosts = mutableStateListOf<Any>()
     }
 
@@ -254,13 +274,14 @@ internal object ResumeOffer {
     /** The crash-safe file holds an interrupted run the user has not answered for. */
     val unanswered: Boolean get() = state.pending.value != null || state.putOff.value != null
 
-    fun raise(recovered: RecoveredTrack) {
+    /** Show [offer] in place of any earlier one; null when the file held nothing to offer. */
+    fun raise(offer: InterruptedRun?) {
         state.putOff.value = null
-        state.pending.value = InterruptedRun(recovered, beforeNewRun = false)
+        state.pending.value = offer
     }
 
     /** The offered run, for the first answer only; null once answered. */
-    fun take(): RecoveredTrack? = state.pending.getAndUpdate { null }?.track
+    fun take(): InterruptedRun? = state.pending.getAndUpdate { null }
 
     /** Close the offer without an answer. */
     fun putOff() {
@@ -270,7 +291,7 @@ internal object ResumeOffer {
     /** Whether an interrupted run must be answered for before a new one records into
      *  its file; one put off is offered again. */
     fun askBeforeNewRun(): Boolean {
-        state.putOff.getAndUpdate { null }?.let { state.pending.value = InterruptedRun(it, beforeNewRun = true) }
+        state.putOff.getAndUpdate { null }?.let { state.pending.value = InterruptedRun(it.track, beforeNewRun = true) }
         return state.pending.value != null
     }
 }
@@ -282,7 +303,8 @@ internal object ResumeOffer {
  * restarts the recording service, or, without a precise-location grant (revoked
  * while the app was gone), holds the run for the tracker, which asks for the grant
  * and restarts recording once it is given. A run too old to record on ([resumable])
- * opens stopped on its finish screen instead, or waits for the next start. Composed at
+ * opens stopped on its finish screen instead, or waits for the next start; so does one
+ * whose file cannot be read, which can be read again. Composed at
  * the very top of [CoachScaffold], ahead of its full-screen setup/tracker returns, so a
  * tracker screen restored after process death can never hide it.
  */
@@ -300,9 +322,9 @@ internal fun ResumeRunDialog(session: CoachSession) {
     val offered = pending
     if (offered == null || !isTop) return
     // Read again when the app comes back: an offer left open can outlast the resume window.
-    var resumes by remember(offered) { mutableStateOf(resumable(offered.track, AppClock.nowSec())) }
+    var resumes by remember(offered) { mutableStateOf(offered.resumes()) }
     LifecycleResumeEffect(offered) {
-        resumes = resumable(offered.track, AppClock.nowSec())
+        resumes = offered.resumes()
         onPauseOrDispose {}
     }
     var confirmDiscard by remember(offered) { mutableStateOf(false) }
@@ -316,6 +338,14 @@ internal fun ResumeRunDialog(session: CoachSession) {
             onConfirm = {
                 if (ResumeOffer.take() != null && !RunSession.runActive) tracker.discardInterruptedRun()
             },
+        )
+        return
+    }
+    if (offered.track == null) {
+        UnreadableRunDialog(
+            offered,
+            onDiscard = { confirmDiscard = true },
+            onRetry = { offerInterruptedRun(ctx, tracker, session.model, offered.beforeNewRun) },
         )
         return
     }
@@ -336,7 +366,7 @@ internal fun ResumeRunDialog(session: CoachSession) {
         },
         confirmButton = {
             TextButton(onClick = {
-                val recovered = ResumeOffer.take() ?: return@TextButton
+                val recovered = ResumeOffer.take()?.track ?: return@TextButton
                 if (RunSession.runActive) return@TextButton
                 if (!resumes) {
                     // The open tracker's locate preview has nothing to locate for now.
@@ -362,6 +392,35 @@ internal fun ResumeRunDialog(session: CoachSession) {
             if (!resumes) {
                 TextButton(onClick = { ResumeOffer.putOff() }) { Text(stringResource(Res.string.main_old_run_later)) }
             }
+        },
+    )
+}
+
+private fun InterruptedRun.resumes(): Boolean = track != null && resumable(track, AppClock.nowSec())
+
+/** The offer of an interrupted run whose file cannot be read: [onRetry] reads it again,
+ *  off the main thread, and raises the offer anew. */
+@Composable
+private fun UnreadableRunDialog(offered: InterruptedRun, onDiscard: () -> Unit, onRetry: () -> Unit) {
+    var reading by remember(offered) { mutableStateOf(false) }
+    AppDialog(
+        onDismiss = { if (!reading) ResumeOffer.putOff() },
+        title = { Text(stringResource(Res.string.main_unreadable_run_title)) },
+        text = {
+            Text(stringResource(if (offered.beforeNewRun) Res.string.main_unreadable_run_first_message else Res.string.main_unreadable_run_message))
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !reading,
+                onClick = {
+                    reading = true
+                    AppProcess.scope.launch(Dispatchers.IO) { onRetry() }
+                },
+            ) { Text(stringResource(Res.string.track_btn_try_again)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDiscard, enabled = !reading) { Text(stringResource(Res.string.main_discard), color = DangerText) }
+            TextButton(onClick = { ResumeOffer.putOff() }, enabled = !reading) { Text(stringResource(Res.string.main_old_run_later)) }
         },
     )
 }

@@ -90,6 +90,18 @@ class ActiveRunStoreTest : PlatformTest() {
     }
 
     @Test
+    fun aFileThatCannotBeReadIsNotAnEmptyRun() {
+        recorded(listOf(fix(0), fix(1)))
+        assertFalse(ActiveRunStore.recover().unreadable)
+        // A directory opens or reads with an error on every platform.
+        ActiveRunStore.open(dir)
+        assertTrue(ActiveRunStore.recover().unreadable)
+        AppFiles.writeText(file, "not a run\n")
+        ActiveRunStore.open(file)
+        assertFalse(ActiveRunStore.recover().unreadable, "read whole, without a fix")
+    }
+
+    @Test
     fun anAppendAfterATornTailStartsItsOwnLine() {
         val fixes = (0 until 3).map(::fix)
         writeTornAt(recorded(fixes + fix(3)), keep = 30)

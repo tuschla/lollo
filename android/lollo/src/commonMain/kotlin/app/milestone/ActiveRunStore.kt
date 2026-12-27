@@ -130,7 +130,8 @@ internal object ActiveRunStore : AppFeature {
     /**
      * Read every recorded fix back, tolerating a torn/partial last line (a line
      * half-written when the process died fails to parse and is skipped),
-     * with the indices of the fixes that opened a segment. Blocking file read:
+     * with the indices of the fixes that opened a segment. A file that could not be
+     * read to its end comes back [RecoveredTrack.unreadable]. Blocking file read:
      * call off the main thread.
      */
     fun recover(): RecoveredTrack {
@@ -142,6 +143,7 @@ internal object ActiveRunStore : AppFeature {
         var plan: PrescriptionView? = null
         var step: StepMark? = null
         var unreadable = 0
+        var failed = false
         runCatching {
             AppFiles.forEachLine(f) { line ->
                 val t = line.trim()
@@ -166,11 +168,14 @@ internal object ActiveRunStore : AppFeature {
                     o["step"]?.let { step = stepMark(it) }
                 }.onFailure { unreadable++ }
             }
-        }.onFailure { PlatformLog.w(TAG, "could not read the run's sidecar; recovering ${out.size} fixes", it) }
+        }.onFailure {
+            failed = true
+            PlatformLog.w(TAG, "could not read the run's sidecar after ${out.size} fixes, it is kept", it)
+        }
         if (unreadable > 0) PlatformLog.w(TAG, "skipped $unreadable unreadable sidecar lines")
         // Thin to the save cap so RunSession's restored track holds what a save would
         // send (this list still peaks at every recorded fix while reading).
-        return thinForRecovery(out, segmentStarts = starts, entryId = entryId, plan = plan, step = step)
+        return thinForRecovery(out, segmentStarts = starts, entryId = entryId, plan = plan, step = step, unreadable = failed)
     }
 
     private fun stepMark(e: JsonElement): StepMark? = runCatching {
@@ -235,8 +240,9 @@ internal object ActiveRunStore : AppFeature {
         entryId: Long = 0L,
         plan: PrescriptionView? = null,
         step: StepMark? = null,
+        unreadable: Boolean = false,
     ): RecoveredTrack {
         val (thinned, starts) = thinTrack(pts, maxPoints, segmentStarts)
-        return RecoveredTrack(thinned, starts, entryId, plan, step)
+        return RecoveredTrack(thinned, starts, entryId, plan, step, unreadable)
     }
 }

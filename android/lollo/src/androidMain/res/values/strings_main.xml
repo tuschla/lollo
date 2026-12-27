@@ -51,6 +51,11 @@
     <string name="main_old_run_first_message">Your last run is not saved yet. Save or discard it before you start a new one.</string>
     <string name="main_old_run_review">Review run</string>
     <string name="main_old_run_later">Not now</string>
+    <!-- The offer when the interrupted run's file cannot be read (Try again, Discard, Not now); the
+         second message shows when it is asked again on Start. -->
+    <string name="main_unreadable_run_title">Your last run can\'t be read</string>
+    <string name="main_unreadable_run_message">The app closed while recording a run, and its file can\'t be opened right now. The file is kept until you discard it.</string>
+    <string name="main_unreadable_run_first_message">The file of your last run is kept, and a new run would replace it. Try again, or discard it before you start a new one.</string>
     <string name="main_discard">Discard</string>
 
     <!-- Run import (the per-file reasons live in strings_history.xml) -->

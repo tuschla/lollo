@@ -3,11 +3,13 @@ package app.milestone.qa
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.ActiveRunStore
@@ -282,6 +284,66 @@ class InterruptedRunTest {
         rule.waitForState { !sidecar.exists() }
         assertEquals("not offered again", 0, rule.countOf(offer))
         assertLoggedOnce(run)
+    }
+
+    private fun unreadable(): SemanticsMatcher {
+        assertTrue(sidecar.setReadable(false) && !sidecar.canRead())
+        return hasText(str(R.string.main_unreadable_run_title))
+    }
+
+    private fun assertUnreadFileKept(run: Interrupted) {
+        rule.waitForIdle()
+        awaitRunFileWrites()
+        assertTrue(sidecar.setReadable(true))
+        assertFileKept(run)
+        assertTrue(sidecar.setReadable(false))
+    }
+
+    /** The file cannot be read: it stays, a new run waits, and once it reads again the run
+     *  is offered and saved whole. */
+    @Test
+    fun aRunWhoseFileCannotBeReadIsKeptUntilItCan() {
+        val run = interruptedLastNight()
+        val notice = unreadable()
+        startApp()
+        rule.waitForNode(notice)
+        assertUnreadFileKept(run)
+        tap(R.string.main_old_run_later)
+        rule.assertCountEventually(notice, 0)
+
+        openTracker()
+        startedActions()
+        rule.onNode(start).performClick()
+        rule.waitForNode(hasText(str(R.string.main_unreadable_run_first_message)))
+        assertFalse("no new run yet", "app.milestone.action.ARM" in startedActions())
+        assertUnreadFileKept(run)
+
+        // Still unreadable: the same offer.
+        tap(R.string.track_btn_try_again)
+        rule.waitForNode(hasText(str(R.string.track_btn_try_again)) and isEnabled())
+        assertUnreadFileKept(run)
+
+        assertTrue(sidecar.setReadable(true))
+        tap(R.string.track_btn_try_again)
+        rule.waitForNode(offer)
+        tap(R.string.main_old_run_review)
+        rule.waitForNode(finishScreen)
+        saveFromFinishScreen()
+        assertLoggedOnce(run)
+    }
+
+    @Test
+    fun aRunWhoseFileCannotBeReadIsDiscardedOnlyOnceConfirmed() {
+        val run = interruptedLastNight()
+        val notice = unreadable()
+        startApp()
+        rule.waitForNode(notice)
+        tap(R.string.main_discard)
+        tap(R.string.main_cancel)
+        rule.waitForNode(notice)
+        assertUnreadFileKept(run)
+        rule.discardOfferedRun()
+        rule.waitForState { !sidecar.exists() }
     }
 
     /** The app stays open on "Resume your run?" past the resume window. */

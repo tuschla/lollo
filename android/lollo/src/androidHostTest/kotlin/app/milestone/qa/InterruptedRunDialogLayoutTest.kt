@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.ActiveRunStore
+import app.milestone.InterruptedRun
 import app.milestone.R
 import app.milestone.ResumeOffer
 import app.milestone.RunSession
@@ -67,7 +68,7 @@ class InterruptedRunDialogLayoutTest {
     }
 
     /** The offer to save, the same asked on Start, the discard's confirmation, and the
-     *  offer to resume. */
+     *  offer of an unreadable run, and the offer to resume. */
     private fun assertDialogsFit() {
         startAfter(hours = 12)
         assertFits(R.string.main_old_run_title, R.string.main_discard, R.string.main_old_run_later, R.string.main_old_run_review)
@@ -77,6 +78,11 @@ class InterruptedRunDialogLayoutTest {
         assertFits(R.string.main_old_run_title, R.string.main_discard, R.string.main_old_run_later, R.string.main_old_run_review)
         tap(R.string.main_discard)
         assertFits(R.string.track_discard_title, R.string.main_cancel, R.string.log_discard_confirm)
+        for (beforeNewRun in listOf(false, true)) {
+            ResumeOffer.raise(InterruptedRun(track = null, beforeNewRun))
+            rule.waitForNode(hasText(str(if (beforeNewRun) R.string.main_unreadable_run_first_message else R.string.main_unreadable_run_message)))
+            assertFits(R.string.main_unreadable_run_title, R.string.main_discard, R.string.main_old_run_later, R.string.track_btn_try_again)
+        }
         QaHarness.killProcess()
         QaHarness.clearSidecar(ctx)
         startAfter(hours = 0)

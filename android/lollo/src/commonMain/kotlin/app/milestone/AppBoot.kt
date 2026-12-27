@@ -147,6 +147,8 @@ internal const val RESUME_STALE_SEC = 3L * 60L * 60L
 /** Whether [view], replayed from the log, already holds the [recovered] run. */
 internal fun savedAlready(recovered: RecoveredTrack, view: ViewModel): Boolean {
     if (recovered.entryId != 0L) return view.runs.any { it.entry_id == recovered.entryId }
+    // Without the whole file its last fix is not known.
+    if (recovered.unreadable) return false
     // An older build's file names no id. A saved run is dated at its last fix.
     val lastFixAt = recovered.lastOrNull()?.observedAt ?: return false
     return view.runs.any { it.observed_at == lastFixAt }
