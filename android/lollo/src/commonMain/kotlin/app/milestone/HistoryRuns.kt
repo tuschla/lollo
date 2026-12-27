@@ -70,7 +70,7 @@ internal fun runTitle(type: WorkoutType?, startedAt: Long): String {
     type?.let { return stringResource(it.labels.title) }
     if (startedAt <= 0L) return stringResource(Res.string.main_run)
     val weekday = weekdayName(
-        Instant.fromEpochSeconds(startedAt).toLocalDateTime(TimeZone.currentSystemDefault()).dayOfWeek,
+        Instant.fromEpochSeconds(startedAt).toLocalDateTime(deviceTimeZone()).dayOfWeek,
         WeekdayWidth.Full,
         currentAppLocale(),
     )

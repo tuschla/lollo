@@ -276,7 +276,7 @@ fun MorningCheckinSheet(
     // time: 4"): saved as today's they would skew the baseline the coach compares
     // against, so every item needs a fresh tap. Every item is optional (the core
     // averages only what was answered), so Save opens with the first answer.
-    val todayEcho = echo?.takeIf { checkinEchoIsToday(it.observed_at, AppClock.nowSec(), TimeZone.currentSystemDefault()) }
+    val todayEcho = echo?.takeIf { checkinEchoIsToday(it.observed_at, AppClock.nowSec(), deviceTimeZone()) }
     val pastEcho = if (todayEcho == null) echo else null
     var sleep by rememberSaveable { mutableStateOf(todayEcho?.sleep_quality) }
     var soreness by rememberSaveable { mutableStateOf(todayEcho?.soreness) }

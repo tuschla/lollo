@@ -9,7 +9,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atTime
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -282,7 +282,7 @@ class TodayLogicTest : PlatformTest() {
     private fun squat(day: LocalDate?, e1rm: Double) = LiftResultView(
         exercise = "Back squat",
         e1rm_kg = e1rm,
-        observed_at = day?.atTime(18, 0)?.toInstant(TimeZone.currentSystemDefault())?.epochSeconds ?: 0L,
+        observed_at = day?.atTime(18, 0)?.toInstant(deviceTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)?.epochSeconds ?: 0L,
     )
 
     @Test

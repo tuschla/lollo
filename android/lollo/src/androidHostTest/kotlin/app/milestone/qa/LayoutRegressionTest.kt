@@ -149,6 +149,40 @@ class LayoutRegressionTest : UiProbeTest() {
         assertEquals("Back asks to discard the entry:\n${screenDump()}", 1, rule.onAllNodes(hasText(str(R.string.log_discard_title))).fetchSemanticsNodes().size)
     }
 
+    /** A changed editor dragged past half way asks to discard once the finger lifts,
+     *  not under it, and "Keep editing" finds the sheet back in place. Material 3 1.5
+     *  asks its sheet's guard on every drag step from half way on. */
+    @Test
+    fun aChangedEditorDraggedDown_asksToDiscardOnRelease() {
+        QaHarness.seedLog(ctx, listOf(QaHarness.youthProfile()))
+        rule.launchApp()
+        settle()
+        rule.scrollTodayTo(hasText(str(R.string.activity_log_action)) and hasClickAction())
+        rule.onNode(hasText(str(R.string.activity_log_action)) and hasClickAction()).scrollClearOfChrome().performClick()
+        settle()
+        rule.onNode(hasClickAction() and hasContentDescription(str(R.string.activity_field_minutes), substring = true))
+            .scrollClearOfChrome().performClick()
+        settle()
+        rule.onNode(hasClickAction() and hasText("4") and hasAnyAncestor(hasTestTag("numeric-keypad"))).scrollClearOfChrome().performClick()
+        settle()
+        val asked = { rule.onAllNodes(hasText(str(R.string.log_discard_title))).fetchSemanticsNodes().size }
+        val handle = rule.onNode(hasContentDescription("Drag handle"))
+        val top = handle.fetchSemanticsNode().boundsInWindow.top
+        val window = roots().last().boundsInWindow.height
+        handle.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, window * 0.08f), delayMillis = 100) }
+        }
+        settle()
+        assertEquals("nothing is asked under the finger", 0, asked())
+        handle.performTouchInput { up() }
+        settle()
+        assertEquals("the release asks to discard the entry", 1, asked())
+        rule.onNode(hasText(str(R.string.log_keep_editing)) and hasClickAction()).performClick()
+        settle()
+        assertEquals("the sheet is back in place", top, handle.fetchSemanticsNode().boundsInWindow.top, 1f)
+    }
+
     /** Scroll the top window's form by [dy] px with its scroll action (clamped at the ends). */
     private fun scrollSheetForm(dy: Float) {
         val scroller = flatten(roots().last()).first { it.config.getOrNull(SemanticsActions.ScrollBy) != null && it.isVisible() }

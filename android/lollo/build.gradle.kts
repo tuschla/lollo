@@ -22,7 +22,11 @@ plugins {
 kotlin {
     android {
         namespace = "app.milestone"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
         buildToolsVersion = libs.versions.android.buildTools.get()
         minSdk = libs.versions.android.minSdk.get().toInt()
         // java.time on API 24/25: :app desugars; this tells lint and the library's

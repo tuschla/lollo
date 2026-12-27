@@ -27,7 +27,6 @@ import app.milestone.resources.main_e1rm_trend_cd
 import app.milestone.resources.main_overline_progress
 import kotlin.math.abs
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
 /** The Progress card's data: one lift's best e1RM per session, oldest first. */
@@ -50,7 +49,7 @@ private const val E1RM_TREND_MIN_DAYS = 3
 internal fun e1rmTrend(model: ViewModel): E1rmTrend? {
     val weighted = model.lifts.filter { it.hold_sec == null && it.e1rm_kg > 0.0 && it.observed_at > 0L }
     if (weighted.isEmpty()) return null
-    val zone = TimeZone.currentSystemDefault()
+    val zone = deviceTimeZone()
     val spellings = weighted.map { it.exercise }.distinct()
     val names = spellings.zip(nameKeys(spellings)).toMap()
     fun build(exercise: String): E1rmTrend? {

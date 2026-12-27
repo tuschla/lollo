@@ -147,7 +147,7 @@ internal fun coachSummaryText(res: PlatformResources, model: ViewModel): String 
     res,
     model,
     today = model.today(),
-    zone = TimeZone.currentSystemDefault(),
+    zone = deviceTimeZone(),
     weightUnit = model.weightUnit(),
     distanceUnit = model.distanceUnit(),
 )

@@ -3,6 +3,7 @@ package app.milestone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,22 +15,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ComposeMaterial3Flags
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -37,6 +42,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.milestone.resources.Res
@@ -108,13 +114,33 @@ internal fun AppDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = confirmButton,
+        confirmButton = { DialogButtons(confirmButton, dismissButton) },
         modifier = Modifier.traversalGroup(),
-        dismissButton = dismissButton,
         title = title?.let { { Box(Modifier.semantics(mergeDescendants = true) { heading() }) { it() } } },
         text = text?.let { { Box(Modifier.verticalScroll(rememberScrollState())) { it() } } },
         shape = AppShapes.Card,
     )
+}
+
+/** An [AppDialog]'s buttons, spaced as Material 3 1.4 did: 12dp between rows where a
+ *  large font or a long label stacks them (1.5 leaves none). [confirm] ends the row and
+ *  tops the stack. */
+@Composable
+private fun DialogButtons(confirm: @Composable () -> Unit, dismiss: (@Composable () -> Unit)?) {
+    val direction = LocalLayoutDirection.current
+    // Laid out from the end, so the first button is the last of its row and still on top.
+    val reversed = if (direction == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides reversed) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Space.Md.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                confirm()
+                dismiss?.invoke()
+            }
+        }
+    }
 }
 
 /** A [DatePicker] on [state] in an [AppDialog]-styled window. A window the month grid
@@ -230,6 +256,8 @@ internal fun AppTimePickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (hour: Int, minute: Int) -> Unit,
 ) {
+    // The AM/PM toggle of Material 3 1.4, not the Expressive one that changes its shape.
+    ComposeMaterial3Flags.isUpdatedTimepickerToggleEnabled = false
     val state = rememberTimePickerState(initialHour = initialHour, initialMinute = initialMinute, is24Hour = is24Hour)
     AppDialog(
         onDismiss = onDismiss,
@@ -241,7 +269,11 @@ internal fun AppTimePickerDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.main_cancel)) } },
         title = { Text(title) },
-        text = { TimePicker(state) },
+        text = {
+            // AM and PM in the label style of their buttons, as in 1.4; 1.5 takes titleMedium.
+            val type = MaterialTheme.typography
+            MaterialTheme(typography = type.copy(titleMedium = type.labelLarge)) { TimePicker(state) }
+        },
     )
 }
 

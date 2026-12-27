@@ -30,7 +30,7 @@ import kotlinx.serialization.json.longOrNull
 internal expect suspend fun shareGpx(ctx: PlatformContext, gpx: String, runStartEpochSec: Long)
 
 /** The GPX share file name for a run that started at [runStartEpochSec] (local time). */
-internal fun gpxFileName(runStartEpochSec: Long, zone: TimeZone = TimeZone.currentSystemDefault()): String {
+internal fun gpxFileName(runStartEpochSec: Long, zone: TimeZone = deviceTimeZone()): String {
     val t = Instant.fromEpochSeconds(runStartEpochSec).toLocalDateTime(zone)
     return "run-" + t.date + "-" + t.hour.twoDigits() + t.minute.twoDigits() + ".gpx"
 }

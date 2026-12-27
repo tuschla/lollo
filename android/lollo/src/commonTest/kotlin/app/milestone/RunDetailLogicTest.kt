@@ -5,7 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 
 /** Rules of the run detail redesign (ui-sweep §0.2, §2.5, §2.7). */
@@ -64,8 +65,8 @@ class RunDetailLogicTest {
 
     @Test
     fun gpxFileName_usesTheRunsLocalStart() {
-        val berlin = TimeZone.of("Europe/Berlin")
-        val start = LocalDateTime(2026, 10, 14, 7, 42, 30).toInstant(berlin).epochSeconds
+        val berlin = TimeZoneContext.System.get("Europe/Berlin")
+        val start = LocalDateTime(2026, 10, 14, 7, 42, 30).toInstant(berlin, TransitionHandler.USE_OFFSET_BEFORE).epochSeconds
         assertEquals("run-2026-10-14-0742.gpx", gpxFileName(start, berlin))
     }
 

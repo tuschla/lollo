@@ -1,6 +1,8 @@
 package app.milestone
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 import platform.posix.CLOCK_MONOTONIC
@@ -12,3 +14,5 @@ internal actual fun wallClockMillis(): Long = (NSDate().timeIntervalSince1970 * 
 // elapsedRealtime does (CLOCK_UPTIME_RAW would pause).
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun deviceMonotonicMillis(): Long = (clock_gettime_nsec_np(CLOCK_MONOTONIC.toUInt()) / 1_000_000uL).toLong()
+
+internal actual fun deviceTimeZone(): TimeZone = TimeZoneContext.System.currentTimeZone()

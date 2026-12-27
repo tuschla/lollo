@@ -42,20 +42,28 @@ import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -472,12 +480,17 @@ fun RunInProgressChip(onClick: () -> Unit) {
  * fills. Its saved state is kept with the screen under it: a
  * window's own registry is one only the Activity saves, and what is typed in the
  * sheet would be gone once the tracker stands in for that screen.
+ *
+ * Only a finger moves the sheet ([touch]). What a form at its top leaves of a scroll
+ * without one (TalkBack's scroll action, a mouse wheel) would drag the sheet down with
+ * no release to settle it, and Material takes no Back from a sheet left past half way.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppSheet(
     onDismiss: () -> Unit,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState: SheetState = rememberExpandedSheetState(),
+    touch: SheetTouch = remember { SheetTouch() },
     containerColor: Color = BgSunken,
     sheetGesturesEnabled: Boolean = true,
     handle: Boolean = true,
@@ -487,7 +500,11 @@ internal fun AppSheet(
     val registry = LocalSaveableStateRegistry.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.traversalGroup(),
+        modifier = Modifier.traversalGroup().pointerInput(touch) {
+            awaitPointerEventScope {
+                while (true) touch.pressed = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+            }
+        },
         sheetState = sheetState,
         sheetGesturesEnabled = sheetGesturesEnabled,
         shape = AppShapes.SheetTop,
@@ -496,8 +513,24 @@ internal fun AppSheet(
     ) {
         SheetNavBarScrim()
         if (shortHeight || !handle) Spacer(Modifier.height(Space.Md.dp))
-        CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { content() }
+        Column(Modifier.nestedScroll(touch)) {
+            CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { content() }
+        }
     }
+}
+
+/** An [AppSheet]'s state: fully expanded or hidden. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberExpandedSheetState(confirmValueChange: (SheetValue) -> Boolean = { true }): SheetState =
+    rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded), confirmValueChange)
+
+/** Whether a finger is down on an [AppSheet]; keeps every other scroll in the form. */
+internal class SheetTouch : NestedScrollConnection {
+    var pressed = false
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+        if (pressed) Offset.Zero else available
 }
 
 /** The pane a two-pane screen (History) offers its detail; null under one column. */

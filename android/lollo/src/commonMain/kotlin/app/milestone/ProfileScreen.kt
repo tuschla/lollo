@@ -122,7 +122,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -587,7 +586,7 @@ private fun LazyListScope.DataSection(ctx: PlatformContext, model: ViewModel) {
             when (val check = readPickedBackup(ctx, uri)) {
                 is ImportCheck.Valid -> {
                     val summary = withContext(Dispatchers.Default) {
-                        summarizeImport(check.lines, TimeZone.currentSystemDefault())
+                        summarizeImport(check.lines, deviceTimeZone())
                     }
                     pending = PendingImport(uri, check.lines, summary)
                 }

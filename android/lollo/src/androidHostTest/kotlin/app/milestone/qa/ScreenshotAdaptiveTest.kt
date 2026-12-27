@@ -158,6 +158,8 @@ class ScreenshotAdaptiveTest(private val window: Window, private val variant: Va
         rule.tapEditorPrimary()
         rule.waitForText(strPrefix(R.string.log_set_header_n_of_n, 2), substring = true)
         rule.waitForNode(hasText(str(R.string.log_undo)))
+        // The row's Edit comes with the core's answer.
+        rule.waitForNode(hasContentDescription(strPrefix(R.string.log_edit_set_cd), substring = true))
         // The rest's first second, however long the steps above took on the wall clock.
         val rest = checkNotNull(RestAlarm.running.value) { "the logged set started no rest" }
         rule.holdClockInRest(rest.startMillis, secondsIn = 0)

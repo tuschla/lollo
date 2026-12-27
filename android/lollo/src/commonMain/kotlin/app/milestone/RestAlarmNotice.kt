@@ -17,7 +17,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +85,9 @@ private fun NotificationsOffNotice(ctx: PlatformContext) {
 
 @Composable
 private fun FoldedNotice(tag: String, short: String, caption: String, action: String, onDismiss: () -> Unit, onAction: () -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
+    // Not saved: landscape lays the notice out elsewhere, so a saved "open" would wait
+    // there and bring the dialog back at a later rotation.
+    var open by remember { mutableStateOf(false) }
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         // Without the room for its words the triangle stands alone and is spoken.

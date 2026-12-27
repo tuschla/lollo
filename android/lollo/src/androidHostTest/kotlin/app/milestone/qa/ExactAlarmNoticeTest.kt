@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -26,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
 
@@ -102,6 +104,28 @@ class ExactAlarmNoticeTest {
         assertEquals("gone once dismissed", false, noticeShown())
         logSet(2, sets)
         assertEquals("not shown again", false, noticeShown())
+    }
+
+    /** The notice stands in another part of the editor in landscape, so its open
+     *  dialog went with a rotation and came back with the next one, over whatever was
+     *  open by then (RandomUiWalkTest.milesAndPounds, "2 dialogs open at once"). */
+    @Test
+    fun theOpenNoticeDoesNotComeBackAfterTwoRotations() {
+        fun rotate(qualifiers: String) {
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            checkNotNull(lastScenario).recreate()
+            rule.waitForNode(notice)
+            rule.waitForIdle()
+        }
+        val caption = hasText(str(R.string.log_exact_alarm_caption))
+        logSet(1, openLoop())
+        rotate("w891dp-h411dp-land-xxhdpi")
+        open()
+        rule.onNode(caption).assertExists()
+        rotate("w411dp-h891dp-port-xxhdpi")
+        rule.onAllNodes(caption).assertCountEquals(0)
+        rotate("w891dp-h411dp-land-xxhdpi")
+        rule.onAllNodes(caption).assertCountEquals(0)
     }
 
     @Test

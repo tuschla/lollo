@@ -181,7 +181,7 @@ internal fun importFailureLine(res: PlatformResources, failure: RunImportFailure
     res.getString(Res.string.import_skip_item, failure.fileName, importFailureReason(res, failure))
 
 /** A run's local date for the import result ("Jun 12, 2017"), in the app's language. */
-internal fun importDateLabel(epochSec: Long, locale: PlatformLocale = appLocale(), zone: TimeZone = TimeZone.currentSystemDefault()): String =
+internal fun importDateLabel(epochSec: Long, locale: PlatformLocale = appLocale(), zone: TimeZone = deviceTimeZone()): String =
     localizedDayFormatter("yMMMd", locale).format(Instant.fromEpochSeconds(epochSec).toLocalDateTime(zone))
 
 /** The import result: one line, plus every skipped file when there are too many to

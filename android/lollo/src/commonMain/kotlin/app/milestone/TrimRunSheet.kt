@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,7 +74,6 @@ private const val TrimInactiveAlpha = 0.12f
  * Takes a loaded, [RunRoute.trimmable] [route] (see [rememberRunRoute] for why the
  * sheet never loads its own).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TrimRunSheetContent(
     run: RunResultView,
@@ -138,10 +137,12 @@ internal fun TrimRunSheetContent(
         val res = currentResources()
         val startState = stringResource(Res.string.trim_removed_state, spokenRunDistance(res, headKm, unit))
         val endState = stringResource(Res.string.trim_removed_state, spokenRunDistance(res, tailKm, unit))
+        val slider = remember(spanF) { RangeSliderState(range.start, range.endInclusive, trackRange = 0f..spanF) }
+        slider.startValue = range.start
+        slider.endValue = range.endInclusive
         RangeSlider(
-            value = range,
+            state = slider,
             onValueChange = { range = it },
-            valueRange = 0f..spanF,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = ActionMinHeight),
@@ -222,15 +223,14 @@ private fun TrimThumb(start: Boolean, description: String, state: String) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TrimTrack(state: RangeSliderState) {
     val inactive = OnBgBody.copy(alpha = TrimInactiveAlpha)
     val active = Accent
     Canvas(Modifier.fillMaxWidth().height(TrimTrackHeight)) {
-        val span = (state.valueRange.endInclusive - state.valueRange.start).takeIf { it > 0f } ?: 1f
-        val from = (state.activeRangeStart - state.valueRange.start) / span
-        val to = (state.activeRangeEnd - state.valueRange.start) / span
+        val span = (state.trackRange.endInclusive - state.trackRange.start).takeIf { it > 0f } ?: 1f
+        val from = (state.startValue - state.trackRange.start) / span
+        val to = (state.endValue - state.trackRange.start) / span
         val r = CornerRadius(size.height / 2, size.height / 2)
         drawRoundRect(inactive, cornerRadius = r)
         // A DrawScope is not mirrored under RTL, while the RangeSlider's thumbs are.

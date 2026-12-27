@@ -170,7 +170,7 @@ private fun HalfPercentField(label: StringResource, value: Double, onPick: (Doub
 
 /** Whether today's session review asks the run details: today's plan has a run,
  *  or a run started today ([runLocalDay]). */
-internal fun reviewAsksRun(model: ViewModel, zone: TimeZone = TimeZone.currentSystemDefault()): Boolean {
+internal fun reviewAsksRun(model: ViewModel, zone: TimeZone = deviceTimeZone()): Boolean {
     val today = model.today()
     val plannedRun = model.week_plan.firstOrNull { it.epoch_day == today }?.let { s ->
         s.session_type.discipline == SessionDiscipline.Run || s.items.any { it.kind == ItemKind.Run }

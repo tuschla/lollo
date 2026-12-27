@@ -6,6 +6,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 
@@ -72,7 +73,7 @@ class DateFormatsTest : PlatformTest() {
     @Test
     fun logDatesSwitchToADateAfterAWeek() {
         val zone = TimeZone.UTC
-        val now = oct15.atTime(12, 0).toInstant(zone).toEpochMilliseconds()
+        val now = oct15.atTime(12, 0).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         fun daysAgo(n: Long) = now / 1000L - n * 86_400L
         assertEquals("Today", formatLogDate(daysAgo(0), now, us, zone))
         assertEquals("Yesterday", formatLogDate(daysAgo(1), now, us, zone))

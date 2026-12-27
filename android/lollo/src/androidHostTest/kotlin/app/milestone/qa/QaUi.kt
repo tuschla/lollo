@@ -450,7 +450,7 @@ private fun ComposeTestRule.captureWithoutRipples(capture: () -> Unit) {
     }
 }
 
-private val rippleHostClass by lazy { Class.forName("androidx.compose.material.ripple.RippleHostView") }
+private val rippleHostClass by lazy { Class.forName("androidx.compose.material3.ripple.RippleHostView") }
 
 /**
  * Roborazzi composites the window roots sorted by `LayoutParams.type`, and

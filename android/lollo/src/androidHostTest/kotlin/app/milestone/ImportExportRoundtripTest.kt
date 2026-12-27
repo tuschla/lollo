@@ -496,7 +496,7 @@ class ImportExportRoundtripTest {
         val check = onAppScope { readImportCandidate(ctx, Uri.fromFile(file)) }
         assertTrue("the backup validates", check is ImportCheck.Valid)
         val lines = (check as ImportCheck.Valid).lines
-        val summary = summarizeImport(lines, kotlinx.datetime.TimeZone.currentSystemDefault())
+        val summary = summarizeImport(lines, deviceTimeZone())
         assertEquals(DataImportResult.Replaced, onAppScope { DataRestore.restore(ctx, lines, summary.entries) })
         assertFalse(DataRestore.running.value)
         // The reboot is the session's boot effect re-keyed on the new generation: it

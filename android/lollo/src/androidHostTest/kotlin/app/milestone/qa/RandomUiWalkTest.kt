@@ -1,5 +1,6 @@
 package app.milestone.qa
 
+import android.widget.Magnifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -24,6 +25,7 @@ import app.milestone.DarkMode
 import app.milestone.EventDispatcher
 import app.milestone.R
 import app.milestone.ViewModel
+import app.milestone.deviceTimeZone
 import app.milestone.groupLiftSessions
 import app.milestone.loggedWeeks
 import app.milestone.showLifting
@@ -33,6 +35,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 
 /**
  * Seeded, model-based random UI exploration ("monkey with an oracle") over the
@@ -58,6 +63,7 @@ import org.robolectric.RuntimeEnvironment
  * names the start state, seed and step, with the action trace that led there.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(shadows = [ShadowUnshownMagnifier::class])
 class RandomUiWalkTest : UiProbeTest() {
 
     @Test fun freshInstall() = walk(Start.FreshInstall)
@@ -344,7 +350,7 @@ class RandomUiWalkTest : UiProbeTest() {
         if (listPane == null && overviewPane != null) fail("History shows its overview pane without the list pane")
         val count = historyItemCount(listPane ?: lists.maxByOrNull { it.boundsInRoot.height } ?: return) ?: return
         val overviewCount = overviewPane?.let { historyItemCount(it) ?: return }
-        val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
+        val zone = deviceTimeZone()
         val lifts = groupLiftSessions(m.lifts, zone, m.lift_sessions)
         val hasAny = m.lifts.isNotEmpty() || m.runs.isNotEmpty()
         if (listPane != null && !hasAny) fail("History splits into two panes with nothing logged")
@@ -476,4 +482,13 @@ class RandomUiWalkTest : UiProbeTest() {
             "a".repeat(400), "Line\nbreak", "\t", "' OR 1=1 --", "<b>bold</b>", "%s %d", "\u200B",
         )
     }
+}
+
+/** The magnifier of a text selection, never shown: Robolectric gives its window no
+ *  Surface, so dismissing a shown one throws a NullPointerException. */
+@Implements(Magnifier::class)
+class ShadowUnshownMagnifier {
+    @Implementation
+    @Suppress("unused", "UNUSED_PARAMETER")
+    protected fun show(sourceX: Float, sourceY: Float, magnifierX: Float, magnifierY: Float) = Unit
 }

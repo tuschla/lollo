@@ -17,7 +17,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarIdentifierGregorian
@@ -105,7 +104,7 @@ internal object IosReminder : SessionReminderPort {
         // Before the first model there is nothing to tell; what is scheduled stands.
         if (s.enabled && model == null) return@withLock
         val recording = RunSession.tracking.value
-        val zone = TimeZone.currentSystemDefault()
+        val zone = deviceTimeZone()
         val now = AppClock.nowMillis()
         val today = localEpochDayAtMillis(now, zone)
         val prefs = SessionReminder.store(ctx)

@@ -180,7 +180,7 @@ internal fun HistoryDestination(
     // clock-free. The zone is re-read on every composition (the minute ticker
     // recomposes), so a time-zone change rebuckets everything together. The open
     // session sheet is keyed by its day (a saveable string).
-    val zone = TimeZone.currentSystemDefault()
+    val zone = deviceTimeZone()
     val liftSessions = remember(model.lifts, model.lift_sessions, zone) { groupLiftSessions(model.lifts, zone, model.lift_sessions) }
     val e1rmSeries = remember(liftSessions) { bestE1rmByExerciseDay(liftSessions) }
     var selectedSessionKey by rememberSaveable { mutableStateOf<String?>(null) }

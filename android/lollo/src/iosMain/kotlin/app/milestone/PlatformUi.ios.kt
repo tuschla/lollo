@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.backhandler.BackHandler as ComposeBackHandler
 
-/** The UIKit back gesture as Compose Multiplatform delivers it. CMP 1.12 marks its
+/** The UIKit back gesture as Compose Multiplatform delivers it. CMP marks its
  *  BackHandler deprecated in favour of the navigationevent handlers it is now
  *  built on; it keeps Android's `BackHandler(enabled, onBack)` contract. */
 @OptIn(ExperimentalComposeUiApi::class)

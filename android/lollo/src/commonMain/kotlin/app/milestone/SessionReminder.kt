@@ -16,6 +16,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import org.jetbrains.compose.resources.StringResource
 
@@ -86,7 +87,7 @@ internal object SessionReminder : AppFeature {
      *  daylight-saving jump skips moves forward by the gap. */
     fun fireMillis(day: Long, minuteOfDay: Int, zone: TimeZone): Long =
         LocalDateTime(LocalDate.fromEpochDays(day.toInt()), LocalTime(minuteOfDay / 60, minuteOfDay % 60))
-            .toInstant(zone).toEpochMilliseconds()
+            .toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     /** The first local [minuteOfDay] strictly after [nowMillis] in [zone]. */
     fun nextFireMillis(nowMillis: Long, minuteOfDay: Int, zone: TimeZone): Long {

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.location.LocationManager
+import android.net.ConnectivityManager
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,6 +73,8 @@ class ScreenshotRunDoneTest(private val look: Look) {
             Manifest.permission.POST_NOTIFICATIONS,
         )
         shadowOf(ctx.getSystemService(LocationManager::class.java)).setLocationEnabled(true)
+        // Offline: map tiles from the network land in a capture or not as it falls.
+        shadowOf(ctx.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(null)
         AppSettings.setShowRouteMaps(ctx, look.maps)
         AppSettings.setTheme(ctx, look.theme)
         AppSettings.setDynamicAccent(ctx, false)
