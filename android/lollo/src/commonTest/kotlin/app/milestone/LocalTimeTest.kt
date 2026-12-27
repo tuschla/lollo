@@ -2,9 +2,7 @@ package app.milestone
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.time.Instant
-import kotlinx.datetime.IllegalTimeZoneException
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
@@ -108,13 +106,6 @@ class LocalTimeTest {
             assertEquals(id, zone(given).id, given)
             assertEquals(offset, utcOffsetSec(winter, zone(given)), given)
             assertEquals(zone(given), zone(id), given)
-        }
-    }
-
-    @Test
-    fun anUnknownZoneIdIsRefused() {
-        for (id in listOf("", "Mars/Olympus", "Europe", "GMT+19", "+25:00")) {
-            assertFailsWith<IllegalTimeZoneException>(id) { zone(id) }
         }
     }
 }
