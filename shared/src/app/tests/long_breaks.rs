@@ -284,7 +284,7 @@ fn a_hybrid_plan_keeps_its_week_at_exactly_eight_weeks() {
 
 /// Runs that went on through the break: the plan starts over when the 8 weeks
 /// pass, moves on by the runs, and starts over once more when lifting is back.
-/// No planned week asks for more than the runs logged so far allow.
+/// The recovery weeks keep their spacing, and no planned week asks for more than the runs logged so far allow.
 #[test]
 fn a_hybrid_that_only_runs_starts_over_without_a_jump_in_distance() {
     let p = Profile {
@@ -300,11 +300,26 @@ fn a_hybrid_that_only_runs_starts_over_without_a_jump_in_distance() {
         3 * shape.run_days >= 2 * shape.total(),
         "runs alone advance: {shape:?}"
     );
+    let load_weeks = PlanProfile::new(model.profile().expect("a profile")).run_load_weeks();
     let mut blocks = Vec::new();
+    let mut since_recovery = 2;
     for w in 2..18 {
         let monday = POS_MON + 7 * w;
         set_today(&app, &mut model, monday);
-        blocks.push(position_on(&model, monday).block);
+        let at = position_on(&model, monday);
+        blocks.push(at.block);
+        // running-033: never more load weeks in a row than the cadence, restarts
+        // included.
+        let pp = PlanProfile::new(model.profile().expect("a profile"));
+        since_recovery = if crate::plan::planned_recovery_week(&pp, at, monday) {
+            0
+        } else {
+            since_recovery + 1
+        };
+        assert!(
+            since_recovery <= load_weeks,
+            "week {w}: {since_recovery} load weeks"
+        );
         let km = planned_km(&app, &model);
         let longest = model
             .runs

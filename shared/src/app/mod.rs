@@ -241,6 +241,7 @@ impl App for Engine {
         let ReadinessSection {
             checked_in_today,
             weekly_checkin_present,
+            decline_reported_epoch_day,
             input_count,
             readiness_summary,
             autoreg_source,
@@ -274,6 +275,7 @@ impl App for Engine {
             adjustments: adjustments.into_iter().map(|r| r.view).collect(),
             review_adjustments: review_adjustments.into_iter().map(|r| r.view).collect(),
             weekly_checkin_present,
+            decline_reported_epoch_day,
             input_count,
             lifts,
             runs,
@@ -967,6 +969,7 @@ fn guidance_section(
 struct ReadinessSection {
     checked_in_today: bool,
     weekly_checkin_present: bool,
+    decline_reported_epoch_day: Option<i64>,
     input_count: usize,
     readiness_summary: Vec<ReadinessSignalView>,
     autoreg_source: Option<AdjustmentView>,
@@ -985,6 +988,10 @@ fn readiness_section(model: &Model, v: &Verdicts, hrv_streak_derived: bool) -> R
             })
         }),
         weekly_checkin_present: model.weekly_checkin().is_some(),
+        decline_reported_epoch_day: model
+            .decline_reported_at
+            .filter(|at| !is_undated(*at))
+            .map(|at| local_day(at, model.today_utc_offset_sec)),
         input_count: model.inputs.len(),
         readiness_summary: v.picture.signal_rows(),
         autoreg_source: build_autoreg_source(

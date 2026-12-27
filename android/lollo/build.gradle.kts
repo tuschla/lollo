@@ -174,7 +174,9 @@ val qaJniDir: Provider<Directory> = layout.buildDirectory.dir("qa-jni")
 val buildHostCore = rustCore.hostJniLibrary(project, "buildHostCore", qaJniDir)
 
 tasks.withType<Test>().configureEach {
-    dependsOn(buildHostCore)
+    // The library path below is a string to Gradle: only this input reruns the
+    // tests after a change to the core.
+    inputs.files(buildHostCore).withPropertyName("hostCore").withPathSensitivity(PathSensitivity.NAME_ONLY)
     // System.loadLibrary("shared") (JniCore) finds the host core here and only here,
     // whatever library path the Gradle JVM runs with.
     systemProperty("java.library.path", qaJniDir.get().asFile.absolutePath)

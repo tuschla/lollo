@@ -730,7 +730,19 @@ pub(crate) fn relog_event(
 /// Store `review`'s weekly part as the weekly check-in in force: the newest
 /// entry of the weekly history.
 fn store_weekly(model: &mut Model, review: &SessionReview) {
-    model.weekly_history.push(review.weekly_part());
+    let mut weekly = review.weekly_part();
+    if weekly.decline_referral().is_some() {
+        model.decline_reported_at = Some(weekly.observed_at);
+    } else if weekly.ends_decline() {
+        model.decline_reported_at = None;
+    } else if let Some(standing) = model
+        .weekly_checkin()
+        .filter(|_| model.decline_reported_at.is_some())
+    {
+        // HARD RULE 3: a question left blank never lifts a hold.
+        weekly.keep_decline(standing);
+    }
+    model.weekly_history.push(weekly);
     model.weekly_checkin_cleared = false;
 }
 

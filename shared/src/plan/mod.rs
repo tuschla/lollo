@@ -77,9 +77,10 @@ pub struct PlanWeek {
     /// Weeks of the block, counted again from 0 when a long break restarts the
     /// plan.
     pub block: u32,
-    /// Weeks the run side periodizes on: `block`, except that a dated race
-    /// plan's runs keep counting through a restart, because the race date
-    /// places their weeks (RUN-PERIOD-001).
+    /// Weeks the run side periodizes on. A restart takes them back too, with two
+    /// exceptions: a dated race plan's runs keep counting, because the race date
+    /// places their weeks (RUN-PERIOD-001), and the load weeks someone ran up to
+    /// the restart still count toward the next recovery week (RUN-DELOAD-001).
     pub runs: u32,
 }
 

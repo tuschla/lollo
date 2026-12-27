@@ -403,6 +403,10 @@ pub struct ViewModel {
     /// weekly check-in" (dispatching `ClearWeeklyCheckin`).
     #[serde(default)]
     pub weekly_checkin_present: bool,
+    /// The local day the weekly check-in reported the unexplained decline that
+    /// still pauses training ([`HoldReason::Overtraining`]); `None` without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decline_reported_epoch_day: Option<i64>,
     pub input_count: usize,
     pub lifts: Vec<LiftResultView>,
     pub runs: Vec<RunResultView>,
@@ -1127,8 +1131,8 @@ pub enum HoldReason {
     /// A pain report that stops training.
     Pain,
     /// A weekly check-in that reports weeks of unexplained lower performance
-    /// (safety-042, autoreg-042). It ends with a later weekly check-in that no
-    /// longer does, or by deleting this one.
+    /// (safety-042, autoreg-042). It ends with a later weekly check-in that
+    /// answers no, or by deleting the one in force.
     Overtraining,
     /// Another medical red flag (cardiac, bone stress).
     MedicalSignal,

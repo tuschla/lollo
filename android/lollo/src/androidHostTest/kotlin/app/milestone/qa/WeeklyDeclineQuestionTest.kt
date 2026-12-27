@@ -6,17 +6,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.milestone.CoreConstants
 import app.milestone.EventDispatcher
 import app.milestone.HoldReason
 import app.milestone.R
+import app.milestone.epochDayShortLabel
+import app.milestone.todayEpochDay
 import app.milestone.train_blocked
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
@@ -93,13 +97,27 @@ class WeeklyDeclineQuestionTest {
     }
 
     @Test
-    fun aDeclineWithTwoSignsPausesTraining_andALaterCheckinEndsIt() {
+    fun aDeclineWithTwoSignsPausesTraining_untilALaterCheckinSaysNo() {
         raiseHold()
         rule.waitForNode(hasText(str(R.string.main_hold_reason_overtraining)))
         rule.waitForNode(hasText(str(R.string.main_hold_paused_overtraining)))
 
+        // Neither the all-clear nor a check-in that leaves the question blank ends it.
         openWeekly()
         rule.onNode(hasText(str(R.string.log_weekly_nothing)) and hasClickAction()).performClick()
+        rule.waitForState { checkins().size == 2 }
+        rule.waitForIdle()
+        assertEquals(HoldReason.Overtraining, held())
+        openWeekly()
+        tap(R.string.log_weekly_sign_sleep)
+        save()
+        assertEquals(HoldReason.Overtraining, held())
+
+        openWeekly()
+        val today = todayEpochDay()
+        rule.onNode(hasText(str(R.string.log_clinical_decline_paused, epochDayShortLabel(today, today)))).performScrollTo().assertIsDisplayed()
+        answerDecline(R.string.log_no)
+        save()
         rule.waitForState { !EventDispatcher.model.value!!.train_blocked }
     }
 

@@ -35,7 +35,7 @@ use crate::event::entry::{EntryEvent, EntryOp, EntryRef};
 use crate::event::rules::{
     EndMarkerLineKey, Family, PlanStep, end_marker_line_key, readiness_removal,
 };
-use crate::event::{EntryKind, Event, RETIRED_TAGS};
+use crate::event::{EntryKind, Event, RETIRED_TAGS, SessionReview};
 use crate::sanitize::Sanitize;
 use crate::schema::{ReadinessInput, ReadinessSignal};
 
@@ -68,9 +68,10 @@ enum Rule {
     },
     Review {
         sets_session: bool,
-        sets_weekly: bool,
+        /// `None` when the payload carries nothing weekly.
+        weekly: Option<Decline>,
     },
-    WeeklyCheckin,
+    WeeklyCheckin(Decline),
     ClearReview,
     ClearWeeklyCheckin,
     GeneratePlan,
@@ -80,6 +81,36 @@ enum Rule {
     Today {
         utc_offset_sec: i64,
     },
+}
+
+/// What a weekly check-in does to the referral for an unexplained decline, as
+/// `update` applies it.
+#[derive(Clone, Copy, Debug)]
+enum Decline {
+    Raises,
+    Ends,
+    Keeps,
+}
+
+impl Decline {
+    fn of(r: &SessionReview) -> Self {
+        if r.decline_referral().is_some() {
+            Self::Raises
+        } else if r.ends_decline() {
+            Self::Ends
+        } else {
+            Self::Keeps
+        }
+    }
+
+    /// Whether a referral stands after this check-in.
+    fn applied(self, standing: bool) -> bool {
+        match self {
+            Self::Raises => true,
+            Self::Ends => false,
+            Self::Keeps => standing,
+        }
+    }
 }
 
 static PLAIN: Rule = Rule::Plain;
@@ -180,9 +211,9 @@ impl LineFacts {
                 },
                 Event::SubmitReview(r) => Rule::Review {
                     sets_session: r.sets_session(),
-                    sets_weekly: r.sets_weekly(),
+                    weekly: r.sets_weekly().then(|| Decline::of(&r)),
                 },
-                Event::SubmitWeeklyCheckin(_) => Rule::WeeklyCheckin,
+                Event::SubmitWeeklyCheckin(r) => Rule::WeeklyCheckin(Decline::of(&r)),
                 Event::ClearReview => Rule::ClearReview,
                 Event::ClearWeeklyCheckin => Rule::ClearWeeklyCheckin,
                 Event::GeneratePlan { .. } => Rule::GeneratePlan,
@@ -508,8 +539,24 @@ fn rule2_today(lines: &[LineFacts], remove: &mut [bool]) {
 /// ClearReview or session-setting SubmitReview follows; a ClearWeeklyCheckin
 /// empties only the weekly check-in, so it is inert when a later
 /// ClearWeeklyCheckin, SubmitWeeklyCheckin or weekly-carrying SubmitReview
-/// follows.
+/// follows, unless it ends a referral for an unexplained decline, which a later
+/// check-in would otherwise carry on.
 fn rule2_review_clears(lines: &[LineFacts], remove: &mut [bool]) {
+    let mut standing = false;
+    let ends_referral: Vec<bool> = lines
+        .iter()
+        .map(|line| match *line.rule() {
+            Rule::WeeklyCheckin(d)
+            | Rule::Review {
+                weekly: Some(d), ..
+            } => {
+                standing = d.applied(standing);
+                false
+            }
+            Rule::ClearWeeklyCheckin => std::mem::take(&mut standing),
+            _ => false,
+        })
+        .collect();
     let (mut session_later, mut weekly_later) = (false, false);
     for (j, line) in lines.iter().enumerate().rev() {
         match *line.rule() {
@@ -518,17 +565,17 @@ fn rule2_review_clears(lines: &[LineFacts], remove: &mut [bool]) {
                 session_later = true;
             }
             Rule::ClearWeeklyCheckin => {
-                remove[j] |= weekly_later;
+                remove[j] |= weekly_later && !ends_referral[j];
                 weekly_later = true;
             }
             Rule::Review {
                 sets_session,
-                sets_weekly,
+                weekly,
             } => {
                 session_later |= sets_session;
-                weekly_later |= sets_weekly;
+                weekly_later |= weekly.is_some();
             }
-            Rule::WeeklyCheckin => weekly_later = true,
+            Rule::WeeklyCheckin(_) => weekly_later = true,
             _ => {}
         }
     }

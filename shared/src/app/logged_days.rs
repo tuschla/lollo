@@ -268,8 +268,12 @@ impl Restarts {
     /// limit in it. The programme moves by its runs alone, so it is still at
     /// week 1 when the runner is back.
     fn c25k_in(&self, week: &Range<i64>) -> bool {
-        self.running.iter().any(|b| week.contains(&b.restarts_on))
-            || self.declared.iter().any(|d| week.contains(d))
+        self.running.iter().any(|b| week.contains(&b.restarts_on)) || self.declared_in(week)
+    }
+
+    /// Whether training resumed in `week` after a declared break.
+    fn declared_in(&self, week: &Range<i64>) -> bool {
+        self.declared.iter().any(|d| week.contains(d))
     }
 
     /// Whether the plan starts over in `week`: the break from strength training
@@ -286,7 +290,7 @@ impl Restarts {
         self.strength
             .iter()
             .any(|b| week.contains(&b.restarts_on) || back_late(b))
-            || self.declared.iter().any(|d| week.contains(d))
+            || self.declared_in(week)
     }
 }
 
@@ -336,6 +340,9 @@ pub(super) struct PlanWeekRecord {
     /// Every earlier week that advanced the plan, restarts aside: what the runs
     /// of a race-dated week count.
     advanced_weeks: u32,
+    /// The finished run weeks in a row, this one included, since the last easier
+    /// one: a planned recovery week or a week without a run.
+    run_load_weeks: u32,
     /// The Couch to 5K weeks finished before this one, since the programme last
     /// started over.
     pub(super) c25k_weeks: u32,
@@ -510,12 +517,22 @@ fn plan_week_records(
         let plan_restarted = before.block > 0 && pp.lifts() && restarts.plan_in(&seen, previous);
         let c25k_restarted = c25k_before > 0 && restarts.c25k_in(&seen);
         let block = if plan_restarted { 0 } else { before.block };
+        // A runner who trained through the break keeps the recovery week on its
+        // 3:1 or 2:1 spacing (RUN-DELOAD-001): the load weeks already run count.
+        // A declared break was off all training.
+        let run_weeks = if !plan_restarted {
+            before.runs
+        } else if restarts.declared_in(&seen) {
+            0
+        } else {
+            previous.map_or(0, |p| p.run_load_weeks.min(pp.run_load_weeks()))
+        };
         let week = PlanWeek {
             block,
             runs: if crate::plan::race_dated(&pp, monday) {
                 advanced_weeks
             } else {
-                block
+                run_weeks
             },
         };
         let planned = crate::plan::planned_week(&pp, week, monday, start);
@@ -533,6 +550,15 @@ fn plan_week_records(
             && (partial
                 || crate::plan::lighter_week(&pp, week, monday)
                 || enough_done(done.total(), planned.total()));
+        let easier_week =
+            done.run_days == 0 || crate::plan::planned_recovery_week(&pp, week, monday);
+        let run_load_weeks = if easier_week {
+            0
+        } else {
+            previous
+                .map_or(0, |p| p.run_load_weeks)
+                .saturating_add(u32::from(advanced))
+        };
         // Every Couch to 5K week needs two of its three runs, the partial
         // first one included (12-adherence.md:43).
         let c25k = (pp.withheld().is_none()
@@ -543,6 +569,7 @@ fn plan_week_records(
             monday,
             week,
             advanced_weeks,
+            run_load_weeks,
             c25k_weeks: if c25k_restarted { 0 } else { c25k_before },
             plan_restarted,
             c25k_restarted,
